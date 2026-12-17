@@ -1,0 +1,199 @@
+package store
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+)
+
+func open(t *testing.T, dir string) *Store {
+	t.Helper()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func data(t *testing.T, s *Store) *Data {
+	t.Helper()
+	d, err := s.Data()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func checkMode(t *testing.T, path string, want os.FileMode) {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := info.Mode().Perm(); got != want {
+		t.Errorf("mode of %s = %o, want %o", path, got, want)
+	}
+}
+
+func TestDefaultDir(t *testing.T) {
+	tests := []struct {
+		name, xdg, want string
+	}{
+		{"XDG set", "/tmp/xdg", "/tmp/xdg/dont-panic-type"},
+		{"XDG empty", "", "/home/u/.local/share/dont-panic-type"},
+		{"XDG relative is ignored", "rel/dir", "/home/u/.local/share/dont-panic-type"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("HOME", "/home/u")
+			t.Setenv("XDG_DATA_HOME", tt.xdg)
+			got, err := DefaultDir()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("DefaultDir() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestOpenEmpty(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "a", "b"))
+	d := data(t, s)
+	if d.CV != "" || d.Texts == nil || d.Sessions == nil || len(d.Texts)+len(d.Sessions) != 0 {
+		t.Errorf("unexpected empty data: %#v", d)
+	}
+}
+
+func TestPersistenceAndModes(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "dont-panic-type")
+	s := open(t, dir)
+
+	if err := s.SetCV("my cv"); err != nil {
+		t.Fatal(err)
+	}
+	first, err := s.AddText(Text{ID: "client", Title: "one", Kind: "own", Body: "body"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.AddText(Text{Title: "two", Body: "body"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.ID == "" || first.ID == "client" || first.ID == second.ID {
+		t.Errorf("bad ids %q and %q", first.ID, second.ID)
+	}
+	if err := s.DeleteText(first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddSession(Session{Title: "run", WPM: 42.5}); err != nil {
+		t.Fatal(err)
+	}
+
+	d := data(t, open(t, dir)) // as after a restart
+	if d.CV != "my cv" {
+		t.Errorf("cv = %q", d.CV)
+	}
+	if len(d.Texts) != 1 || d.Texts[0] != second {
+		t.Errorf("texts = %#v", d.Texts)
+	}
+	if len(d.Sessions) != 1 || d.Sessions[0].WPM != 42.5 || d.Sessions[0].Keys == nil || d.Sessions[0].Words == nil {
+		t.Errorf("sessions = %#v", d.Sessions)
+	}
+
+	checkMode(t, dir, 0o700)
+	checkMode(t, filepath.Join(dir, "data.json"), 0o600)
+
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Errorf("temporary files left behind: %v", entries)
+	}
+}
+
+func TestOpenTightensModes(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "data.json")
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	open(t, dir)
+	checkMode(t, dir, 0o700)
+	checkMode(t, path, 0o600)
+}
+
+func TestDeleteUnknownText(t *testing.T) {
+	s := open(t, t.TempDir())
+	if err := s.DeleteText("nope"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("err = %v, want ErrNotFound", err)
+	}
+}
+
+func TestCorruptFile(t *testing.T) {
+	tests := []struct {
+		name, content string
+	}{
+		{"empty", ""},
+		{"garbage", "not json"},
+		{"truncated", `{"cv":"a`},
+		{"trailing data", `{} {}`},
+		{"null", "null"},
+		{"array", "[]"},
+		{"wrong type", `{"texts":"x"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			path := filepath.Join(dir, "data.json")
+			if err := os.WriteFile(path, []byte(tt.content), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Open(dir); err == nil {
+				t.Error("Open succeeded on a corrupt file")
+			}
+
+			// Corruption after startup must not be overwritten either.
+			s := &Store{path: path}
+			if err := s.SetCV("new"); err == nil {
+				t.Error("SetCV succeeded on a corrupt file")
+			}
+			got, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != tt.content {
+				t.Errorf("file was overwritten: %q", got)
+			}
+		})
+	}
+}
+
+func TestConcurrentWrites(t *testing.T) {
+	s := open(t, t.TempDir())
+	const n = 20
+	var wg sync.WaitGroup
+	for range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := s.AddText(Text{Title: "t", Body: "b"}); err != nil {
+				t.Error(err)
+			}
+			if _, err := s.Data(); err != nil {
+				t.Error(err)
+			}
+		}()
+	}
+	wg.Wait()
+	if got := len(data(t, s).Texts); got != n {
+		t.Errorf("texts = %d, want %d", got, n)
+	}
+}

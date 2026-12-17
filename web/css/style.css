@@ -1,0 +1,300 @@
+:root {
+  --background: #1a1b26;
+  --dark-background: #13141c;
+  --darker-background: #0e0e14;
+  --lighter-background: #24283b;
+  --foreground: #a9b1d6;
+  --bright-foreground: #c0caf5;
+  --muted: #414868;
+  --accent: #7aa2f7;
+  --magenta: #ad8ee6;
+  --green: #9ece6a;
+  --yellow: #e0af68;
+  --red: #f7768e;
+  --gold: #d9b56d;
+
+  --font-display: "Poiret One", "Josefin Sans", system-ui, sans-serif;
+  --font-ui: "Josefin Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* 14px chamfered corners: the filled shape, and the same shape as a 1px line. */
+  --chamfer: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px),
+    calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  --chamfer-line: polygon(evenodd,
+    14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px),
+    calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px, 14px 0,
+    14.4px 1px, calc(100% - 14.4px) 1px, calc(100% - 1px) 14.4px, calc(100% - 1px) calc(100% - 14.4px),
+    calc(100% - 14.4px) calc(100% - 1px), 14.4px calc(100% - 1px), 1px calc(100% - 14.4px), 1px 14.4px, 14.4px 1px);
+
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font: 1rem/1.5 var(--font-ui);
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+h1, h2 {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+h1 { font-size: 2.2rem; letter-spacing: 0.28em; }
+h2 { font-size: 1.35rem; letter-spacing: 0.2em; }
+h3 { margin: 0; color: var(--bright-foreground); font-size: 1.05rem; }
+
+.header { text-align: center; padding-top: 16px; }
+.sunburst { width: 200px; height: 60px; fill: none; stroke: var(--gold); stroke-width: 1; }
+
+.nav {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 6px;
+  border-block: 3px double var(--gold);
+}
+.nav a {
+  padding: 4px 20px;
+  border-bottom: 2px solid transparent;
+  color: var(--bright-foreground);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+.nav a:hover { color: var(--gold); }
+.nav a[aria-current="page"] {
+  border-bottom-color: var(--gold);
+  color: var(--gold);
+  text-shadow: 0 0 8px var(--gold);
+}
+
+main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 24px;
+  margin-bottom: 24px;
+}
+
+/* Panel: chamfered gold border (::after) with a fainter offset outer line (::before). */
+.panel {
+  position: relative;
+  min-width: 0;
+  padding: 28px;
+  background: var(--dark-background);
+  clip-path: var(--chamfer);
+}
+.panel::before, .panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--gold);
+  clip-path: var(--chamfer-line);
+  pointer-events: none;
+}
+.panel::before { opacity: 0.45; }
+.panel::after { inset: 5px; }
+
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+label { display: block; margin: 12px 0 4px; color: var(--bright-foreground); }
+
+input[type="text"], textarea, select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--muted);
+  background: var(--darker-background);
+  color: var(--bright-foreground);
+  font: 0.95rem/1.6 var(--font-mono);
+}
+textarea { resize: vertical; }
+select { width: auto; margin-right: 16px; }
+input[type="file"] { max-width: 100%; font: inherit; }
+
+button, ::file-selector-button {
+  padding: 8px 18px;
+  border: 1px solid var(--gold);
+  background: transparent;
+  color: var(--bright-foreground);
+  font: 0.85rem var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+button:hover:enabled, input:enabled::file-selector-button:hover {
+  background: var(--gold);
+  color: var(--darker-background);
+}
+::file-selector-button { margin-right: 12px; }
+button[type="submit"] { margin-top: 16px; }
+.actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.button-llm { border-color: var(--magenta); }
+.button-llm:hover:enabled { background: var(--magenta); }
+:disabled { opacity: 0.5; cursor: default; }
+
+.note { margin: 12px 0 0; }
+.note strong { color: var(--yellow); }
+.count { margin: 4px 0 0; font-size: 0.9rem; text-align: right; }
+.count.over { color: var(--red); font-weight: 700; }
+.status { margin: 12px 0 0; color: var(--green); }
+.status:empty { margin: 0; }
+.status.error { color: var(--red); }
+
+.library { margin: 0; padding: 0; list-style: none; }
+.library li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--muted);
+}
+.library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.library-text p { margin: 4px 0 0; }
+.kind { color: var(--yellow); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+
+.builtin { margin-bottom: 24px; }
+a { color: var(--accent); }
+
+/* Practice screen. The text stays calm: no animation, no glow. It is compact, so that
+   the text, keyboard and metrics fit a 1366x768 screen. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body[data-page="practice"] .header { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 24px; padding-top: 6px; }
+body[data-page="practice"] .sunburst { width: 100px; height: 30px; }
+body[data-page="practice"] h1 { font-size: 1.4rem; }
+body[data-page="practice"] .nav { flex-basis: 100%; margin-top: 0; padding: 0; }
+@media (min-width: 900px) {
+  body[data-page="practice"] .nav { flex-basis: auto; padding: 2px 6px; }
+}
+body[data-page="practice"] main { padding-block: 8px; }
+
+#practice-title { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
+.toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; margin-bottom: 6px; }
+.settings { display: flex; align-items: center; gap: 10px; }
+.settings label { margin: 0; }
+.settings select { margin-right: 10px; padding-block: 4px; }
+.settings .check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 32px; margin: 0; text-align: center; }
+.metrics dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.metrics dd { min-width: 4ch; margin: 0; color: var(--bright-foreground); font: 1.7rem/1.25 var(--font-display); }
+.metrics .primary dd { color: var(--gold); }
+.result .metrics { gap: 48px; margin: 12px 0 16px; }
+
+.typing-area { position: relative; border: 1px solid var(--muted); background: var(--darker-background); cursor: text; }
+.typing-area:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); }
+/* Focusable but invisible: display or visibility would stop it receiving keys. */
+.typing-input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; }
+.practice-text {
+  position: relative;
+  max-height: calc(3 * 1.9em + 16px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+  padding: 8px 16px;
+  font: 22px/1.9 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.practice-text .correct { color: var(--green); }
+.practice-text .corrected { color: var(--yellow); text-decoration: underline dotted; }
+.practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent); }
+.practice-text .wrong { background: var(--red); color: var(--darker-background); }
+.focus-warning {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: none;
+  width: max-content;
+  max-width: 90%;
+  margin: 0;
+  padding: 10px 18px;
+  border: 2px solid var(--yellow);
+  background: var(--dark-background);
+  color: var(--yellow);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.typing-area.blurred:not(.done) { border-style: dashed; border-color: var(--yellow); }
+.typing-area.blurred:not(.done) .focus-warning { display: block; }
+.typing-area.blurred:not(.done) .practice-text { opacity: 0.35; }
+
+@media (min-height: 860px) {
+  .practice-text { max-height: calc(5 * 1.9em + 16px); }
+}
+.below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
+.below-text p { margin: 0; }
+.layout-status { flex: 1; font-size: 0.9rem; }
+.layout-status.warning, .dead-hint { color: var(--yellow); }
+.dead-hint:not(:empty) { padding: 2px 12px; border: 1px solid var(--yellow); }
+.below-text button { padding-block: 5px; }
+
+/* Keyboard: a 60 column grid, four columns per key unit. The bottom padding is for the wrists. */
+.keyboard {
+  position: relative;
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 8px 8px 48px;
+  border: 1px solid var(--gold);
+  background: var(--dark-background);
+}
+.keys { display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); row-gap: 4px; }
+.key {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 40px;
+  margin: 0 2px;
+  overflow: hidden;
+  border: 1px solid var(--muted);
+  border-radius: 3px 3px 10px 10px;
+  background: var(--lighter-background);
+  color: var(--bright-foreground);
+  font: 14px/1.15 var(--font-mono);
+}
+.key.modifier { color: var(--foreground); font: 0.75rem var(--font-ui); text-transform: uppercase; letter-spacing: 0.1em; }
+.key.home { box-shadow: inset 0 -3px var(--gold); }
+.key.next { border-color: var(--accent); background: var(--accent); color: var(--darker-background); font-weight: 700; box-shadow: 0 0 14px var(--accent); }
+.key.home.next { box-shadow: inset 0 -3px var(--gold), 0 0 14px var(--accent); }
+.key.enter-top { position: relative; height: 45px; margin-bottom: -5px; border-bottom: 0; border-radius: 3px 3px 0 0; }
+.key[data-code="EnterLower"] { border-top: 0; border-radius: 0 0 10px 10px; }
+/* The lower edge of the part that sticks out over the key below (0.25 of 1.5 units). */
+.key.enter-top::after { content: ""; position: absolute; bottom: 0; left: 0; width: 17%; border-bottom: 1px solid var(--muted); }
+.key.enter-top.next { box-shadow: none; }
+
+/* Hands: see-through, so that the keys stay readable. The wrists fade out. */
+.hands {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 80%, transparent);
+}
+.hands.off { display: none; }
+.hands path { fill: none; stroke-linejoin: round; stroke-linecap: round; transition: d 0.12s ease-out, fill-opacity 0.12s; }
+.hands .hand { fill: var(--magenta); fill-opacity: 0.17; stroke: var(--gold); stroke-width: 1.3; }
+.hands .details { stroke: var(--gold); stroke-width: 0.8; stroke-opacity: 0.6; }
+.hands .finger.active { fill: var(--accent); fill-opacity: 0.3; stroke: var(--bright-foreground); stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--accent)); }
+
+#practice-session .panel { margin-bottom: 16px; }
+.result h2 { text-align: center; }
+.weak { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px; }
+.weak ul { margin: 8px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.result .status { text-align: center; }
+#result-retry { display: block; margin: 12px auto 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Don't panic type!</title>
+  <link rel="icon" href="css/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="header">
+    <svg class="sunburst" viewBox="0 0 200 60" aria-hidden="true" focusable="false">
+      <path d="M100 58 4 46M100 58 14 28M100 58 34 14M100 58 62 5M100 58V2M100 58 138 5M100 58 166 14M100 58 186 28M100 58 196 46"/>
+      <path d="M72 58a28 28 0 0 1 56 0M82 58a18 18 0 0 1 36 0M2 58h196"/>
+    </svg>
+    <h1>Don't panic type!</h1>
+    <nav class="nav" aria-label="Main">
+      <a href="#texts" data-page="texts">Texts</a>
+      <a href="#practice" data-page="practice">Practice</a>
+      <a href="#progress" data-page="progress">Progress</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="page-texts" aria-label="Texts">
+      <section class="panel builtin" aria-labelledby="builtin-heading">
+        <h2 id="builtin-heading">Levels</h2>
+        <label for="level">Level</label>
+        <select id="level">
+          <option value="beginner">Beginner (about 60 words)</option>
+          <option value="intermediate">Intermediate (about 110 words)</option>
+          <option value="advanced">Advanced (about 180 words)</option>
+        </select>
+        <button type="button" id="builtin-practice">Practice built-in passage</button>
+      </section>
+
+      <div class="columns">
+        <form id="cv-form" class="panel" novalidate>
+          <h2>Résumé</h2>
+          <p id="cv-note" class="note">
+            Your résumé is stored on this computer and <strong>is sent to the model provider during generation</strong>.
+            Remove your phone number, address and ID numbers.
+          </p>
+          <fieldset id="cv-fields" disabled>
+            <label for="cv-file">Load a .txt or .md file</label>
+            <input id="cv-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+            <label for="cv">Or paste your résumé</label>
+            <textarea id="cv" rows="12" aria-describedby="cv-note cv-count"></textarea>
+            <p id="cv-count" class="count"></p>
+            <button type="submit">Save résumé</button>
+          </fieldset>
+          <p id="cv-status" class="status" role="status"></p>
+        </form>
+
+        <form id="text-form" class="panel" novalidate>
+          <h2>Own text</h2>
+          <p class="note">Paste anything you want to practise typing.</p>
+          <fieldset id="text-fields">
+            <label for="text-title">Title</label>
+            <input id="text-title" type="text" autocomplete="off">
+            <label for="text-body">Body</label>
+            <textarea id="text-body" rows="12"></textarea>
+            <div class="actions">
+              <button type="submit">Save to library</button>
+              <button type="button" id="text-practice">Practice</button>
+            </div>
+          </fieldset>
+          <p id="text-status" class="status" role="status"></p>
+        </form>
+      </div>
+
+      <section class="panel" aria-labelledby="library-heading">
+        <h2 id="library-heading" tabindex="-1">Library</h2>
+        <p id="library-status" class="status" role="status">Loading...</p>
+        <ul id="library" class="library"></ul>
+      </section>
+    </section>
+
+    <section id="page-practice" aria-labelledby="practice-heading" hidden>
+      <h2 id="practice-heading" class="visually-hidden">Practice</h2>
+
+      <div id="practice-empty" class="panel">
+        <p>Nothing to practice yet. On the <a href="#texts">Texts</a> screen, choose a level and a built-in passage,
+          pick a text from the library, or paste your own.</p>
+      </div>
+
+      <div id="practice-session" hidden>
+        <h3 id="practice-title"></h3>
+        <div class="toolbar">
+          <dl class="metrics">
+            <div class="primary"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
+            <div><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
+            <div><dt>Progress</dt><dd id="metric-progress"></dd></div>
+            <div><dt>Errors</dt><dd id="metric-errors"></dd></div>
+          </dl>
+          <div class="settings">
+            <label for="layout">Layout</label>
+            <select id="layout" aria-describedby="layout-status">
+              <option value="auto">Automatic</option>
+              <option value="us">US</option>
+              <option value="us-intl">US International</option>
+              <option value="abnt2">ABNT2</option>
+            </select>
+            <label class="check"><input id="hands-toggle" type="checkbox"> Hands</label>
+          </div>
+        </div>
+
+        <div id="typing-area" class="typing-area blurred">
+          <textarea id="typing-input" class="typing-input" aria-label="Type the practice text"
+            aria-describedby="practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
+            spellcheck="false"></textarea>
+          <div id="practice-text" class="practice-text" tabindex="-1"></div>
+          <p class="focus-warning">The typing area is not focused. Click here to continue.</p>
+        </div>
+
+        <div class="below-text">
+          <p id="layout-status" class="layout-status" role="status"></p>
+          <p id="dead-hint" class="dead-hint" role="status"></p>
+          <button type="button" id="restart">Restart</button>
+        </div>
+
+        <div id="keyboard" class="keyboard" aria-hidden="true">
+          <div id="keys" class="keys"></div>
+          <svg id="hands" class="hands" focusable="false">
+            <g id="hand-left"><path class="hand"/><path class="finger" data-finger="lp"/><path class="finger" data-finger="lr"/><path class="finger" data-finger="lm"/><path class="finger" data-finger="li"/><path class="finger" data-finger="lt"/><path class="details"/></g>
+            <g id="hand-right"><path class="hand"/><path class="finger" data-finger="rp"/><path class="finger" data-finger="rr"/><path class="finger" data-finger="rm"/><path class="finger" data-finger="ri"/><path class="finger" data-finger="rt"/><path class="details"/></g>
+          </svg>
+        </div>
+
+        <section id="result" class="panel result" aria-labelledby="result-heading" hidden>
+          <h2 id="result-heading" tabindex="-1">Result</h2>
+          <dl class="metrics">
+            <div class="primary"><dt>WPM</dt><dd id="result-wpm"></dd></div>
+            <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
+            <div><dt>Time</dt><dd id="result-time"></dd></div>
+          </dl>
+          <div class="weak">
+            <div>
+              <h3>Weak keys</h3>
+              <ul id="result-keys"></ul>
+            </div>
+            <div>
+              <h3>Weak words</h3>
+              <ul id="result-words"></ul>
+            </div>
+          </div>
+          <p id="result-status" class="status" role="status"></p>
+          <button type="button" id="result-retry" hidden>Retry saving</button>
+        </section>
+      </div>
+    </section>
+
+    <section id="page-progress" class="panel" aria-labelledby="progress-heading" hidden>
+      <h2 id="progress-heading">Progress</h2>
+      <p>Progress charts are not available yet.</p>
+    </section>
+  </main>
+</body>
+</html>

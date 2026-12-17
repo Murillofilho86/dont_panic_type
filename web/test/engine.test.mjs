@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
+  weakest, wordAt,
+} from '../js/engine.js';
+
+// Types each character of input, one every step milliseconds.
+function run(text, input, step = 1000, state = createEngine(text), start = 0) {
+  [...input].forEach((char, i) => { state = typeChar(state, char, start + i * step); });
+  return state;
+}
+
+test('the cursor advances only on the correct character', () => {
+  const state = run('ab', 'x');
+  assert.equal(state.pos, 0);
+  assert.equal(state.errors, 1);
+  assert.equal(state.wrong, true);
+  const next = typeChar(state, 'a', 100);
+  assert.equal(next.pos, 1);
+  assert.equal(next.wrong, false);
+  assert.equal(next.errors, 1);
+  assert.equal(state.pos, 0, 'the old state is not changed');
+});
+
+test('every wrong key counts, and keys after the end are ignored', () => {
+  const state = run('a', 'xya');
+  assert.equal(state.errors, 2);
+  assert.ok(isDone(state));
+  assert.equal(typeChar(state, 'z', 9999), state);
+});
+
+test('weak keys count the expected character and weak words the word being typed', () => {
+  const state = run('Go (now), ok', 'xGo y(now),z zok');
+  assert.ok(isDone(state));
+  assert.deepEqual(Object.fromEntries(state.keys), { G: 1, '(': 1, ' ': 1, o: 1 });
+  assert.deepEqual(Object.fromEntries(state.words), { go: 1, now: 2, ok: 1 });
+});
+
+test('wordAt strips punctuation and gives a space to the word before it', () => {
+  assert.equal(wordAt('say "Hi," now', 5), 'hi');
+  assert.equal(wordAt('one two', 3), 'one');
+  assert.equal(wordAt('C# rocks', 0), 'c#');
+  assert.equal(wordAt('a - b', 2), '-');
+});
+
+test('words that are also object properties are counted', () => {
+  const state = run('constructor __proto__', 'xconstructor x__proto__');
+  const { words } = sessionResult('T', state, new Date(0));
+  assert.equal(JSON.stringify(words), '{"constructor":1,"__proto__":1}');
+});
+
+test('active time starts at the first key and caps each pause at 5 s', () => {
+  let state = createEngine('abcd');
+  assert.equal(activeTime(state, 60000), 0);
+  state = typeChar(state, 'a', 60000);
+  assert.equal(activeTime(state, 60000), 0);
+  assert.equal(activeTime(state, 62000), 2000);
+  assert.equal(activeTime(state, 90000), 5000);
+  state = typeChar(state, 'b', 90000);
+  state = typeChar(state, 'x', 91000);
+  assert.equal(state.activeMs, 6000);
+  state = run('', 'cd', 2000, state, 92000);
+  assert.equal(state.activeMs, 9000);
+  assert.equal(activeTime(state, 999999), 9000, 'time stops when the text is done');
+});
+
+test('WPM, accuracy and progress follow the definitions', () => {
+  const text = 'a'.repeat(100);
+  // 50 correct in 60 s of typing with one error: 10 WPM.
+  let state = run(text, 'a'.repeat(49), 1000);
+  state = typeChar(state, 'x', 49000);
+  state = typeChar(state, 'a', 50000);
+  const m = metrics(state, 50000 + 5000);
+  assert.equal(m.seconds, 55);
+  assert.equal(m.wpm, (50 / 5) / (55 / 60));
+  assert.equal(m.accuracy, (50 / 51) * 100);
+  assert.equal(m.progress, 50);
+});
+
+test('metrics of an untouched or instant session are finite', () => {
+  assert.deepEqual(metrics(createEngine('abc'), 123), { seconds: 0, wpm: 0, accuracy: 100, progress: 0 });
+  assert.equal(metrics(run('a', 'a'), 0).wpm, 0);
+});
+
+test('accuracy is rounded down', () => {
+  assert.equal(floor1(99.96), 99.9);
+  assert.equal(floor1(100), 100);
+  assert.equal(floor1(96.1), 96.1);
+});
+
+test('sessionResult is the body of POST /api/sessions', () => {
+  const state = run('hello world', 'hellox world', 1000);
+  assert.deepEqual(sessionResult('T', state, new Date('2026-01-02T03:04:05Z'), 'abnt2'), {
+    date: '2026-01-02T03:04:05.000Z',
+    title: 'T',
+    layout: 'abnt2',
+    wpm: 12,
+    accuracy: 91.6,
+    seconds: 11,
+    keys: { ' ': 1 },
+    words: { hello: 1 },
+  });
+});
+
+test('charClass marks typed, corrected, current and wrong characters', () => {
+  const classes = (state) => [...state.text].map((_, i) => charClass(state, i));
+  assert.deepEqual(classes(createEngine('abc')), ['cursor', '', '']);
+  assert.deepEqual(classes(run('abc', 'ax')), ['correct', 'cursor wrong', '']);
+  assert.deepEqual(classes(run('abc', 'axb')), ['correct', 'corrected', 'cursor']);
+});
+
+test('weakest sorts by count and limits', () => {
+  assert.deepEqual(weakest({ a: 1, b: 3, c: 2 }, 2), [['b', 3], ['c', 2]]);
+  assert.deepEqual(weakest({}), []);
+  assert.equal(keyLabel(' '), 'Space');
+  assert.equal(keyLabel('p'), 'p');
+});
+
+test('formatTime is minutes and seconds', () => {
+  assert.equal(formatTime(0), '0:00');
+  assert.equal(formatTime(59.6), '1:00');
+  assert.equal(formatTime(125), '2:05');
+});

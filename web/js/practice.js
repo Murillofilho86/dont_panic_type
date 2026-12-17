@@ -1,0 +1,199 @@
+// DOM code of the Practice screen. The text is only inserted with textContent.
+import {
+  charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar, weakest,
+} from './engine.js';
+import { captureTyping } from './input.js';
+import { initKeyboard } from './keyboard.js';
+import { initLayoutPicker } from './layout-picker.js';
+import { keysFor } from './layouts.js';
+import { preferenceCookie, readPreference } from './prefs.js';
+import { normalizeText } from './text.js';
+
+const byId = (id) => document.getElementById(id);
+const LINE_HEIGHT_PX = 22 * 1.9; // as in the style sheet
+const HANDS_PREFERENCE = 'dpt-hands';
+
+export function initPractice(api) {
+  const area = byId('typing-area');
+  const field = byId('typing-input');
+  const view = byId('practice-text');
+  const retry = byId('result-retry');
+  let title = '';
+  let text = '';
+  let spans = [];
+  let state = null;
+  let session = null; // the finished session, kept in order to retry saving it
+  let timer = null;
+  let layout = null;
+  let noDeadKeys = false;
+  const keyboard = initKeyboard();
+
+  // Shows on the keyboard and hands how to type the character at the cursor.
+  function showNextKey() {
+    const next = state && !isDone(state) ? keysFor(layout, text[state.pos]) : null;
+    keyboard.setTarget(next);
+    const hint = next?.dead && !noDeadKeys ? `${text[state.pos]} is a dead key: press the key, then Space.` : '';
+    // Rewriting the same text would make screen readers repeat it.
+    if (byId('dead-hint').textContent !== hint) byId('dead-hint').textContent = hint;
+  }
+
+  const picker = initLayoutPicker(api, (next, nextNoDeadKeys) => {
+    if (next === layout && nextNoDeadKeys === noDeadKeys) return;
+    layout = next;
+    noDeadKeys = nextNoDeadKeys;
+    keyboard.setLayout(layout);
+    showNextKey();
+  });
+
+  const handsToggle = byId('hands-toggle');
+  handsToggle.checked = readPreference(document.cookie, HANDS_PREFERENCE) !== 'off';
+  keyboard.showHands(handsToggle.checked);
+  handsToggle.addEventListener('change', () => {
+    document.cookie = preferenceCookie(HANDS_PREFERENCE, handsToggle.checked ? 'on' : 'off');
+    keyboard.showHands(handsToggle.checked);
+  });
+
+  function updateMetrics() {
+    const { seconds, wpm, accuracy, progress } = metrics(state, performance.now());
+    // In the first second the speed is meaningless.
+    byId('metric-wpm').textContent = seconds >= 1 ? Math.round(round1(wpm)) : '-';
+    byId('metric-accuracy').textContent = `${floor1(accuracy)}%`;
+    byId('metric-progress').textContent = `${Math.floor(progress)}%`;
+    byId('metric-errors').textContent = state.errors;
+  }
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = null;
+  }
+
+  const paint = (i) => {
+    if (spans[i]) spans[i].className = charClass(state, i);
+  };
+
+  // Keeps the cursor on the second visible line.
+  function scrollToCursor() {
+    const cursor = spans[state.pos];
+    if (cursor) view.scrollTop = cursor.offsetTop - spans[0].offsetTop - LINE_HEIGHT_PX;
+  }
+
+  function onChar(char) {
+    if (!state || isDone(state)) return;
+    const previous = state.pos;
+    state = typeChar(state, char, performance.now());
+    paint(previous);
+    paint(state.pos);
+    scrollToCursor();
+    updateMetrics();
+    showNextKey();
+    timer ??= setInterval(updateMetrics, 500);
+    if (isDone(state)) finish();
+  }
+
+  const typing = captureTyping(field, onChar);
+
+  function restart() {
+    stopTimer();
+    typing.reset();
+    state = createEngine(text);
+    session = null;
+    field.disabled = false;
+    area.classList.remove('done');
+    byId('result').hidden = true;
+    byId('keyboard').hidden = false;
+    showNextKey();
+    spans.forEach((_, i) => paint(i));
+    view.scrollTop = 0;
+    updateMetrics();
+  }
+
+  function weakList(id, counts, label) {
+    const entries = weakest(counts).map(([name, count]) => {
+      const item = document.createElement('li');
+      item.textContent = `${label(name)}: ${count} ${count === 1 ? 'error' : 'errors'}`;
+      return item;
+    });
+    if (entries.length === 0) {
+      const none = document.createElement('li');
+      none.textContent = 'None';
+      entries.push(none);
+    }
+    byId(id).replaceChildren(...entries);
+  }
+
+  function showSaveStatus(message, failed = false) {
+    const status = byId('result-status');
+    status.classList.toggle('error', failed);
+    status.textContent = message;
+    retry.hidden = !failed;
+  }
+
+  async function save() {
+    const current = session;
+    showSaveStatus('Saving the session...');
+    try {
+      await api.saveSession(current);
+      if (session === current) showSaveStatus('Session saved.');
+    } catch (error) {
+      if (session === current) showSaveStatus(`Error: the session was not saved. ${error.message}`, true);
+    }
+  }
+
+  function finish() {
+    stopTimer();
+    session = sessionResult(title, state, new Date(), layout);
+    byId('result-wpm').textContent = Math.round(session.wpm);
+    byId('result-accuracy').textContent = `${session.accuracy}%`;
+    byId('result-time').textContent = formatTime(session.seconds);
+    weakList('result-keys', session.keys, keyLabel);
+    weakList('result-words', session.words, (word) => word);
+    area.classList.add('done');
+    byId('keyboard').hidden = true; // the result takes its place
+    byId('result').hidden = false;
+    byId('result-heading').focus();
+    field.disabled = true;
+    save();
+  }
+
+  field.addEventListener('focus', () => area.classList.remove('blurred'));
+  field.addEventListener('blur', () => area.classList.add('blurred'));
+  // A click anywhere on the text goes to the hidden field, and never takes the focus from it.
+  area.addEventListener('mousedown', (event) => {
+    event.preventDefault();
+    field.focus({ preventScroll: true });
+  });
+  byId('restart').addEventListener('click', () => {
+    restart();
+    field.focus();
+  });
+  retry.addEventListener('click', () => {
+    byId('result-heading').focus(); // the button disappears while saving
+    save();
+  });
+
+  return {
+    // Prepares a text. Returns an error message, or '' on success.
+    load(item) {
+      const normalized = normalizeText(item.body);
+      if (!normalized) return 'There is nothing to type in this text once unsupported characters are removed.';
+      title = item.title;
+      text = normalized;
+      spans = [...text].map((char) => {
+        const span = document.createElement('span');
+        span.textContent = char;
+        return span;
+      });
+      view.replaceChildren(...spans);
+      byId('practice-title').textContent = title;
+      byId('practice-title').title = title; // a long one is cut off
+      byId('practice-empty').hidden = true;
+      byId('practice-session').hidden = false;
+      restart();
+      picker.detect(); // the system layout may have changed since the last text
+      return '';
+    },
+    focus() {
+      field.focus({ preventScroll: true });
+    },
+  };
+}

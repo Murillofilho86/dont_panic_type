@@ -1,0 +1,32 @@
+// HTTP client for the local server. Every method throws an Error with a readable message.
+export function createApi(fetchFn = (...args) => fetch(...args)) {
+  async function request(method, path, body) {
+    const init = { method, headers: {} };
+    if (method !== 'GET') init.headers['X-Dont-Panic-Type'] = '1';
+    if (body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+      response = await fetchFn(path, init);
+    } catch {
+      throw new Error("Cannot reach Don't panic type!. Check that it is still running.");
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => null);
+      throw new Error(data?.error || `Request failed with status ${response.status}.`);
+    }
+    return response.status === 204 ? null : response.json();
+  }
+
+  return {
+    getData: () => request('GET', '/api/data'),
+    getLayout: () => request('GET', '/api/layout'),
+    saveCv: (cv) => request('PUT', '/api/cv', { cv }),
+    saveText: (title, body) => request('POST', '/api/texts', { title, kind: 'own', body }),
+    saveSession: (session) => request('POST', '/api/sessions', session),
+    deleteText: (id) => request('DELETE', `/api/texts/${encodeURIComponent(id)}`),
+  };
+}

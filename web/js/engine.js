@@ -1,0 +1,105 @@
+// Typing engine and metrics (SPEC 3.2 and 3.3). Pure: the caller supplies the time in milliseconds.
+
+export const PAUSE_LIMIT_MS = 5000;
+
+export function createEngine(text) {
+  return {
+    text,
+    pos: 0,
+    correct: 0,
+    errors: 0,
+    wrong: false, // a wrong key was pressed at the current position
+    missed: new Set(), // positions that had an error
+    keys: new Map(), // errors by expected character
+    words: new Map(), // errors by word
+    activeMs: 0,
+    lastKeyAt: null,
+  };
+}
+
+export const isDone = (state) => state.pos >= state.text.length;
+
+// Time since the first key, where each pause counts at most PAUSE_LIMIT_MS.
+export function activeTime(state, now) {
+  if (state.lastKeyAt === null || isDone(state)) return state.activeMs;
+  return state.activeMs + Math.min(Math.max(now - state.lastKeyAt, 0), PAUSE_LIMIT_MS);
+}
+
+// The word being typed at pos, without surrounding punctuation and in lower case.
+// A space belongs to the word before it.
+export function wordAt(text, pos) {
+  const at = text[pos] === ' ' ? pos - 1 : pos;
+  const start = text.lastIndexOf(' ', at) + 1;
+  const end = text.indexOf(' ', at);
+  const word = text.slice(start, end < 0 ? text.length : end);
+  return (word.replace(/^["'([{]+|["')\]}.,;:!?]+$/g, '') || word).toLowerCase();
+}
+
+const increment = (counts, key) => new Map(counts).set(key, (counts.get(key) ?? 0) + 1);
+
+// Returns the state after one typed character. The cursor advances only on the correct one.
+export function typeChar(state, char, now) {
+  if (isDone(state)) return state;
+  const next = { ...state, activeMs: activeTime(state, now), lastKeyAt: now };
+  const expected = state.text[state.pos];
+  if (char === expected) {
+    return { ...next, pos: state.pos + 1, correct: state.correct + 1, wrong: false };
+  }
+  return {
+    ...next,
+    errors: state.errors + 1,
+    wrong: true,
+    missed: new Set(state.missed).add(state.pos),
+    keys: increment(state.keys, expected),
+    words: increment(state.words, wordAt(state.text, state.pos)),
+  };
+}
+
+export function metrics(state, now) {
+  const seconds = activeTime(state, now) / 1000;
+  const typed = state.correct + state.errors;
+  return {
+    seconds,
+    wpm: seconds > 0 ? (state.correct / 5) / (seconds / 60) : 0,
+    accuracy: typed > 0 ? (state.correct / typed) * 100 : 100,
+    progress: state.text.length > 0 ? (state.pos / state.text.length) * 100 : 0,
+  };
+}
+
+export const round1 = (n) => Math.round(n * 10) / 10;
+// Accuracy is rounded down, so that 100 always means no errors.
+export const floor1 = (n) => Math.floor(n * 10 + 1e-9) / 10;
+
+// The body of POST /api/sessions for a finished text.
+export function sessionResult(title, state, date, layout) {
+  const { wpm, accuracy, seconds } = metrics(state, state.lastKeyAt);
+  return {
+    date: date.toISOString(),
+    title,
+    layout,
+    wpm: round1(wpm),
+    accuracy: floor1(accuracy),
+    seconds: round1(seconds),
+    keys: Object.fromEntries(state.keys),
+    words: Object.fromEntries(state.words),
+  };
+}
+
+// How the character at index i is shown.
+export function charClass(state, i) {
+  if (i < state.pos) return state.missed.has(i) ? 'corrected' : 'correct';
+  if (i > state.pos) return '';
+  return state.wrong ? 'cursor wrong' : 'cursor';
+}
+
+// The entries with most errors first, as [name, count].
+export function weakest(counts, limit = 10) {
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, limit);
+}
+
+export const keyLabel = (key) => (key === ' ' ? 'Space' : key);
+
+export function formatTime(seconds) {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}

@@ -1,0 +1,53 @@
+# Build output
+bin/
+
+# Local sandbox and editor/agent settings
+.ai-jail
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Environment files (.env.example stays, with fake values only)
+.env
+.env.*
+*.env
+.envrc
+!.env.example
+
+# Secrets, keys and credentials
+secrets/
+.secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.gpg
+*.asc
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets*.json
+auth.json
+.netrc
+.npmrc
+
+# OpenCode local config, which may hold provider API keys
+opencode.json
+opencode.jsonc
+.opencode/
+
+# Personal data: the app's data file and résumés
+data.json
+resume*.txt
+resume*.md
+resume*.doc*
+cv.txt
+cv.md
+cv.doc*
+*.pdf
+
+# Logs, temporary files and editor leftovers
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store

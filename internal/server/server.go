@@ -1,0 +1,193 @@
+// Package server serves the embedded UI and the local HTTP API.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"dont-panic-type/internal/store"
+	"dont-panic-type/internal/system"
+)
+
+const (
+	guardHeader = "X-Dont-Panic-Type"
+	csp         = "default-src 'self'; style-src 'self' 'unsafe-inline'"
+	maxBody     = 1 << 20
+	maxCV       = 20000 // characters
+)
+
+type api struct {
+	store  *store.Store
+	layout func(context.Context) system.Layout
+}
+
+// New returns the handler for the whole app. port is the port actually bound;
+// the Host guard depends on it. layout detects the keyboard layout.
+func New(st *store.Store, static fs.FS, port int, layout func(context.Context) system.Layout) http.Handler {
+	a := &api{st, layout}
+	mux := http.NewServeMux()
+	route := func(method, path string, h http.HandlerFunc) {
+		mux.HandleFunc(method+" "+path, h)
+		// Any other method: answer in JSON, not with the mux's plain text.
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Allow", method)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		})
+	}
+	route("GET", "/api/layout", a.getLayout)
+	route("GET", "/api/data", a.getData)
+	route("PUT", "/api/cv", a.putCV)
+	route("POST", "/api/texts", a.postText)
+	route("DELETE", "/api/texts/{id}", a.deleteText)
+	route("POST", "/api/sessions", a.postSession)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "not found")
+	})
+	mux.Handle("/", http.FileServerFS(static))
+	return guard(port, mux)
+}
+
+// guard rejects foreign Host values (DNS rebinding) and state-changing
+// requests without the custom header (CSRF). No CORS headers are ever sent.
+func guard(port int, next http.Handler) http.Handler {
+	p := strconv.Itoa(port)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", csp)
+		if r.Host != "127.0.0.1:"+p && r.Host != "localhost:"+p {
+			writeError(w, http.StatusForbidden, "forbidden host")
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Header.Get(guardHeader) != "1" {
+			writeError(w, http.StatusForbidden, "missing "+guardHeader+" header")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *api) getLayout(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, a.layout(r.Context()))
+}
+
+func (a *api) getData(w http.ResponseWriter, r *http.Request) {
+	d, err := a.store.Data()
+	if err != nil {
+		storeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (a *api) putCV(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		CV *string `json:"cv"` // a pointer, so a missing field does not erase the résumé
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.CV == nil {
+		writeError(w, http.StatusBadRequest, "cv is required")
+		return
+	}
+	if utf8.RuneCountInString(*in.CV) > maxCV {
+		writeError(w, http.StatusBadRequest, "cv is longer than 20000 characters")
+		return
+	}
+	if err := a.store.SetCV(*in.CV); err != nil {
+		storeError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) postText(w http.ResponseWriter, r *http.Request) {
+	var in store.Text
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Body) == "" {
+		writeError(w, http.StatusBadRequest, "title and body are required")
+		return
+	}
+	saved, err := a.store.AddText(in)
+	if err != nil {
+		storeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, saved)
+}
+
+func (a *api) deleteText(w http.ResponseWriter, r *http.Request) {
+	err := a.store.DeleteText(r.PathValue("id"))
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case err != nil:
+		storeError(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (a *api) postSession(w http.ResponseWriter, r *http.Request) {
+	var in store.Session
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Date == "" {
+		in.Date = time.Now().Format(time.RFC3339)
+	} else if _, err := time.Parse(time.RFC3339, in.Date); err != nil {
+		writeError(w, http.StatusBadRequest, "date must be RFC3339")
+		return
+	}
+	saved, err := a.store.AddSession(in)
+	if err != nil {
+		storeError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, saved)
+}
+
+// readJSON decodes the request body into v, answering with an error if it cannot.
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "request body too large")
+		} else {
+			writeError(w, http.StatusBadRequest, "cannot read request body")
+		}
+		return false
+	}
+	if err := json.Unmarshal(b, v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON")
+		return false
+	}
+	return true
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v) // the client is gone if this fails
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// storeError reports a persistence failure. Request bodies are never logged.
+func storeError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeError(w, http.StatusInternalServerError, "cannot access the data file: "+err.Error())
+}
