@@ -1,0 +1,143 @@
+// DOM code of the Review panel: title, editable text, practice and save.
+import { textError } from './logic.js';
+import { describe, entryOf, isDirty, newEntry, savePlan } from './review.js';
+import { showStatus } from './status.js';
+
+const byId = (id) => document.getElementById(id);
+
+// startPractice returns an error message or ''. onSaved receives the saved library text.
+export function initReview(api, { startPractice, onSaved }) {
+  const fields = byId('text-fields');
+  const title = byId('text-title');
+  const body = byId('text-body');
+  const status = byId('text-status');
+  let entry = newEntry();
+  let pending = null; // a generated text kept back to protect unsaved edits
+
+  const dirty = () => isDirty(entry, title.value, body.value);
+
+  function describeState() {
+    let message = dirty() ? 'New text, not in the library yet.' : 'Type or paste your own text, or generate one.';
+    if (entry.id) {
+      const saved = dirty() ? 'Unsaved changes: saving updates this library entry.' : 'Saved in the library.';
+      message = `${describe(entry)}. ${saved}`;
+    }
+    const state = byId('review-state');
+    // Rewriting the same text would make screen readers repeat it.
+    if (state.textContent !== message) state.textContent = message;
+  }
+
+  function setPending(next) {
+    pending = next;
+    byId('review-pending').hidden = !next;
+    byId('review-pending-title').textContent = next?.title ?? '';
+  }
+
+  function show(next) {
+    entry = next;
+    title.value = next.title;
+    body.value = next.body;
+    if (pending?.id === next.id) setPending(null);
+    showStatus(status, '');
+    describeState();
+  }
+
+  const mayDiscard = () => !dirty() || confirm('Discard the unsaved changes in Review?');
+
+  function open(next) {
+    if (!mayDiscard()) return false;
+    show(entryOf(next));
+    return true;
+  }
+
+  // Creates or updates the library entry if needed. Returns false if that failed.
+  async function save(practising) {
+    const before = entry;
+    const plan = savePlan(before, title.value, body.value, practising);
+    if (plan === 'none') return true;
+    const error = textError(title.value, body.value);
+    if (error) {
+      showStatus(status, error, true);
+      return false;
+    }
+    // Disabling drops the keyboard focus, so remember where it was.
+    const focused = document.activeElement;
+    fields.disabled = true; // no double submits
+    showStatus(status, 'Saving...');
+    try {
+      const [name, text] = [title.value.trim(), body.value.trim()];
+      const saved = plan === 'create' ? await api.saveText(name, text) : await api.updateText(before.id, name, text);
+      onSaved(saved);
+      if (entry === before) show(entryOf(saved)); // unless another text was opened meanwhile
+      showStatus(status, plan === 'create' ? 'Saved to the library.' : 'Changes saved.');
+      return true;
+    } catch (failure) {
+      showStatus(status, failure.message, true);
+      return false;
+    } finally {
+      fields.disabled = false;
+      if (fields.contains(focused)) focused.focus();
+    }
+  }
+
+  for (const field of [title, body]) {
+    field.addEventListener('input', () => {
+      showStatus(status, '');
+      describeState();
+    });
+  }
+
+  byId('text-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (savePlan(entry, title.value, body.value, false) === 'none') showStatus(status, 'No changes to save.');
+    else save(false);
+  });
+
+  byId('text-practice').addEventListener('click', async () => {
+    if (!body.value.trim()) {
+      showStatus(status, 'Enter the text body.', true);
+      return;
+    }
+    const practised = { title: title.value.trim() || 'Own text', body: body.value };
+    if (!await save(true)) return;
+    const error = startPractice(practised);
+    if (error) showStatus(status, error, true);
+  });
+
+  byId('text-new').addEventListener('click', () => {
+    if (!mayDiscard()) return;
+    show(newEntry());
+    title.focus();
+  });
+
+  byId('review-open-pending').addEventListener('click', () => {
+    if (open(pending)) byId('review-heading').focus(); // the button disappears
+  });
+
+  describeState();
+
+  return {
+    open,
+    // Takes a generated text. Returns false, and keeps it aside, if edits would be lost.
+    receive(text) {
+      if (dirty()) {
+        setPending(text);
+        return false;
+      }
+      show(entryOf(text));
+      return true;
+    },
+    // A text was deleted from the library.
+    forget(id) {
+      if (pending?.id === id) setPending(null);
+      if (entry.id !== id) return;
+      if (!dirty()) {
+        show(newEntry());
+        return;
+      }
+      entry = newEntry();
+      describeState();
+      showStatus(status, 'The library entry was deleted. Your unsaved changes are kept as a new text.');
+    },
+  };
+}

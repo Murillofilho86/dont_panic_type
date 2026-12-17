@@ -48,7 +48,10 @@ test('preview collapses whitespace and truncates', () => {
   assert.equal(preview('abc', 3), 'abc');
 });
 
-test('kindLabel names own texts', () => {
+test('kindLabel names the kinds and keeps unknown ones', () => {
   assert.equal(kindLabel('own'), 'Own text');
-  assert.equal(kindLabel('topic'), 'topic');
+  assert.equal(kindLabel('level'), 'Free passage');
+  assert.equal(kindLabel('topic'), 'Topic passage');
+  assert.equal(kindLabel('answer'), 'Interview answer');
+  assert.equal(kindLabel('other'), 'other');
 });

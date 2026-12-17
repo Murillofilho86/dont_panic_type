@@ -2,16 +2,20 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
+	"os/signal"
 	"syscall"
 	"time"
 
+	"dont-panic-type/internal/llm"
 	"dont-panic-type/internal/server"
 	"dont-panic-type/internal/store"
 	"dont-panic-type/internal/system"
@@ -20,14 +24,19 @@ import (
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7777", "loopback address; a random port is used if busy")
+	model := flag.String("model", llm.DefaultModel, "Claude model id used to generate text")
 	noOpen := flag.Bool("no-open", false, "do not open the browser")
 	flag.Parse()
-	if err := run(*addr, !*noOpen); err != nil {
+	if !llm.ValidModel(*model) {
+		log.Fatalf("dont-panic-type: invalid -model %q: use a Claude model id such as %s", *model, llm.DefaultModel)
+	}
+	gen := llm.NewAnthropic(*model)
+	if err := run(*addr, !*noOpen, gen); err != nil {
 		log.Fatalf("dont-panic-type: %v", err)
 	}
 }
 
-func run(addr string, open bool) error {
+func run(addr string, open bool, gen llm.Generator) error {
 	dir, err := store.DefaultDir()
 	if err != nil {
 		return err
@@ -46,11 +55,27 @@ func run(addr string, open bool) error {
 	if open {
 		openBrowser(url)
 	}
+	// Ctrl+C cancels running requests, so that calls to the model stop and the
+	// app can exit.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	srv := &http.Server{
-		Handler:           server.New(st, web.Files, port, system.DetectLayout),
+		Handler:           server.New(st, web.Files, port, system.DetectLayout, gen),
 		ReadHeaderTimeout: 10 * time.Second,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 	}
-	return srv.Serve(ln)
+	stopped := make(chan error, 1)
+	go func() {
+		<-ctx.Done()
+		stop() // a second Ctrl+C kills the app
+		deadline, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		stopped <- srv.Shutdown(deadline)
+	}()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return <-stopped
 }
 
 // listen binds addr on the IPv4 loopback, falling back to a random port if busy.

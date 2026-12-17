@@ -13,10 +13,12 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -59,16 +61,66 @@ func TestMain(m *testing.M) {
 			log.Fatal(err)
 		}
 	}
+	cleanup, err := isolate(dir)
+	if err != nil {
+		os.RemoveAll(dir)
+		log.Fatal(err)
+	}
 	code := m.Run()
+	if n := cleanup(); n > 0 {
+		log.Printf("%d requests reached the Claude API stand-in of runs that have no credentials", n)
+		code = 1
+	}
 	os.RemoveAll(dir)
 	os.Exit(code)
 }
 
-// command runs the binary so that it cannot reach the user's real data, nor ask
-// the real desktop about the keyboard. The session is Wayland unless env says so.
+// The binary must never see the user's credentials, profile or endpoint: it
+// could call the real API, which costs money.
+var (
+	emptyHome, emptyConfig string
+	noAPI                  string // loopback URL, the default ANTHROPIC_BASE_URL
+)
+
+// isolate prepares what every run of the binary gets instead of the user's
+// account. The returned function reports how many requests reached noAPI.
+func isolate(dir string) (func() int64, error) {
+	emptyHome, emptyConfig = filepath.Join(dir, "home"), filepath.Join(dir, "anthropic-config")
+	for _, d := range []string{emptyHome, emptyConfig} {
+		if err := os.Mkdir(d, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	var requests atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	noAPI = srv.URL
+	return func() int64 { srv.Close(); return requests.Load() }, nil
+}
+
+// cleanEnv drops everything that could lead the binary to the real API.
+func cleanEnv(environ []string) []string {
+	var out []string
+	for _, kv := range environ {
+		name, _, _ := strings.Cut(kv, "=")
+		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
+// command runs the binary so that it cannot reach the user's real data or Claude
+// account, nor ask the real desktop about the keyboard. It has no credentials and
+// the session is Wayland unless env says so.
 func command(ctx context.Context, xdg string, env []string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, binary, args...)
-	cmd.Env = append(os.Environ(), "XDG_DATA_HOME="+xdg, "HOME="+xdg,
+	cmd.Env = append(cleanEnv(os.Environ()), "XDG_DATA_HOME="+xdg,
+		"HOME="+emptyHome, "XDG_CONFIG_HOME="+emptyHome, "XDG_STATE_HOME="+emptyHome,
+		"ANTHROPIC_CONFIG_DIR="+emptyConfig, "ANTHROPIC_BASE_URL="+noAPI,
 		"PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"), "FAKE_SYSTEM="+fakeSystem(xdg),
 		"XDG_SESSION_TYPE=wayland", "WAYLAND_DISPLAY=wayland-e2e", "DISPLAY=", "HYPRLAND_INSTANCE_SIGNATURE=")
 	cmd.Env = append(cmd.Env, env...)
@@ -79,9 +131,11 @@ func command(ctx context.Context, xdg string, env []string, args ...string) *exe
 func fakeSystem(xdg string) string { return filepath.Join(xdg, "fake-system") }
 
 type app struct {
-	url    string
-	stderr bytes.Buffer // read it only after stop
-	stop   func()
+	url       string
+	stderr    bytes.Buffer // read it only after stop
+	stdout    []byte       // what followed the URL; read it only after stop
+	stop      func()       // kills the app
+	interrupt func() error // like Ctrl+C, then waits for the exit
 }
 
 func start(t *testing.T, xdg string, args ...string) *app {
@@ -102,19 +156,32 @@ func startEnv(t *testing.T, xdg string, env []string, args ...string) *app {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
+	out := bufio.NewReader(stdout)
 	stopped := false
+	wait := func() error {
+		stopped = true
+		a.stdout, _ = io.ReadAll(out)
+		return cmd.Wait()
+	}
 	a.stop = func() {
 		if !stopped {
-			stopped = true
 			cancel()
-			_ = cmd.Wait() // killed on purpose
+			_ = wait() // killed on purpose
 		}
+	}
+	a.interrupt = func() error {
+		if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			return err
+		}
+		kill := time.AfterFunc(10*time.Second, cancel)
+		defer kill.Stop()
+		return wait()
 	}
 	t.Cleanup(a.stop)
 
 	timeout := time.AfterFunc(10*time.Second, cancel)
 	defer timeout.Stop()
-	line, err := bufio.NewReader(stdout).ReadString('\n')
+	line, err := out.ReadString('\n')
 	if err != nil {
 		a.stop()
 		t.Fatalf("no URL printed: %v\n%s", err, a.stderr.String())

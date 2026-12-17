@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { describe, entryOf, generatedEntry, isDirty, newEntry, savePlan, upsert } from '../js/review.js';
+
+const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
+
+test('an opened text is clean until it is edited', () => {
+  const entry = entryOf({ ...saved, title: 'Two\r\nlines', body: 'a\r\nb\rc' });
+  assert.equal(entry.title, 'Twolines'); // what an input shows
+  assert.equal(entry.body, 'a\nb\nc'); // what a textarea holds
+  assert.equal(entry.id, '1');
+  assert.equal(isDirty(entry, 'Twolines', 'a\nb\nc'), false);
+  assert.equal(isDirty(entry, 'Twolines', 'a\nb'), true);
+  assert.equal(isDirty(entry, 'Other', 'a\nb\nc'), true);
+  assert.equal(isDirty(newEntry(), '', ''), false);
+  assert.equal(isDirty(newEntry(), '', 'x'), true);
+});
+
+test('saving creates a new text once and then updates the same entry', () => {
+  assert.equal(savePlan(newEntry(), 'T', 'B', false), 'create');
+  assert.equal(savePlan(saved, 'Bees', 'Bees fly high.', false), 'update');
+  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', false), 'none');
+});
+
+test('practising updates an edited entry and never adds one', () => {
+  assert.equal(savePlan(newEntry(), 'T', 'B', true), 'none');
+  assert.equal(savePlan(saved, 'Bees!', 'Bees fly.', true), 'update');
+  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', true), 'none');
+});
+
+test('upsert replaces by id and never copies', () => {
+  const list = [saved, { id: '2', title: 'x' }];
+  const next = upsert(list, { ...saved, title: 'New' });
+  assert.deepEqual(next.map((t) => t.title), ['New', 'x']);
+  assert.equal(list[0].title, 'Bees'); // not changed in place
+  assert.equal(upsert(list, { id: '3' }).length, 3);
+});
+
+test('a generated text has a title even without the library', () => {
+  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', text: 'Body' }),
+    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Body' });
+  assert.equal(generatedEntry({ id: '9', kind: 'level', level: 'advanced', input: '', text: 'B' }).title, 'Free passage');
+});
+
+test('describe shows kind and level', () => {
+  assert.equal(describe(saved), 'Topic passage · Beginner');
+  assert.equal(describe({ kind: 'own', level: '' }), 'Own text');
+  assert.equal(describe({ kind: 'own' }), 'Own text');
+});

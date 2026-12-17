@@ -6,18 +6,26 @@ import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
 import { initLayoutPicker } from './layout-picker.js';
 import { keysFor } from './layouts.js';
+import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
+import { showRunning, showStatus } from './status.js';
 import { normalizeText } from './text.js';
 
 const byId = (id) => document.getElementById(id);
 const LINE_HEIGHT_PX = 22 * 1.9; // as in the style sheet
 const HANDS_PREFERENCE = 'dpt-hands';
 
-export function initPractice(api) {
+// availability resolves to the reason why the LLM actions are off, or ''.
+export function initPractice(api, availability) {
   const area = byId('typing-area');
   const field = byId('typing-input');
   const view = byId('practice-text');
   const retry = byId('result-retry');
+  const commentButton = byId('feedback-generate');
+  const commentStatus = byId('feedback-status');
+  const comment = byId('feedback-comment');
+  let off = unavailableReason();
+  let asking = null; // stops the clock of the comment being written
   let title = '';
   let text = '';
   let spans = [];
@@ -92,11 +100,55 @@ export function initPractice(api) {
 
   const typing = captureTyping(field, onChar);
 
+  function updateCommentButton() {
+    commentButton.disabled = Boolean(off || asking);
+    byId('feedback-reason').textContent = off;
+  }
+
+  function resetComment() {
+    asking?.();
+    asking = null;
+    comment.textContent = '';
+    showStatus(commentStatus, '');
+    updateCommentButton();
+  }
+
+  // The instructor gets the metrics only, never the text or the résumé.
+  async function askForComment() {
+    const current = session;
+    if (!current || off || asking) return;
+    comment.textContent = '';
+    asking = showRunning(commentStatus, byId('feedback-clock'), 'The instructor is writing... This can take up to 3 minutes.');
+    updateCommentButton();
+    let text = '';
+    let failure = '';
+    try {
+      ({ text } = await api.generate('feedback', feedbackInput(current)));
+    } catch (error) {
+      failure = error.message;
+    }
+    if (session !== current) return; // restarted meanwhile: the comment is about another run
+    asking();
+    asking = null;
+    showStatus(commentStatus, failure, Boolean(failure));
+    comment.textContent = text;
+    updateCommentButton();
+    if (document.activeElement === document.body && commentButton.checkVisibility()) commentButton.focus();
+  }
+
+  commentButton.addEventListener('click', askForComment);
+  updateCommentButton();
+  availability.then((reason) => {
+    off = reason;
+    updateCommentButton();
+  });
+
   function restart() {
     stopTimer();
     typing.reset();
     state = createEngine(text);
     session = null;
+    resetComment();
     field.disabled = false;
     area.classList.remove('done');
     byId('result').hidden = true;

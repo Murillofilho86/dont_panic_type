@@ -76,3 +76,33 @@ test('getLayout reads the detected layout', async () => {
   assert.deepEqual(await api.getLayout(), detected);
   assert.deepEqual(calls, [{ path: '/api/layout', method: 'GET', headers: {} }]);
 });
+
+test('getStatus asks whether Claude is available', async () => {
+  const status = { available: true, model: 'claude-opus-5-5' };
+  const { api, calls } = fakeApi(200, status);
+  assert.deepEqual(await api.getStatus(), status);
+  assert.deepEqual(calls, [{ path: '/api/status', method: 'GET', headers: {} }]);
+});
+
+test('generate posts kind, input, level and an empty model', async () => {
+  const { api, calls } = fakeApi(200, { text: 'T', id: '1' });
+  assert.deepEqual(await api.generate('topic', 'Bees', 'beginner'), { text: 'T', id: '1' });
+  assert.equal(calls[0].path, '/api/generate');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
+  assert.deepEqual(JSON.parse(calls[0].body), { kind: 'topic', input: 'Bees', level: 'beginner', model: '' });
+});
+
+test('generate reports the server error', async () => {
+  const { api } = fakeApi(504, { error: 'generation timed out' });
+  await assert.rejects(api.generate('level', '', 'advanced'), { message: 'generation timed out' });
+});
+
+test('updateText puts title and body on the same entry', async () => {
+  const { api, calls } = fakeApi(200, { id: 'a/b' });
+  await api.updateText('a/b', 'T', 'B');
+  assert.equal(calls[0].path, '/api/texts/a%2Fb');
+  assert.equal(calls[0].method, 'PUT');
+  assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
+  assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B' });
+});

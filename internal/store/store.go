@@ -23,6 +23,8 @@ type Text struct {
 	Title string `json:"title"`
 	Kind  string `json:"kind"`
 	Body  string `json:"body"`
+	Level string `json:"level,omitempty"` // set on generated texts
+	Input string `json:"input,omitempty"` // topic or question of a generated text
 }
 
 // Session is the result of one typing session.
@@ -110,6 +112,21 @@ func (s *Store) AddText(t Text) (Text, error) {
 		return nil
 	})
 	return t, err
+}
+
+// UpdateText replaces the title and body of a text and returns it as stored.
+func (s *Store) UpdateText(id, title, body string) (Text, error) {
+	var saved Text
+	err := s.update(func(d *Data) error {
+		i := slices.IndexFunc(d.Texts, func(t Text) bool { return t.ID == id })
+		if i < 0 {
+			return ErrNotFound
+		}
+		d.Texts[i].Title, d.Texts[i].Body = title, body
+		saved = d.Texts[i]
+		return nil
+	})
+	return saved, err
 }
 
 // DeleteText removes a text from the library.

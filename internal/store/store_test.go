@@ -197,3 +197,32 @@ func TestConcurrentWrites(t *testing.T) {
 		t.Errorf("texts = %d, want %d", got, n)
 	}
 }
+
+func TestUpdateText(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	saved, err := s.AddText(Text{Title: "T", Kind: "answer", Body: "B", Level: "advanced", Input: "Why?"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "advanced", Input: "Why?"}
+	tests := []struct {
+		name, id string
+		err      error
+	}{
+		{"existing", saved.ID, nil},
+		{"unknown", "nope", ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := s.UpdateText(tt.id, "T2", "B2")
+			if !errors.Is(err, tt.err) || (err == nil && got != want) {
+				t.Fatalf("UpdateText() = %#v, %v", got, err)
+			}
+			// Reopened, as after a restart.
+			if texts := data(t, open(t, dir)).Texts; len(texts) != 1 || texts[0] != want {
+				t.Errorf("stored = %#v", texts)
+			}
+		})
+	}
+}

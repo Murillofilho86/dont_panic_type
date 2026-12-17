@@ -80,12 +80,18 @@ h3 { margin: 0; color: var(--bright-foreground); font-size: 1.05rem; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 24px; }
 
+body[data-page="texts"] main { max-width: 1320px; }
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   margin-bottom: 24px;
 }
+@media (max-width: 899px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+.columns .panel { padding: 24px 20px; }
+.columns h2 { text-align: center; }
 
 /* Panel: chamfered gold border (::after) with a fainter offset outer line (::before). */
 .panel {
@@ -163,7 +169,48 @@ button[type="submit"] { margin-top: 16px; }
 .library-text p { margin: 4px 0 0; }
 .kind { color: var(--yellow); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
 
-.builtin { margin-bottom: 24px; }
+/* LLM actions, their progress and why they are off. */
+.stack { display: flex; flex-direction: column; margin-top: 12px; }
+.stack button { margin-top: 8px; }
+.columns select { width: 100%; margin: 0; }
+.columns button { padding-inline: 12px; }
+#cv-form { margin-bottom: 8px; padding-bottom: 16px; border-bottom: 3px double var(--muted); }
+.reason { margin: 12px 0 0; color: var(--yellow); font-size: 0.9rem; }
+.reason:empty, .comment:empty { margin: 0; }
+.running { margin: 12px 0 0; }
+.running .status { margin: 0; }
+.clock { color: var(--magenta); font-family: var(--font-mono); white-space: nowrap; }
+/* A turning diamond next to the elapsed time: still running. */
+.clock:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  background: var(--magenta);
+  animation: turn 1.6s linear infinite;
+}
+@keyframes turn {
+  from { transform: rotate(45deg); }
+  to { transform: rotate(405deg); }
+}
+.suggestions { max-height: 220px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.suggestions button {
+  width: 100%;
+  margin-top: 8px;
+  border-color: var(--muted);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.suggestions button:focus-visible { outline-offset: -2px; }
+.pending { margin-top: 12px; padding: 12px; border: 1px solid var(--yellow); overflow-wrap: anywhere; }
+.pending p { margin: 0 0 8px; color: var(--yellow); }
+#text-form .actions { margin-top: 16px; }
+#text-form button[type="submit"] { margin-top: 0; }
+.feedback { margin-top: 20px; text-align: center; }
+.comment { max-width: 70ch; margin: 12px auto 0; color: var(--bright-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
 a { color: var(--accent); }
 
 /* Practice screen. The text stays calm: no animation, no glow. It is compact, so that

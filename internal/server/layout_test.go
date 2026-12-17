@@ -24,7 +24,7 @@ func TestGetLayout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// The store is never reached by this route.
-			h := New(nil, fstest.MapFS{}, port, func(context.Context) system.Layout { return tt.layout })
+			h := New(nil, fstest.MapFS{}, port, func(context.Context) system.Layout { return tt.layout }, nil)
 			r := httptest.NewRequest("GET", "http://127.0.0.1:4242/api/layout", nil)
 			w := httptest.NewRecorder()
 			h.ServeHTTP(w, r)

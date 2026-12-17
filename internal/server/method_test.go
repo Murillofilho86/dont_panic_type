@@ -10,7 +10,7 @@ import (
 
 func TestWrongMethodAnswersJSON(t *testing.T) {
 	// The store is never reached by these requests.
-	h := New(nil, fstest.MapFS{}, 7777, noLayout)
+	h := New(nil, fstest.MapFS{}, 7777, noLayout, nil)
 	tests := []struct {
 		method, path string
 		status       int
@@ -18,6 +18,9 @@ func TestWrongMethodAnswersJSON(t *testing.T) {
 		{"POST", "/api/cv", http.StatusMethodNotAllowed},
 		{"POST", "/api/layout", http.StatusMethodNotAllowed},
 		{"DELETE", "/api/data", http.StatusMethodNotAllowed},
+		{"POST", "/api/texts/x", http.StatusMethodNotAllowed},
+		{"POST", "/api/status", http.StatusMethodNotAllowed},
+		{"GET", "/api/generate", http.StatusMethodNotAllowed},
 		{"DELETE", "/api/texts/", http.StatusNotFound},
 		{"POST", "/api/nope", http.StatusNotFound},
 	}

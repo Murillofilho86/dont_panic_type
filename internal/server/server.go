@@ -14,6 +14,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"dont-panic-type/internal/llm"
 	"dont-panic-type/internal/store"
 	"dont-panic-type/internal/system"
 )
@@ -28,27 +29,37 @@ const (
 type api struct {
 	store  *store.Store
 	layout func(context.Context) system.Layout
+	llm    llm.Generator
 }
 
 // New returns the handler for the whole app. port is the port actually bound;
-// the Host guard depends on it. layout detects the keyboard layout.
-func New(st *store.Store, static fs.FS, port int, layout func(context.Context) system.Layout) http.Handler {
-	a := &api{st, layout}
+// the Host guard depends on it. layout detects the keyboard layout and gen
+// writes the practice text.
+func New(st *store.Store, static fs.FS, port int, layout func(context.Context) system.Layout, gen llm.Generator) http.Handler {
+	a := &api{st, layout, gen}
 	mux := http.NewServeMux()
+	allowed := map[string][]string{} // methods of each path
 	route := func(method, path string, h http.HandlerFunc) {
 		mux.HandleFunc(method+" "+path, h)
-		// Any other method: answer in JSON, not with the mux's plain text.
-		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Allow", method)
-			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
-		})
+		allowed[path] = append(allowed[path], method)
 	}
 	route("GET", "/api/layout", a.getLayout)
 	route("GET", "/api/data", a.getData)
 	route("PUT", "/api/cv", a.putCV)
 	route("POST", "/api/texts", a.postText)
+	route("PUT", "/api/texts/{id}", a.putText)
 	route("DELETE", "/api/texts/{id}", a.deleteText)
 	route("POST", "/api/sessions", a.postSession)
+	route("GET", "/api/status", a.getStatus)
+	route("POST", "/api/generate", a.generate)
+	// Any other method: answer in JSON, not with the mux's plain text.
+	for path, methods := range allowed {
+		allow := strings.Join(methods, ", ")
+		mux.HandleFunc(path, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Allow", allow)
+			writeError(w, http.StatusMethodNotAllowed, "method not allowed")
+		})
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not found")
 	})
@@ -114,8 +125,7 @@ func (a *api) postText(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Body) == "" {
-		writeError(w, http.StatusBadRequest, "title and body are required")
+	if !hasTitleAndBody(w, in) {
 		return
 	}
 	saved, err := a.store.AddText(in)
@@ -124,6 +134,30 @@ func (a *api) postText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, saved)
+}
+
+func (a *api) putText(w http.ResponseWriter, r *http.Request) {
+	var in store.Text
+	if !readJSON(w, r, &in) || !hasTitleAndBody(w, in) {
+		return
+	}
+	saved, err := a.store.UpdateText(r.PathValue("id"), in.Title, in.Body)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, err.Error())
+	case err != nil:
+		storeError(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, saved)
+	}
+}
+
+func hasTitleAndBody(w http.ResponseWriter, t store.Text) bool {
+	if strings.TrimSpace(t.Title) == "" || strings.TrimSpace(t.Body) == "" {
+		writeError(w, http.StatusBadRequest, "title and body are required")
+		return false
+	}
+	return true
 }
 
 func (a *api) deleteText(w http.ResponseWriter, r *http.Request) {

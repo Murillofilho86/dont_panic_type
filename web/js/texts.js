@@ -1,48 +1,66 @@
-// DOM code of the Texts screen. User text is only inserted with textContent or value.
-import { cvCounter, cvError, isResumeFile, kindLabel, preview, textError } from './logic.js';
+// DOM code of the Texts screen: the résumé, the library and the built-in passages.
+// User text is only inserted with textContent or value.
+import { initGenerate } from './generate-panel.js';
+import { resumeError } from './llm.js';
+import { cvCounter, cvError, isResumeFile, preview } from './logic.js';
 import { LEVELS, pickPassage } from './passages.js';
+import { initReview } from './review-panel.js';
+import { describe, generatedEntry, upsert } from './review.js';
+import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
 
-function showStatus(element, message, isError = false) {
-  element.classList.toggle('error', isError);
-  element.textContent = isError ? `Error: ${message}` : message;
-}
-
-// Disables the fields while the request runs, to prevent double submits.
-async function submit(fields, status, action) {
-  // Disabling drops the keyboard focus, so remember where it was.
-  const focused = document.activeElement;
-  fields.disabled = true;
-  showStatus(status, 'Saving...');
-  try {
-    showStatus(status, await action());
-  } catch (error) {
-    showStatus(status, error.message, true);
-  } finally {
-    fields.disabled = false;
-    if (fields.contains(focused)) focused.focus();
-  }
-}
-
 // startPractice opens the Practice screen with {title, body}; it returns an error message or ''.
-export async function initTexts(api, startPractice) {
+export async function initTexts(api, availability, startPractice) {
   const cv = byId('cv');
   const cvFields = byId('cv-fields');
   const cvStatus = byId('cv-status');
-  const textTitle = byId('text-title');
-  const textBody = byId('text-body');
-  const textStatus = byId('text-status');
   const library = byId('library');
   const libraryStatus = byId('library-status');
   let texts = [];
+  let savedCv = null; // unknown until loaded
   let loaded = false;
   let lastPassage = '';
+
+  const review = initReview(api, {
+    startPractice,
+    onSaved(saved) {
+      texts = upsert(texts, saved);
+      renderLibrary();
+    },
+  });
+
+  // Adds a generated text, already saved by the server, and opens it in Review.
+  async function deliver(generated) {
+    let saved;
+    try {
+      saved = (await api.getData()).texts.find((text) => text.id === generated.id);
+    } catch {
+      // the text itself is here, so it can still be reviewed
+    }
+    saved ??= generatedEntry(generated);
+    texts = upsert(texts, saved);
+    renderLibrary();
+    return review.receive(saved)
+      ? 'Saved to the library and opened in Review.'
+      : 'Saved to the library. Review has unsaved changes, so it was not replaced.';
+  }
+
+  initGenerate(api, availability, { resumeProblem: () => resumeError(cv.value, savedCv), deliver });
 
   function updateCount() {
     const { label, over } = cvCounter(cv.value);
     byId('cv-count').textContent = label;
     byId('cv-count').classList.toggle('over', over);
+  }
+
+  function itemButton(label, name, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.setAttribute('aria-label', name);
+    button.addEventListener('click', () => onClick(button));
+    return button;
   }
 
   function libraryItem(text) {
@@ -53,26 +71,22 @@ export async function initTexts(api, startPractice) {
     title.textContent = text.title;
     const kind = document.createElement('span');
     kind.className = 'kind';
-    kind.textContent = kindLabel(text.kind);
+    kind.textContent = describe(text);
     const body = document.createElement('p');
     body.textContent = preview(text.body);
     info.append(title, kind, body);
 
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'Delete';
-    remove.setAttribute('aria-label', `Delete ${text.title}`);
-    remove.addEventListener('click', () => deleteText(text, remove));
-
-    const practice = document.createElement('button');
-    practice.type = 'button';
-    practice.textContent = 'Practice';
-    practice.setAttribute('aria-label', `Practice ${text.title}`);
-    practice.addEventListener('click', () => {
-      const error = startPractice(text);
-      if (error) showStatus(libraryStatus, error, true);
-    });
-    item.append(info, remove, practice);
+    item.append(
+      info,
+      itemButton('Delete', `Delete ${text.title}`, (button) => deleteText(text, button)),
+      itemButton('Review', `Review ${text.title}`, () => {
+        if (review.open(text)) byId('review-heading').focus();
+      }),
+      itemButton('Practice', `Practice ${text.title}`, () => {
+        const error = startPractice(text);
+        if (error) showStatus(libraryStatus, error, true);
+      }),
+    );
     return item;
   }
 
@@ -95,6 +109,7 @@ export async function initTexts(api, startPractice) {
       return;
     }
     texts = texts.filter((other) => other.id !== text.id);
+    review.forget(text.id);
     renderLibrary('Text deleted.');
     byId('library-heading').focus();
   }
@@ -121,34 +136,28 @@ export async function initTexts(api, startPractice) {
     event.target.value = ''; // lets the same file be chosen again
   });
 
-  byId('cv-form').addEventListener('submit', (event) => {
+  byId('cv-form').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const error = cvError(cv.value);
+    const value = cv.value;
+    const error = cvError(value);
     if (error) {
       showStatus(cvStatus, error, true);
       return;
     }
-    submit(cvFields, cvStatus, async () => {
-      await api.saveCv(cv.value);
-      return 'Résumé saved.';
-    });
-  });
-
-  byId('text-form').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const error = textError(textTitle.value, textBody.value);
-    if (error) {
-      showStatus(textStatus, error, true);
-      return;
+    // Disabling drops the keyboard focus, so remember where it was.
+    const focused = document.activeElement;
+    cvFields.disabled = true; // no double submits
+    showStatus(cvStatus, 'Saving...');
+    try {
+      await api.saveCv(value);
+      savedCv = value;
+      showStatus(cvStatus, 'Résumé saved.');
+    } catch (failure) {
+      showStatus(cvStatus, failure.message, true);
+    } finally {
+      cvFields.disabled = false;
+      if (cvFields.contains(focused)) focused.focus();
     }
-    submit(byId('text-fields'), textStatus, async () => {
-      const saved = await api.saveText(textTitle.value.trim(), textBody.value.trim());
-      texts.push(saved);
-      renderLibrary();
-      textTitle.value = '';
-      textBody.value = '';
-      return 'Saved to the library.';
-    });
   });
 
   byId('builtin-practice').addEventListener('click', () => {
@@ -158,15 +167,6 @@ export async function initTexts(api, startPractice) {
     startPractice({ title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
   });
 
-  byId('text-practice').addEventListener('click', () => {
-    if (!textBody.value.trim()) {
-      showStatus(textStatus, 'Enter the text body.', true);
-      return;
-    }
-    const error = startPractice({ title: textTitle.value.trim() || 'Own text', body: textBody.value });
-    showStatus(textStatus, error, Boolean(error));
-  });
-
   updateCount();
   try {
     const data = await api.getData();
@@ -174,6 +174,7 @@ export async function initTexts(api, startPractice) {
     const known = new Set((data.texts ?? []).map((text) => text.id));
     texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
     cv.value = data.cv ?? '';
+    savedCv = cv.value; // as the field holds it, with "\n" line breaks
     loaded = true;
     cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
     updateCount();

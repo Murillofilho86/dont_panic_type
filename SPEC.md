@@ -9,7 +9,7 @@ The name comes from *The Hitchhiker's Guide to the Galaxy*.
 - A **local typing trainer for English** that runs on **Arch-based Linux**.
 - Ships as **one Go binary** with an embedded web UI. No separate front-end and back-end deployment.
 - Practice text comes from levels, custom topics, pasted text, or **interview answers generated from the user's résumé**.
-- An LLM, reached through **OpenCode**, writes the text. **Code** measures the typing; the LLM only comments on the metrics.
+- An LLM, **Claude**, called with the Anthropic Go SDK, writes the text. **Code** measures the typing; the LLM only comments on the metrics.
 - Visual style: **futuristic Art Deco** on the **Omarchy Quattro** default palette (Tokyo Night) plus gold.
 
 ---
@@ -75,8 +75,8 @@ flowchart LR
   B["Browser"] <--> API
   UI -. served to .-> B
   STORE <--> F[("data.json")]
-  LLM --> OC["opencode run"]
-  OC --> P["LLM provider"]
+  LLM --> SDK["Anthropic Go SDK"]
+  SDK --> P["Claude API"]
   SYS --> OS["hyprctl, setxkbmap,<br/>localectl, Omarchy theme"]
 ```
 
@@ -84,13 +84,13 @@ flowchart LR
 
 | Concern | Choice | Reason |
 |---|---|---|
-| Language | Go 1.22+, standard library only | Static binary, simple build |
+| Language | Go 1.25+, standard library plus the Anthropic SDK | Static binary, simple build |
 | UI | Plain HTML, CSS and JavaScript, embedded with `embed` | No Node build step |
 | Window | Default browser, opened with `xdg-open` | No WebKitGTK dependency |
 | Persistence | One JSON file, atomic writes | Small, single-user data |
-| LLM | OpenCode CLI behind a `Generator` interface | Provider can be replaced later |
+| LLM | Anthropic Go SDK behind a `Generator` interface | Official client, no external program |
 
-OpenCode is an AI agent that connects to model providers, not a model. It is an **external dependency** that the user installs and configures. The app must work without it for built-in and pasted text.
+Generation needs internet and an Anthropic API account. The app must work without them for built-in and pasted text.
 
 ### 2.3 Project layout
 
@@ -99,7 +99,7 @@ dont_panic_type/
   cmd/dont-panic-type/main.go   flags, startup, browser launch
   internal/server/              routes, handlers, request guard
   internal/store/               data model, persistence
-  internal/llm/                 Generator interface, OpenCode adapter, prompts
+  internal/llm/                 Generator interface, Anthropic adapter, prompts
   internal/system/              keyboard layout and theme detection
   web/                          index.html, css/, js/, fonts/  (embedded)
   Makefile
@@ -113,15 +113,14 @@ dont_panic_type/
 | Flag | Default | Meaning |
 |---|---|---|
 | `-addr` | `127.0.0.1:7777` | Loopback address only; use a random port if busy |
-| `-model` | empty | OpenCode model, `provider/model` |
-| `-opencode` | `opencode` | Path to the executable |
+| `-model` | `claude-opus-5-5` | Claude model id |
 | `-no-open` | false | Do not open the browser |
 
 ### 2.5 HTTP API
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/status` | Whether OpenCode is available |
+| `GET /api/status` | Whether Claude is available, and the model |
 | `GET /api/layout` | Detected layout and its source |
 | `GET /api/theme` | Active Omarchy colors, if any |
 | `GET /api/data` | Résumé, library and sessions |
@@ -157,21 +156,12 @@ If the file is corrupt, the app must stop with an error and never overwrite it.
 
 ### 2.7 LLM integration
 
-- Command: `opencode run [--model provider/model] "<prompt>"`.
-- Run in a new, empty temporary directory, removed afterwards.
-- Never pass `--auto`.
-- Deny all tools through a project config in that directory. The syntax differs between OpenCode versions, so check the installed one with `opencode --version`:
-
-```json
-{ "permission": { "*": "deny" } }
-```
-for V1, and for V2:
-```json
-{ "permissions": [{ "action": "*", "resource": "*", "effect": "deny" }] }
-```
-
-- **Verify against the real installation** that the denial takes effect. Global or agent rules may override it.
-- Timeout: 3 minutes. Strip ANSI codes. Report stderr on failure.
+- The official **Anthropic Go SDK** (`github.com/anthropics/anthropic-sdk-go/v2`), behind the `Generator` interface.
+- Credentials come from an `ant auth login` profile or `ANTHROPIC_API_KEY`. The app never stores, prints or accepts a key.
+- Default model `claude-opus-5-5`; `-model` picks another.
+- One text request per generation, **no tools**. The instructions go in the system prompt; the résumé is data.
+- Check the stop reason (refusal, output limit) before using the text. Server-side refusal fallbacks are on where the model supports them.
+- Timeout: 3 minutes. Errors are reported without request bodies.
 - Input limits: résumé 20,000 characters, question or topic 4,000.
 
 ### 2.8 Prompt rules
@@ -324,25 +314,25 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 ## 5. Quality
 
 ### 5.1 Tests
-- Unit: layout classification, color parsing, request guard, store, permission config, text normalization, metrics.
-- Integration: generation with a fake `opencode` script.
-- Manual: real OpenCode, Hyprland detection, dead keys on ABNT2 and US International.
+- Unit: layout classification, color parsing, request guard, store, model request, text normalization, metrics.
+- Integration: generation against a fake API (`ANTHROPIC_BASE_URL`).
+- Manual: real Claude API, Hyprland detection, dead keys on ABNT2 and US International.
 
 ### 5.2 Acceptance criteria
 - [ ] `make build` produces one static binary.
-- [ ] Built-in and pasted text work without OpenCode or internet.
+- [ ] Built-in and pasted text work without credentials or internet.
 - [ ] An interview answer can be generated, edited, typed and saved.
-- [ ] Every generated practice text is in the library and can be practised again after a restart, without OpenCode.
+- [ ] Every generated practice text is in the library and can be practised again after a restart, without credentials.
 - [ ] Each of the three layouts highlights the correct key, Shift and finger.
 - [ ] History survives a restart.
 - [ ] Requests with a foreign `Host` are rejected.
-- [ ] The OpenCode agent cannot use tools.
+- [ ] Requests to the model define no tools.
 
 ### 5.3 Milestones
 1. Server, embedded UI, store.
 2. Typing engine with built-in text.
 3. Keyboard layouts, hands, detection.
-4. OpenCode integration and interview flow.
+4. Claude integration and interview flow.
 5. Progress screen, theme following, polish.
 
 ### 5.4 Later ideas
@@ -356,5 +346,5 @@ To be settled before or during the relevant milestone. These are not requirement
 
 - **Reference screenshot** (4.5, 4.6): not yet provided. Needed for the practice screen and hand shapes.
 - **Hitchhiker's Guide references** (4.1): undecided whether the theme goes beyond the name, for example light touches in interface messages.
-- **Résumé exposure** (2.7): a prompt passed as a command-line argument is visible in the process list, and OpenCode may keep session history on disk. In milestone 4, check both and whether the prompt can be sent through standard input.
-- **Environment checks**: confirm on the target machine the Omarchy theme path (4.2), the OpenCode version and permission syntax (2.7), and what the `ai-jail` sandbox allows (for example `hyprctl`).
+- **Résumé exposure** (2.7): the résumé is sent to the Claude API over HTTPS and is not passed to any local program.
+- **Environment checks**: confirm on the target machine the Omarchy theme path (4.2) and what the `ai-jail` sandbox allows (for example `hyprctl`).

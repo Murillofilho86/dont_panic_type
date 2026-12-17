@@ -32,7 +32,7 @@ func newHandler(t *testing.T) (http.Handler, *store.Store, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return New(st, static, port, noLayout), st, dir
+	return New(st, static, port, noLayout, &fakeGen{}), st, dir
 }
 
 // do sends a request the way the UI would.

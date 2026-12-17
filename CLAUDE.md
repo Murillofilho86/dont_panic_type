@@ -4,7 +4,7 @@ A local typing trainer for English on Arch-based Linux, shipped as one Go binary
 
 Read SPEC.md before changing anything.
 
-- Go standard library only; ask before adding a dependency.
+- Go standard library plus the official Anthropic SDK (`anthropic-sdk-go`) for LLM calls; ask before adding any other dependency.
 - Keep one binary; embed all assets.
 - Follow the milestones in order and stop after each one for review.
 - Add tests with each feature and run `go test ./...` and `go vet ./...`.

@@ -24,46 +24,82 @@
 
   <main>
     <section id="page-texts" aria-label="Texts">
-      <section class="panel builtin" aria-labelledby="builtin-heading">
-        <h2 id="builtin-heading">Levels</h2>
-        <label for="level">Level</label>
-        <select id="level">
-          <option value="beginner">Beginner (about 60 words)</option>
-          <option value="intermediate">Intermediate (about 110 words)</option>
-          <option value="advanced">Advanced (about 180 words)</option>
-        </select>
-        <button type="button" id="builtin-practice">Practice built-in passage</button>
-      </section>
-
       <div class="columns">
-        <form id="cv-form" class="panel" novalidate>
-          <h2>Résumé</h2>
-          <p id="cv-note" class="note">
-            Your résumé is stored on this computer and <strong>is sent to the model provider during generation</strong>.
-            Remove your phone number, address and ID numbers.
-          </p>
-          <fieldset id="cv-fields" disabled>
-            <label for="cv-file">Load a .txt or .md file</label>
-            <input id="cv-file" type="file" accept=".txt,.md,text/plain,text/markdown">
-            <label for="cv">Or paste your résumé</label>
-            <textarea id="cv" rows="12" aria-describedby="cv-note cv-count"></textarea>
-            <p id="cv-count" class="count"></p>
-            <button type="submit">Save résumé</button>
-          </fieldset>
-          <p id="cv-status" class="status" role="status"></p>
-        </form>
+        <section class="panel" aria-labelledby="builtin-heading">
+          <h2 id="builtin-heading">Levels &amp; Topics</h2>
+          <label for="level">Level</label>
+          <select id="level">
+            <option value="beginner">Beginner (about 60 words)</option>
+            <option value="intermediate">Intermediate (about 110 words)</option>
+            <option value="advanced">Advanced (about 180 words)</option>
+          </select>
+          <div class="stack">
+            <button type="button" id="builtin-practice">Practice built-in passage</button>
+            <button type="button" id="free-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate free passage</button>
+          </div>
+          <form id="topic-form" class="stack" novalidate>
+            <label for="topic">Topic</label>
+            <input id="topic" type="text" autocomplete="off">
+            <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
+          </form>
+          <p id="level-reason" class="reason"></p>
+          <p class="running"><span id="level-status" class="status" role="status"></span> <span id="level-clock" class="clock" aria-hidden="true"></span></p>
+        </section>
 
-        <form id="text-form" class="panel" novalidate>
-          <h2>Own text</h2>
-          <p class="note">Paste anything you want to practise typing.</p>
+        <section class="panel" aria-labelledby="interview-heading">
+          <h2 id="interview-heading">Interview</h2>
+          <form id="cv-form" novalidate>
+            <p id="cv-note" class="note">
+              Your résumé is stored on this computer and <strong>is sent to Anthropic during generation</strong>.
+              Remove your phone number, address and ID numbers.
+            </p>
+            <fieldset id="cv-fields" disabled>
+              <label for="cv-file">Load a .txt or .md file</label>
+              <input id="cv-file" type="file" accept=".txt,.md,text/plain,text/markdown">
+              <label for="cv">Or paste your résumé</label>
+              <textarea id="cv" rows="6" aria-describedby="cv-note cv-count"></textarea>
+              <p id="cv-count" class="count"></p>
+              <button type="submit">Save résumé</button>
+            </fieldset>
+            <p id="cv-status" class="status" role="status"></p>
+          </form>
+          <form id="questions-form" class="stack" novalidate>
+            <label for="role">Target role</label>
+            <input id="role" type="text" autocomplete="off">
+            <button type="submit" id="questions-generate" class="button-llm" aria-describedby="interview-reason" disabled>Suggest questions</button>
+          </form>
+          <ul id="suggestions" class="suggestions" aria-label="Suggested questions"></ul>
+          <form id="answer-form" class="stack" novalidate>
+            <label for="question">Question</label>
+            <textarea id="question" rows="3"></textarea>
+            <label for="answer-level">Answer level</label>
+            <select id="answer-level">
+              <option value="beginner">Beginner (about 60 words)</option>
+              <option value="intermediate" selected>Intermediate (about 110 words)</option>
+              <option value="advanced">Advanced (about 180 words)</option>
+            </select>
+            <button type="submit" id="answer-generate" class="button-llm" aria-describedby="interview-reason" disabled>Generate answer</button>
+          </form>
+          <p id="interview-reason" class="reason"></p>
+          <p class="running"><span id="interview-status" class="status" role="status"></span> <span id="interview-clock" class="clock" aria-hidden="true"></span></p>
+        </section>
+
+        <form id="text-form" class="panel" aria-labelledby="review-heading" novalidate>
+          <h2 id="review-heading" tabindex="-1">Review</h2>
+          <p id="review-state" class="note" role="status"></p>
+          <div id="review-pending" class="pending" hidden>
+            <p>A generated text is waiting: <span id="review-pending-title"></span></p>
+            <button type="button" id="review-open-pending">Open it in Review</button>
+          </div>
           <fieldset id="text-fields">
             <label for="text-title">Title</label>
             <input id="text-title" type="text" autocomplete="off">
-            <label for="text-body">Body</label>
-            <textarea id="text-body" rows="12"></textarea>
+            <label for="text-body">Text</label>
+            <textarea id="text-body" rows="10"></textarea>
             <div class="actions">
-              <button type="submit">Save to library</button>
               <button type="button" id="text-practice">Practice</button>
+              <button type="submit">Save</button>
+              <button type="button" id="text-new">New text</button>
             </div>
           </fieldset>
           <p id="text-status" class="status" role="status"></p>
@@ -82,7 +118,7 @@
 
       <div id="practice-empty" class="panel">
         <p>Nothing to practice yet. On the <a href="#texts">Texts</a> screen, choose a level and a built-in passage,
-          pick a text from the library, or paste your own.</p>
+          pick a text from the library, generate one, or paste your own.</p>
       </div>
 
       <div id="practice-session" hidden>
@@ -147,6 +183,12 @@
           </div>
           <p id="result-status" class="status" role="status"></p>
           <button type="button" id="result-retry" hidden>Retry saving</button>
+          <div class="feedback">
+            <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>
+            <p id="feedback-reason" class="reason"></p>
+            <p class="running"><span id="feedback-status" class="status" role="status"></span> <span id="feedback-clock" class="clock" aria-hidden="true"></span></p>
+            <p id="feedback-comment" class="comment" aria-live="polite"></p>
+          </div>
         </section>
       </div>
     </section>

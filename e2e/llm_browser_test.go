@@ -1,0 +1,394 @@
+//go:build e2e
+
+package e2e_test
+
+import (
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const llmButtons = `['free-generate','topic-generate','questions-generate','answer-generate']`
+
+// openEnv starts the app with env and loads it once the LLM status is known.
+func openEnv(t *testing.T, b *browser, xdg string, env []string) *app {
+	t.Helper()
+	a := startEnv(t, xdg, env)
+	b.call("Page.navigate", map[string]any{"url": a.url}, nil)
+	b.loaded()
+	b.wait(`!document.getElementById('level-reason').textContent.startsWith('Checking')`)
+	return a
+}
+
+func (b *browser) disabled(want bool) {
+	b.t.Helper()
+	b.check(fmt.Sprintf(`%s.every((id) => document.getElementById(id).disabled === %v)`, llmButtons, want),
+		fmt.Sprintf("LLM buttons disabled = %v", want))
+}
+
+func (b *browser) has(id, want string) {
+	b.t.Helper()
+	q, _ := json.Marshal(want)
+	b.wait(fmt.Sprintf(`document.getElementById(%q).textContent.includes(%s)`, id, q))
+}
+
+func (b *browser) libraryCount(n int) {
+	b.t.Helper()
+	b.wait(fmt.Sprintf(`document.querySelectorAll('#library li').length === %d`, n))
+}
+
+// expected drops the console entries of the responses a test provokes.
+func (b *browser) expected(statuses ...int) {
+	b.t.Helper()
+	b.errors = slices.DeleteFunc(b.errors, func(e string) bool {
+		return slices.ContainsFunc(statuses, func(s int) bool {
+			return strings.HasPrefix(e, "network: ") && strings.Contains(e, fmt.Sprintf("status of %d ", s)) &&
+				strings.Contains(e, "/api/generate")
+		})
+	})
+	b.noErrors()
+}
+
+func TestBrowserWithoutClaude(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	f := newClaude(t)
+	a := openEnv(t, b, xdg, []string{"ANTHROPIC_BASE_URL=" + f.url})
+
+	b.disabled(true)
+	for _, id := range []string{"level-reason", "interview-reason"} {
+		b.has(id, "Claude is not available")
+		b.check(`document.getElementById('`+id+`').checkVisibility()`, "the reason is shown")
+	}
+	b.checkWidth("Texts without Claude")
+
+	// Enter in the forms does not get past the disabled buttons.
+	b.fill("topic", "Bees")
+	b.eval(`(document.getElementById('topic-form').requestSubmit(), true)`, nil)
+	b.fill("role", "SRE")
+	b.eval(`(document.getElementById('questions-form').requestSubmit(), true)`, nil)
+
+	// Built-in text works.
+	b.click("#builtin-practice")
+	b.practising("")
+	b.typeText(b.text("#practice-text"))
+	b.saved()
+	b.check(`document.getElementById('feedback-generate').disabled`, "no instructor without Claude")
+	b.has("feedback-reason", "Claude is not available")
+	b.checkWidth("Result without Claude")
+
+	// Own text works.
+	b.ownText("Mine", "own words")
+	b.practising("Mine")
+	b.typeText("own words")
+	b.saved()
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Saved to the library.")
+	b.libraryCount(1)
+	b.disabled(true)
+
+	if n := len(sessions(t, xdg)); n != 2 {
+		t.Errorf("sessions = %d, want 2", n)
+	}
+	if n := len(f.requests()); n != 0 {
+		t.Errorf("%d requests to the API without credentials", n)
+	}
+	b.noErrors()
+	a.private(t)
+}
+
+func TestBrowserInterview(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	f := newClaude(t)
+	a := openEnv(t, b, xdg, f.signedIn())
+	b.disabled(false)
+
+	// Nothing is sent until the résumé is saved.
+	b.click("#answer-generate")
+	b.has("interview-status", "Error: Type a question or pick a suggested one.")
+	b.fill("question", "Why Go?")
+	b.click("#answer-generate")
+	b.has("interview-status", "Error: Add your résumé and save it first.")
+	cv := cvMarker + " Go developer since 2019."
+	b.fill("cv", cv)
+	b.click("#answer-generate")
+	b.has("interview-status", "unsaved changes")
+	b.fill("role", "SRE")
+	b.click("#questions-generate")
+	b.has("interview-status", "unsaved changes")
+	b.click("#cv-form button[type=submit]")
+	b.status("cv-status", "Résumé saved.")
+	b.fill("cv", cv+" and more")
+	b.click("#answer-generate")
+	b.has("interview-status", "unsaved changes")
+	b.fill("cv", cv)
+	if n := len(f.generations()); n != 0 {
+		t.Fatalf("%d generations before the résumé was saved", n)
+	}
+
+	// Suggested questions: inert, clickable, not saved.
+	b.fill("role", "")
+	b.click("#questions-generate")
+	b.has("interview-status", "Error: Enter the target role.")
+	b.fill("role", "SRE")
+	long := "Why " + strings.Repeat("Q", 300) + "?"
+	f.answer(text("1. <img src=x onerror=alert(1)> Why Go?\n2. " + long))
+	b.click("#questions-generate")
+	b.status("interview-status", "Pick a question below.")
+	b.check(`document.querySelectorAll('#suggestions button').length === 2 && !document.querySelector('#suggestions img')`,
+		"two inert suggestions")
+	b.libraryCount(0)
+	b.click("#suggestions li button")
+	if got := b.value(`document.getElementById("question").value`); got != "<img src=x onerror=alert(1)> Why Go?" {
+		t.Errorf("question = %q", got)
+	}
+	b.check(`document.activeElement.id === 'question'`, "the question gets the focus")
+
+	// Answer: saved at once and opened in Review.
+	answer := answerMarker + " I write “Go” — <b>daily</b>."
+	f.answer(text(answer))
+	b.fill("question", "Why Go?")
+	b.click("#answer-generate")
+	b.status("interview-status", "Saved to the library and opened in Review.")
+	b.libraryCount(1)
+	if title, body := b.value(`document.getElementById("text-title").value`), b.value(`document.getElementById("text-body").value`); title != "Answer: Why Go?" || body != answer {
+		t.Errorf("review = %q %q", title, body)
+	}
+	b.has("review-state", "Interview answer · Intermediate. Saved in the library.")
+	if got := a.texts(t); len(got) != 1 || got[0].Body != answer || got[0].Kind != "answer" ||
+		got[0].Level != "intermediate" || got[0].Input != "Why Go?" {
+		t.Errorf("library = %+v", got)
+	}
+	id := a.texts(t)[0].ID
+
+	// Review: saving updates the same entry.
+	edited := answerMarker + " I write Go every day."
+	b.fill("text-body", edited)
+	b.has("review-state", "Unsaved changes: saving updates this library entry.")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Changes saved.")
+	b.libraryCount(1)
+	if got := a.texts(t); len(got) != 1 || got[0].ID != id || got[0].Body != edited || got[0].Kind != "answer" ||
+		got[0].Input != "Why Go?" {
+		t.Errorf("library after the edit = %+v", got)
+	}
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "No changes to save.")
+
+	// Practice saves a pending edit in the same entry, then the session.
+	edited += " Truly."
+	b.fill("text-body", edited)
+	b.click("#text-practice")
+	b.practising("Answer: Why Go?")
+	// A fixed clock: automated keys are faster than the 1,000 WPM the server accepts.
+	b.clock()
+	r := newRun(edited)
+	for r.pos < strings.Index(edited, "write") {
+		b.timed(r, edited[r.pos], 200)
+	}
+	b.timed(r, 'x', 200)
+	b.finish(r, 200)
+	b.saved()
+	if got := a.texts(t); len(got) != 1 || got[0].ID != id || got[0].Body != edited {
+		t.Errorf("library after practising = %+v", got)
+	}
+	if n := len(sessions(t, xdg)); n != 1 {
+		t.Errorf("sessions = %d", n)
+	}
+
+	// Instructor comment: the metrics only.
+	comment := "Slow down on <i>r</i>. " + strings.Repeat("Z", 300)
+	f.answer(text(comment))
+	f.holdBack()
+	b.click("#feedback-generate")
+	b.has("feedback-status", "The instructor is writing...")
+	b.check(`document.getElementById('feedback-generate').disabled`, "one comment at a time")
+	b.check(`document.getElementById('feedback-clock').textContent !== ''`, "the clock runs")
+	f.release()
+	b.wait(`document.getElementById('feedback-comment').textContent.startsWith('Slow down')`)
+	b.check(fmt.Sprintf(`document.getElementById('feedback-comment').textContent === %q`, comment), "the whole comment")
+	b.check(`!document.querySelector('#feedback-comment i')`, "the comment is inert")
+	b.check(`document.getElementById('feedback-clock').textContent === ''`, "the clock stops")
+	b.check(`!document.getElementById('feedback-generate').disabled`, "another comment can be asked")
+	b.checkWidth("Result with a long comment")
+	request := f.last(t)
+	sent := request.system() + request.user()
+	for _, private := range []string{cvMarker, "Go developer", answerMarker, "every day", "Why Go"} {
+		if strings.Contains(sent, private) {
+			t.Errorf("the feedback request has %q:\n%s", private, sent)
+		}
+	}
+	for _, want := range []string{"Words per minute:", "Accuracy:", "Active seconds:", `"w": 1`, `"write": 1`} {
+		if !strings.Contains(request.user(), want) {
+			t.Errorf("the feedback request lacks %q:\n%s", want, request.user())
+		}
+	}
+	b.libraryCount(1)
+
+	// A restart forgets the comment, also one still being written.
+	f.holdBack()
+	b.click("#feedback-generate")
+	b.click("#restart")
+	f.release()
+	b.finish(newRun(edited), 200)
+	b.saved()
+	b.check(`document.getElementById('feedback-comment').textContent === '' &&
+		document.getElementById('feedback-status').textContent === '' &&
+		!document.getElementById('feedback-generate').disabled`, "a fresh comment panel")
+
+	// Unsaved edits survive a generation that finishes.
+	b.click(`a[data-page="texts"]`)
+	f.answer(text("A free passage about rain."))
+	f.holdBack()
+	b.click("#free-generate")
+	b.has("level-status", "Writing a passage... This can take up to 3 minutes.")
+	b.disabled(true)
+	b.has("interview-reason", "Wait for the running generation to finish.")
+	b.check(`document.getElementById('level-clock').textContent !== ''`, "the clock runs")
+	draft := "My unsaved draft"
+	b.fill("text-body", draft)
+	f.release()
+	b.status("level-status", "Saved to the library. Review has unsaved changes, so it was not replaced.")
+	b.disabled(false)
+	b.libraryCount(2)
+	if got := b.value(`document.getElementById("text-body").value`); got != draft {
+		t.Errorf("review body = %q, want the draft", got)
+	}
+	b.check(`!document.getElementById('review-pending').hidden`, "the generated text waits")
+	b.has("review-pending-title", "Free passage (beginner)")
+	b.checkWidth("Texts with a waiting text")
+	b.click("#review-open-pending") // the confirm dialog is accepted
+	b.wait(`document.getElementById('text-body').value === 'A free passage about rain.'`)
+	b.check(`document.getElementById('review-pending').hidden`, "nothing waits any more")
+
+	// Topic passage, with an input long enough to stretch every line.
+	topic := strings.Repeat("T", 300)
+	f.answer(text("About " + strings.Repeat("W", 300) + "."))
+	b.fill("topic", topic)
+	b.click("#topic-generate")
+	b.status("level-status", "Saved to the library and opened in Review.")
+	b.libraryCount(3)
+	b.checkWidth("Texts with long generated text")
+
+	// A long title in the waiting text.
+	b.fill("text-body", "draft")
+	b.click("#topic-generate")
+	b.status("level-status", "Saved to the library. Review has unsaved changes, so it was not replaced.")
+	b.libraryCount(4)
+	b.checkWidth("Texts with a long waiting title")
+
+	// Deleting the open entry keeps the unsaved edits, without bringing it back.
+	b.click(`button[aria-label^="Delete Topic:"]`)
+	b.libraryCount(3)
+	if got := b.value(`document.getElementById("text-body").value`); got != "draft" {
+		t.Errorf("review body after deleting = %q", got)
+	}
+	b.noErrors()
+
+	// Everything is practisable after a restart without credentials.
+	before := a.texts(t)
+	a.private(t)
+	c := openEnv(t, b, xdg, []string{"ANTHROPIC_BASE_URL=" + f.url})
+	b.disabled(true)
+	b.libraryCount(3)
+	calls := len(f.requests())
+	for _, saved := range before {
+		b.click(`a[data-page="texts"]`)
+		b.click(fmt.Sprintf(`button[aria-label=%q]`, "Practice "+saved.Title))
+		b.practising(saved.Title)
+		if b.text("#practice-text") == "" {
+			t.Errorf("%s: nothing to type", saved.Title)
+		}
+		b.checkWidth("Practice " + saved.Kind)
+	}
+	b.click(`a[data-page="texts"]`)
+	b.click(`button[aria-label="Practice Answer: Why Go?"]`)
+	b.practising("Answer: Why Go?")
+	b.typeText(edited)
+	b.saved()
+	if n := len(f.requests()); n != calls {
+		t.Errorf("%d requests to the API without credentials", n-calls)
+	}
+	b.noErrors()
+	// The page keeps nothing of the résumé outside the field.
+	b.check(`!(document.cookie + JSON.stringify(localStorage) + JSON.stringify(sessionStorage)).includes('`+cvMarker+`')`,
+		"no résumé in browser storage")
+	c.private(t)
+}
+
+func TestBrowserGenerationErrors(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	f := newClaude(t)
+	a := openEnv(t, b, xdg, f.signedIn())
+	b.fill("cv", cvMarker)
+	b.click("#cv-form button[type=submit]")
+	b.status("cv-status", "Résumé saved.")
+	b.fill("question", "Why?")
+	b.fill("topic", "Bees")
+	b.fill("role", "SRE")
+
+	tests := []struct {
+		name   string
+		reply  reply
+		status int
+		has    string
+	}{
+		{"502", failure(500), 502, "the Anthropic API returned 500"},
+		{"503", failure(401), 503, "ant auth login"},
+		{"504", failure(504), 504, "timed out"},
+		{"refusal", reply{stop: "refusal", text: "partial"}, 502, "the model refused to write this text"},
+		{"max tokens", reply{stop: "max_tokens", text: "partial"}, 502, "the answer was cut off"},
+	}
+	for _, tt := range tests {
+		f.answer(tt.reply)
+		for button, column := range map[string]string{
+			"#answer-generate": "interview", "#questions-generate": "interview",
+			"#free-generate": "level", "#topic-generate": "level",
+		} {
+			b.click(button)
+			b.has(column+"-status", tt.has)
+			b.check(`document.getElementById('`+column+`-status').textContent.startsWith('Error: ')`, tt.name)
+			b.check(`document.getElementById('`+column+`-clock').textContent === ''`, "the clock stops")
+			b.disabled(false)
+		}
+		b.checkWidth("Texts with error " + tt.name)
+		b.expected(tt.status)
+	}
+	b.libraryCount(0)
+	if got := a.texts(t); len(got) != 0 {
+		t.Errorf("saved %+v", got)
+	}
+
+	// 400: the résumé was erased behind the page's back.
+	a.do(t, "PUT", "/api/cv", `{"cv":""}`, 204)
+	b.click("#answer-generate")
+	b.status("interview-status", "Error: save your résumé first")
+	b.expected(400)
+
+	// The instructor comment shows the error and can be asked again.
+	b.ownText("Mine", "ab")
+	b.practising("Mine")
+	b.clock()
+	b.finish(newRun("ab"), 200)
+	b.saved()
+	for _, tt := range tests {
+		f.answer(tt.reply)
+		b.click("#feedback-generate")
+		b.has("feedback-status", tt.has)
+		b.check(`document.getElementById('feedback-comment').textContent === ''`, "no comment")
+		b.check(`!document.getElementById('feedback-generate').disabled`, "can retry")
+		b.checkWidth("Result with error " + tt.name)
+		b.expected(tt.status)
+	}
+	f.answer(text("Good."))
+	b.click("#feedback-generate")
+	b.status("feedback-comment", "Good.")
+	b.status("feedback-status", "")
+	b.noErrors()
+	a.private(t)
+}

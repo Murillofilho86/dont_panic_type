@@ -1,4 +1,5 @@
 import { createApi } from './api.js';
+import { unavailableReason } from './llm.js';
 import { PAGES, pageFromHash } from './logic.js';
 import { initPractice } from './practice.js';
 import { initTexts } from './texts.js';
@@ -16,10 +17,12 @@ function showPage() {
 }
 
 const api = createApi();
-const practice = initPractice(api);
+// Resolves to the reason why the LLM actions are off, or ''.
+const availability = api.getStatus().then(unavailableReason, () => unavailableReason(null));
+const practice = initPractice(api, availability);
 window.addEventListener('hashchange', showPage);
 showPage();
-initTexts(api, (item) => {
+initTexts(api, availability, (item) => {
   const error = practice.load(item);
   if (error) return error;
   location.hash = 'practice';
