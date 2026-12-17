@@ -52,10 +52,8 @@ Everything is stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/
 
 ## Fonts
 
-The fonts are not in the repository. To fetch them (SIL Open Font License, from Google Fonts) and embed them in the binary:
+The fonts in `web/fonts/` are embedded in the binary. They come from Google Fonts under the SIL Open Font License; each license sits next to them. To download them again:
 
 ```sh
 ./scripts/fetch-fonts.sh && make build
 ```
-
-Without them the app uses the system fonts.
