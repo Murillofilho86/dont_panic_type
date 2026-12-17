@@ -49,3 +49,13 @@ Each generation is one request to the Claude API, without tools, and is stopped 
 ## Data
 
 Everything is stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`). If that file is corrupt, the app stops and leaves it untouched.
+
+## Fonts
+
+The fonts are not in the repository. To fetch them (SIL Open Font License, from Google Fonts) and embed them in the binary:
+
+```sh
+./scripts/fetch-fonts.sh && make build
+```
+
+Without them the app uses the system fonts.

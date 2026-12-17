@@ -65,6 +65,7 @@ func TestEmbeddedFiles(t *testing.T) {
 		{"index.html", true},
 		{"css", true},
 		{"js", true},
+		{"fonts/README.txt", true},
 		{"test", false},
 		{"embed.go", false},
 	}

@@ -106,3 +106,10 @@ test('updateText puts title and body on the same entry', async () => {
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
   assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B' });
 });
+
+test('getTheme reads the theme colors', async () => {
+  const theme = { colors: { accent: '#1e66f5' } };
+  const { api, calls } = fakeApi(200, theme);
+  assert.deepEqual(await api.getTheme(), theme);
+  assert.deepEqual(calls, [{ path: '/api/theme', method: 'GET', headers: {} }]);
+});

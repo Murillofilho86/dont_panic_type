@@ -1,6 +1,6 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
 import {
-  charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar, weakest,
+  charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
 } from './engine.js';
 import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
@@ -10,13 +10,15 @@ import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeText } from './text.js';
+import { showWeak } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
 const LINE_HEIGHT_PX = 22 * 1.9; // as in the style sheet
 const HANDS_PREFERENCE = 'dpt-hands';
 
 // availability resolves to the reason why the LLM actions are off, or ''.
-export function initPractice(api, availability) {
+// onSessionSaved is called after each session reaches the server.
+export function initPractice(api, availability, onSessionSaved) {
   const area = byId('typing-area');
   const field = byId('typing-input');
   const view = byId('practice-text');
@@ -159,20 +161,6 @@ export function initPractice(api, availability) {
     updateMetrics();
   }
 
-  function weakList(id, counts, label) {
-    const entries = weakest(counts).map(([name, count]) => {
-      const item = document.createElement('li');
-      item.textContent = `${label(name)}: ${count} ${count === 1 ? 'error' : 'errors'}`;
-      return item;
-    });
-    if (entries.length === 0) {
-      const none = document.createElement('li');
-      none.textContent = 'None';
-      entries.push(none);
-    }
-    byId(id).replaceChildren(...entries);
-  }
-
   function showSaveStatus(message, failed = false) {
     const status = byId('result-status');
     status.classList.toggle('error', failed);
@@ -185,6 +173,7 @@ export function initPractice(api, availability) {
     showSaveStatus('Saving the session...');
     try {
       await api.saveSession(current);
+      onSessionSaved();
       if (session === current) showSaveStatus('Session saved.');
     } catch (error) {
       if (session === current) showSaveStatus(`Error: the session was not saved. ${error.message}`, true);
@@ -197,8 +186,8 @@ export function initPractice(api, availability) {
     byId('result-wpm').textContent = Math.round(session.wpm);
     byId('result-accuracy').textContent = `${session.accuracy}%`;
     byId('result-time').textContent = formatTime(session.seconds);
-    weakList('result-keys', session.keys, keyLabel);
-    weakList('result-words', session.words, (word) => word);
+    showWeak(byId('result-keys'), session.keys, keyLabel);
+    showWeak(byId('result-words'), session.words, (word) => word);
     area.classList.add('done');
     byId('keyboard').hidden = true; // the result takes its place
     byId('result').hidden = false;

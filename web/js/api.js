@@ -24,6 +24,7 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
   return {
     getData: () => request('GET', '/api/data'),
     getLayout: () => request('GET', '/api/layout'),
+    getTheme: () => request('GET', '/api/theme'),
     saveCv: (cv) => request('PUT', '/api/cv', { cv }),
     saveText: (title, body) => request('POST', '/api/texts', { title, kind: 'own', body }),
     updateText: (id, title, body) => request('PUT', `/api/texts/${encodeURIComponent(id)}`, { title, body }),

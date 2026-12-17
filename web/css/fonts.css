@@ -1,0 +1,21 @@
+/* SPEC 4.3. Loaded by js/fonts.js only when the three files are in web/fonts/. */
+@font-face {
+  font-family: "Poiret One";
+  src: url("../fonts/PoiretOne-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Josefin Sans";
+  src: url("../fonts/JosefinSans.ttf") format("truetype");
+  font-weight: 100 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("../fonts/JetBrainsMono.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}

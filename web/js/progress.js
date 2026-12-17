@@ -1,0 +1,109 @@
+// Numbers and geometry of the Progress screen (SPEC 4.5). Pure: no DOM.
+import { formatTime, round1 } from './engine.js';
+import { LAYOUT_NAMES } from './layouts.js';
+
+export const RECENT = 30;
+
+// A copy, oldest first.
+export const byDate = (sessions) => [...sessions].sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
+
+// Errors per key or per word, added up over the sessions. field: 'keys' or 'words'.
+export function totals(sessions, field) {
+  const sum = new Map(); // a word may be "__proto__"
+  for (const session of sessions) {
+    for (const [name, count] of Object.entries(session[field] ?? {})) sum.set(name, (sum.get(name) ?? 0) + count);
+  }
+  return Object.fromEntries(sum);
+}
+
+function format(date, options) {
+  const time = new Date(date);
+  return Number.isNaN(time.getTime()) ? '-' : time.toLocaleString('en-US', options);
+}
+
+export const formatDay = (date) => format(date, { month: 'short', day: 'numeric' });
+export const formatDate = (date) => format(date, { dateStyle: 'medium', timeStyle: 'short' });
+
+// The cells of one row of the session table.
+export const sessionRow = (s) => [
+  formatDate(s.date),
+  s.title,
+  LAYOUT_NAMES[s.layout] ?? (s.layout || '-'),
+  String(round1(s.wpm)),
+  `${s.accuracy}%`,
+  formatTime(s.seconds),
+];
+
+// The smallest of 1, 2 or 5 (times a power of ten) that is at least the given step.
+export function niceStep(step) {
+  const unit = 10 ** Math.floor(Math.log10(step));
+  return [1, 2, 5, 10].find((n) => n * unit >= step) * unit;
+}
+
+// An axis from min to max in about four clean steps.
+export function axis(min, max) {
+  const step = niceStep((max - min) / 4);
+  const from = Math.floor(min / step) * step;
+  const to = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let value = from; value <= to; value += step) ticks.push(value);
+  return { min: from, max: to, ticks };
+}
+
+// Two plots, one above the other, each with its own axis; they share the sessions axis.
+const PLOT = { left: 44, right: 64, inset: 8, top: 26, height: 120, between: 48, bottom: 28 };
+
+export const SERIES = [
+  { key: 'wpm', title: 'WPM', unit: '', axis: (values) => axis(0, Math.max(10, ...values)) },
+  // Accuracy lives near 100, so this axis does not start at zero. It is a line, not a bar.
+  { key: 'accuracy', title: 'Accuracy', unit: '%', axis: (values) => axis(Math.max(0, Math.min(90, ...values)), 100) },
+];
+
+// sessions: oldest first, at least one. width: of the drawing, in pixels.
+export function chartModel(sessions, width) {
+  const left = PLOT.left + PLOT.inset;
+  const right = Math.max(left, width - PLOT.right - PLOT.inset);
+  const xs = sessions.map((_, i) => (sessions.length === 1
+    ? (left + right) / 2
+    : left + ((right - left) * i) / (sessions.length - 1)));
+
+  const panels = SERIES.map((series, n) => {
+    const top = PLOT.top + n * (PLOT.height + PLOT.between);
+    const bottom = top + PLOT.height;
+    const values = sessions.map((s) => s[series.key]);
+    const { min, max, ticks } = series.axis(values);
+    const y = (value) => bottom - ((value - min) / (max - min)) * PLOT.height;
+    const points = values.map((value, i) => ({ x: xs[i], y: y(value) }));
+    return {
+      key: series.key,
+      title: series.title,
+      top,
+      bottom,
+      ticks: ticks.map((value) => ({ y: y(value), label: `${value}${series.unit}` })),
+      points,
+      path: points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(''),
+      last: `${round1(values.at(-1))}${series.unit}`,
+    };
+  });
+
+  const ends = sessions.length === 1 ? [0] : [0, sessions.length - 1];
+  return {
+    width,
+    height: panels.at(-1).bottom + PLOT.bottom,
+    left: PLOT.left,
+    right: Math.max(left, width - PLOT.right),
+    xs,
+    panels,
+    xLabels: ends.map((i) => ({ x: xs[i], label: formatDay(sessions[i].date) })),
+  };
+}
+
+export function nearestIndex(xs, x) {
+  return xs.reduce((best, value, i) => (Math.abs(value - x) < Math.abs(xs[best] - x) ? i : best), 0);
+}
+
+// The session an arrow, Home or End key moves to, or null for another key.
+export function stepIndex(key, index, count) {
+  const to = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: count - 1 }[key];
+  return to === undefined ? null : Math.min(Math.max(to, 0), count - 1);
+}

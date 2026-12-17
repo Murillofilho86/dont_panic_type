@@ -23,3 +23,7 @@ test('the page respects the CSP and makes no external requests', () => {
 test('user text is never inserted as HTML', () => {
   for (const source of scripts) assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML/);
 });
+
+test('ligatures are off, so the text shows the characters to type', () => {
+  assert.match(styles, /\*, \*::before, \*::after \{ font-variant-ligatures: none; \}/);
+});

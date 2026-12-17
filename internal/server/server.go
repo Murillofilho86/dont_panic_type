@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -25,6 +26,11 @@ const (
 	maxBody     = 1 << 20
 	maxCV       = 20000 // characters
 )
+
+// The system's MIME table may not know the embedded fonts.
+func init() {
+	_ = mime.AddExtensionType(".ttf", "font/ttf") // cannot fail: both are constants
+}
 
 type api struct {
 	store  *store.Store
@@ -44,6 +50,7 @@ func New(st *store.Store, static fs.FS, port int, layout func(context.Context) s
 		allowed[path] = append(allowed[path], method)
 	}
 	route("GET", "/api/layout", a.getLayout)
+	route("GET", "/api/theme", a.getTheme)
 	route("GET", "/api/data", a.getData)
 	route("PUT", "/api/cv", a.putCV)
 	route("POST", "/api/texts", a.postText)
@@ -87,6 +94,11 @@ func guard(port int, next http.Handler) http.Handler {
 
 func (a *api) getLayout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a.layout(r.Context()))
+}
+
+// getTheme reads the Omarchy theme on every request, so a change shows at once.
+func (a *api) getTheme(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"colors": system.Theme()})
 }
 
 func (a *api) getData(w http.ResponseWriter, r *http.Request) {

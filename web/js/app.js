@@ -1,8 +1,11 @@
 import { createApi } from './api.js';
+import { loadFonts } from './fonts.js';
 import { unavailableReason } from './llm.js';
 import { PAGES, pageFromHash } from './logic.js';
 import { initPractice } from './practice.js';
+import { initProgress } from './progress-panel.js';
 import { initTexts } from './texts.js';
+import { followTheme } from './theme.js';
 
 function showPage() {
   const current = pageFromHash(location.hash);
@@ -14,12 +17,19 @@ function showPage() {
     if (link.dataset.page === current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  if (current === 'progress') refreshProgress(); // there may be new sessions
 }
 
 const api = createApi();
 // Resolves to the reason why the LLM actions are off, or ''.
 const availability = api.getStatus().then(unavailableReason, () => unavailableReason(null));
-const practice = initPractice(api, availability);
+const refreshProgress = initProgress(api);
+const practice = initPractice(api, availability, () => {
+  // The save may end after the user has moved on to the Progress screen.
+  if (!document.getElementById('page-progress').hidden) refreshProgress();
+});
+loadFonts((path) => fetch(path), document);
+followTheme(api.getTheme, document.documentElement, window);
 window.addEventListener('hashchange', showPage);
 showPage();
 initTexts(api, availability, (item) => {

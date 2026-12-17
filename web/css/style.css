@@ -13,6 +13,19 @@
   --red: #f7768e;
   --gold: #d9b56d;
 
+  /* The same colors as text and thin lines, and the text on filled blocks.
+     js/theme.js adjusts them when a theme would make them hard to read. */
+  --gold-ink: var(--gold);
+  --accent-ink: var(--accent);
+  --magenta-ink: var(--magenta);
+  --green-ink: var(--green);
+  --yellow-ink: var(--yellow);
+  --red-ink: var(--red);
+  --on-gold: #0e0e14; /* gold is never themed */
+  --on-accent: var(--darker-background);
+  --on-magenta: var(--darker-background);
+  --on-red: var(--darker-background);
+
   --font-display: "Poiret One", "Josefin Sans", system-ui, sans-serif;
   --font-ui: "Josefin Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
@@ -39,11 +52,11 @@ body {
   font: 1rem/1.5 var(--font-ui);
 }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
 h1, h2 {
   margin: 0;
-  color: var(--gold);
+  color: var(--gold-ink);
   font-family: var(--font-display);
   font-weight: 400;
   text-transform: uppercase;
@@ -71,10 +84,10 @@ h3 { margin: 0; color: var(--bright-foreground); font-size: 1.05rem; }
   text-transform: uppercase;
   letter-spacing: 0.14em;
 }
-.nav a:hover { color: var(--gold); }
+.nav a:hover { color: var(--gold-ink); }
 .nav a[aria-current="page"] {
   border-bottom-color: var(--gold);
-  color: var(--gold);
+  color: var(--gold-ink);
   text-shadow: 0 0 8px var(--gold);
 }
 
@@ -140,22 +153,22 @@ button, ::file-selector-button {
 }
 button:hover:enabled, input:enabled::file-selector-button:hover {
   background: var(--gold);
-  color: var(--darker-background);
+  color: var(--on-gold);
 }
 ::file-selector-button { margin-right: 12px; }
 button[type="submit"] { margin-top: 16px; }
 .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .button-llm { border-color: var(--magenta); }
-.button-llm:hover:enabled { background: var(--magenta); }
+.button-llm:hover:enabled { background: var(--magenta); color: var(--on-magenta); }
 :disabled { opacity: 0.5; cursor: default; }
 
 .note { margin: 12px 0 0; }
-.note strong { color: var(--yellow); }
+.note strong { color: var(--yellow-ink); }
 .count { margin: 4px 0 0; font-size: 0.9rem; text-align: right; }
-.count.over { color: var(--red); font-weight: 700; }
-.status { margin: 12px 0 0; color: var(--green); }
+.count.over { color: var(--red-ink); font-weight: 700; }
+.status { margin: 12px 0 0; color: var(--green-ink); }
 .status:empty { margin: 0; }
-.status.error { color: var(--red); }
+.status.error { color: var(--red-ink); }
 
 .library { margin: 0; padding: 0; list-style: none; }
 .library li {
@@ -167,7 +180,7 @@ button[type="submit"] { margin-top: 16px; }
 }
 .library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .library-text p { margin: 4px 0 0; }
-.kind { color: var(--yellow); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.kind { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
 
 /* LLM actions, their progress and why they are off. */
 .stack { display: flex; flex-direction: column; margin-top: 12px; }
@@ -175,11 +188,11 @@ button[type="submit"] { margin-top: 16px; }
 .columns select { width: 100%; margin: 0; }
 .columns button { padding-inline: 12px; }
 #cv-form { margin-bottom: 8px; padding-bottom: 16px; border-bottom: 3px double var(--muted); }
-.reason { margin: 12px 0 0; color: var(--yellow); font-size: 0.9rem; }
+.reason { margin: 12px 0 0; color: var(--yellow-ink); font-size: 0.9rem; }
 .reason:empty, .comment:empty { margin: 0; }
 .running { margin: 12px 0 0; }
 .running .status { margin: 0; }
-.clock { color: var(--magenta); font-family: var(--font-mono); white-space: nowrap; }
+.clock { color: var(--magenta-ink); font-family: var(--font-mono); white-space: nowrap; }
 /* A turning diamond next to the elapsed time: still running. */
 .clock:not(:empty)::before {
   content: "";
@@ -206,12 +219,12 @@ button[type="submit"] { margin-top: 16px; }
 }
 .suggestions button:focus-visible { outline-offset: -2px; }
 .pending { margin-top: 12px; padding: 12px; border: 1px solid var(--yellow); overflow-wrap: anywhere; }
-.pending p { margin: 0 0 8px; color: var(--yellow); }
+.pending p { margin: 0 0 8px; color: var(--yellow-ink); }
 #text-form .actions { margin-top: 16px; }
 #text-form button[type="submit"] { margin-top: 0; }
 .feedback { margin-top: 20px; text-align: center; }
 .comment { max-width: 70ch; margin: 12px auto 0; color: var(--bright-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
-a { color: var(--accent); }
+a { color: var(--accent-ink); }
 
 /* Practice screen. The text stays calm: no animation, no glow. It is compact, so that
    the text, keyboard and metrics fit a 1366x768 screen. */
@@ -235,13 +248,16 @@ body[data-page="practice"] main { padding-block: 8px; }
 .metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 32px; margin: 0; text-align: center; }
 .metrics dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
 .metrics dd { min-width: 4ch; margin: 0; color: var(--bright-foreground); font: 1.7rem/1.25 var(--font-display); }
-.metrics .primary dd { color: var(--gold); }
+.metrics .primary dd { color: var(--gold-ink); }
 .result .metrics { gap: 48px; margin: 12px 0 16px; }
 
 .typing-area { position: relative; border: 1px solid var(--muted); background: var(--darker-background); cursor: text; }
-.typing-area:focus-within { border-color: var(--accent); outline: 2px solid var(--accent); }
+.typing-area:focus-within { border-color: var(--accent-ink); outline: 2px solid var(--accent-ink); }
 /* Focusable but invisible: display or visibility would stop it receiving keys. */
 .typing-input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; resize: none; }
+/* Ligatures would draw != or -> as other symbols than the ones to type. */
+*, *::before, *::after { font-variant-ligatures: none; }
+
 .practice-text {
   position: relative;
   max-height: calc(3 * 1.9em + 16px);
@@ -253,10 +269,10 @@ body[data-page="practice"] main { padding-block: 8px; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.practice-text .correct { color: var(--green); }
-.practice-text .corrected { color: var(--yellow); text-decoration: underline dotted; }
-.practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent); }
-.practice-text .wrong { background: var(--red); color: var(--darker-background); }
+.practice-text .correct { color: var(--green-ink); }
+.practice-text .corrected { color: var(--yellow-ink); text-decoration: underline dotted; }
+.practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent-ink); }
+.practice-text .wrong { background: var(--red); color: var(--on-red); }
 .focus-warning {
   position: absolute;
   top: 50%;
@@ -268,7 +284,7 @@ body[data-page="practice"] main { padding-block: 8px; }
   padding: 10px 18px;
   border: 2px solid var(--yellow);
   background: var(--dark-background);
-  color: var(--yellow);
+  color: var(--yellow-ink);
   text-align: center;
   transform: translate(-50%, -50%);
 }
@@ -282,7 +298,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 .below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
 .below-text p { margin: 0; }
 .layout-status { flex: 1; font-size: 0.9rem; }
-.layout-status.warning, .dead-hint { color: var(--yellow); }
+.layout-status.warning, .dead-hint { color: var(--yellow-ink); }
 .dead-hint:not(:empty) { padding: 2px 12px; border: 1px solid var(--yellow); }
 .below-text button { padding-block: 5px; }
 
@@ -311,9 +327,9 @@ body[data-page="practice"] main { padding-block: 8px; }
   font: 14px/1.15 var(--font-mono);
 }
 .key.modifier { color: var(--foreground); font: 0.75rem var(--font-ui); text-transform: uppercase; letter-spacing: 0.1em; }
-.key.home { box-shadow: inset 0 -3px var(--gold); }
-.key.next { border-color: var(--accent); background: var(--accent); color: var(--darker-background); font-weight: 700; box-shadow: 0 0 14px var(--accent); }
-.key.home.next { box-shadow: inset 0 -3px var(--gold), 0 0 14px var(--accent); }
+.key.home { box-shadow: inset 0 -3px var(--gold-ink); }
+.key.next { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 0 14px var(--accent); }
+.key.home.next { box-shadow: inset 0 -3px var(--gold-ink), 0 0 14px var(--accent); }
 .key.enter-top { position: relative; height: 45px; margin-bottom: -5px; border-bottom: 0; border-radius: 3px 3px 0 0; }
 .key[data-code="EnterLower"] { border-top: 0; border-radius: 0 0 10px 10px; }
 /* The lower edge of the part that sticks out over the key below (0.25 of 1.5 units). */
@@ -331,8 +347,8 @@ body[data-page="practice"] main { padding-block: 8px; }
 }
 .hands.off { display: none; }
 .hands path { fill: none; stroke-linejoin: round; stroke-linecap: round; transition: d 0.12s ease-out, fill-opacity 0.12s; }
-.hands .hand { fill: var(--magenta); fill-opacity: 0.17; stroke: var(--gold); stroke-width: 1.3; }
-.hands .details { stroke: var(--gold); stroke-width: 0.8; stroke-opacity: 0.6; }
+.hands .hand { fill: var(--magenta); fill-opacity: 0.17; stroke: var(--gold-ink); stroke-width: 1.3; }
+.hands .details { stroke: var(--gold-ink); stroke-width: 0.8; stroke-opacity: 0.6; }
 .hands .finger.active { fill: var(--accent); fill-opacity: 0.3; stroke: var(--bright-foreground); stroke-width: 1.5; filter: drop-shadow(0 0 4px var(--accent)); }
 
 #practice-session .panel { margin-bottom: 16px; }
@@ -341,6 +357,47 @@ body[data-page="practice"] main { padding-block: 8px; }
 .weak ul { margin: 8px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .result .status { text-align: center; }
 #result-retry { display: block; margin: 12px auto 0; }
+
+/* Progress screen. Each plot has one series and one axis; gold marks the primary metric. */
+#progress-heading { text-align: center; }
+.progress-empty { text-align: center; }
+.chart { position: relative; margin: 12px 0 24px; }
+.chart svg { display: block; overflow: visible; fill: var(--foreground); font: 0.75rem var(--font-ui); }
+.chart .title { fill: var(--bright-foreground); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.chart .tick { text-anchor: end; }
+.chart .day { text-anchor: middle; }
+.chart .last { fill: var(--bright-foreground); font: 1.05rem var(--font-display); }
+.chart .grid { stroke: var(--muted); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .crosshair { stroke: var(--foreground); stroke-width: 1; }
+.chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { stroke: var(--dark-background); stroke-width: 2; }
+.chart .line.wpm { stroke: var(--gold-ink); }
+.chart .dot.wpm { fill: var(--gold-ink); }
+.chart .line.accuracy { stroke: var(--accent-ink); }
+.chart .dot.accuracy { fill: var(--accent-ink); }
+.tooltip {
+  position: absolute;
+  top: 26px;
+  display: flex;
+  flex-direction: column;
+  max-width: min(320px, 48%);
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  background: var(--darker-background);
+  color: var(--foreground);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.tooltip strong { color: var(--bright-foreground); }
+.weak-note { margin: 8px 0 24px; font-size: 0.85rem; text-align: center; }
+.sessions { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.sessions caption { margin-bottom: 4px; color: var(--bright-foreground); font-weight: 700; text-align: left; }
+.sessions th, .sessions td { padding: 6px 8px; border-bottom: 1px solid var(--muted); text-align: left; vertical-align: top; }
+.sessions th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.sessions th:nth-child(n+4), .sessions td:nth-child(n+4) { text-align: right; }
+.sessions td { font-family: var(--font-mono); }
+.sessions td:nth-child(2) { font-family: var(--font-ui); overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

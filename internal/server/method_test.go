@@ -17,6 +17,7 @@ func TestWrongMethodAnswersJSON(t *testing.T) {
 	}{
 		{"POST", "/api/cv", http.StatusMethodNotAllowed},
 		{"POST", "/api/layout", http.StatusMethodNotAllowed},
+		{"POST", "/api/theme", http.StatusMethodNotAllowed},
 		{"DELETE", "/api/data", http.StatusMethodNotAllowed},
 		{"POST", "/api/texts/x", http.StatusMethodNotAllowed},
 		{"POST", "/api/status", http.StatusMethodNotAllowed},

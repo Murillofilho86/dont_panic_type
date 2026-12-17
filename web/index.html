@@ -195,7 +195,46 @@
 
     <section id="page-progress" class="panel" aria-labelledby="progress-heading" hidden>
       <h2 id="progress-heading">Progress</h2>
-      <p>Progress charts are not available yet.</p>
+      <p id="progress-status" class="status" role="status"></p>
+      <p id="progress-empty" class="progress-empty" hidden>No sessions yet. <a href="#texts">Choose a text</a> and type it to
+        the end: your speed, accuracy and weak spots will show up here.</p>
+
+      <div id="progress-content" hidden>
+        <h3 id="chart-heading">WPM and accuracy, last 30 sessions</h3>
+        <div id="chart" class="chart" tabindex="0" role="group" aria-labelledby="chart-heading" aria-describedby="chart-help">
+          <svg id="chart-svg" width="100%" focusable="false" aria-hidden="true"></svg>
+          <div id="chart-tooltip" class="tooltip" role="status" hidden></div>
+        </div>
+        <p id="chart-help" class="visually-hidden">Use the left and right arrow keys to read each session. The values are
+          also in the table below.</p>
+
+        <div class="weak">
+          <div>
+            <h3>Weak keys</h3>
+            <ul id="progress-keys"></ul>
+          </div>
+          <div>
+            <h3>Weak words</h3>
+            <ul id="progress-words"></ul>
+          </div>
+        </div>
+        <p class="weak-note">Errors added up over the last 30 sessions.</p>
+
+        <table class="sessions">
+          <caption>All sessions, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Text</th>
+              <th scope="col">Layout</th>
+              <th scope="col">WPM</th>
+              <th scope="col">Accuracy</th>
+              <th scope="col">Time</th>
+            </tr>
+          </thead>
+          <tbody id="session-rows"></tbody>
+        </table>
+      </div>
     </section>
   </main>
 </body>
