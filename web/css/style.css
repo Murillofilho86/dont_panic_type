@@ -189,6 +189,7 @@ button[type="submit"] { margin-top: 16px; }
 .pager label, .pager select, .pager button { margin: 0; }
 .pager select { width: auto; padding-block: 4px; }
 .pager span { margin-left: auto; font-family: var(--font-mono); font-size: 0.9rem; }
+#session-pager { margin-bottom: 10px; }
 .library { margin: 0; padding: 0; list-style: none; }
 .library li {
   display: flex;

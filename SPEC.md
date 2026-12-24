@@ -434,7 +434,7 @@ In Key points and Question only, the typing area, the keyboard and the typing nu
 
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button. In a recall stage it has the words recalled, the time, the words that had to be shown and a button to repeat them.
 
-**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
+**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A table with more than 10 sessions is shown in pages of 10, 25 or 50; the size is remembered, and the screen opens on the newest. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.

@@ -1,12 +1,11 @@
 // DOM code of the library: a tab for each kind of text, and the texts of the chosen
 // tab in pages. User text is only inserted with textContent.
 import { preview } from './logic.js';
-import { preferenceCookie, readPreference } from './prefs.js';
+import { initPager } from './pager.js';
 import { stepIndex } from './progress.js';
-import { details, groupTexts, pageOf, pageWith } from './review.js';
+import { details, groupTexts } from './review.js';
 
 const byId = (id) => document.getElementById(id);
-const SIZE_PREFERENCE = 'dpt-library-size';
 
 function itemButton(label, text, onClick) {
   const button = document.createElement('button');
@@ -22,15 +21,9 @@ function itemButton(label, text, onClick) {
 export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }) {
   const tabs = byId('library-tabs');
   const panel = byId('library');
-  const size = byId('library-size');
-  const previous = byId('library-previous');
-  const next = byId('library-next');
+  const pager = initPager('library', draw);
   let groups = [];
   let kind = ''; // of the chosen tab
-  let page = 0;
-
-  const saved = readPreference(document.cookie, SIZE_PREFERENCE);
-  if ([...size.options].some((option) => option.value === saved)) size.value = saved;
 
   function libraryItem(text) {
     const item = document.createElement('li');
@@ -77,22 +70,16 @@ export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }
     const index = Math.max(groups.findIndex((group) => group.kind === kind), 0);
     const group = groups[index] ?? { kind: '', texts: [] };
     kind = group.kind;
-    const shown = pageOf(group.texts, page, Number(size.value));
-    page = shown.page;
+    const shown = pager.show(group.texts);
     tabs.replaceChildren(...groups.map(libraryTab));
     tabs.hidden = panel.hidden = groups.length === 0;
     panel.setAttribute('aria-labelledby', `library-tab-${index}`);
-    panel.querySelector('ul').replaceChildren(...shown.items.map(libraryItem));
-    // One page of the smallest size needs no controls.
-    byId('library-pager').hidden = group.texts.length <= Number(size.options[0].value);
-    byId('library-range').textContent = shown.range;
-    previous.disabled = page === 0;
-    next.disabled = page === shown.pages - 1;
+    panel.querySelector('ul').replaceChildren(...shown.map(libraryItem));
   }
 
   function choose(index) {
     kind = groups[index].kind;
-    page = 0;
+    pager.first();
     draw();
     tabs.children[index].focus(); // the tabs were drawn again
   }
@@ -103,21 +90,6 @@ export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }
     event.preventDefault(); // Home and End would scroll the page
     choose(index);
   });
-
-  size.addEventListener('change', () => {
-    document.cookie = preferenceCookie(SIZE_PREFERENCE, size.value);
-    page = 0;
-    draw();
-  });
-
-  // At the last page the button turns off, which would drop the keyboard focus.
-  function turn(step, button, other) {
-    page += step;
-    draw();
-    if (button.disabled) other.focus();
-  }
-  previous.addEventListener('click', () => turn(-1, previous, next));
-  next.addEventListener('click', () => turn(1, next, previous));
 
   return {
     // The list was drawn again: back to the button that was used.
@@ -130,7 +102,7 @@ export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }
       if (savedText) {
         kind = savedText.kind || 'own';
         const members = groups.find((group) => group.kind === kind).texts;
-        page = pageWith(members, savedText.id, Number(size.value));
+        pager.goTo(members, savedText.id);
       }
       draw();
     },

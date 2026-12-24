@@ -162,7 +162,24 @@ func TestProgress(t *testing.T) {
 	b.loaded()
 	b.dots(30)
 
-	// The table has every session, newest first.
+	// The table is shown in pages, newest first, and opens on the first one.
+	page := func(shown, first, last string) {
+		t.Helper()
+		b.wait(fmt.Sprintf(`document.getElementById('session-range').textContent === %q`, shown))
+		got := b.list(`[...document.querySelectorAll('#session-rows tr')].map((r) => r.cells[1].textContent)`)
+		if got[0] != first || got[len(got)-1] != last {
+			t.Errorf("%s: titles = %q, want %s to %s", shown, got, first, last)
+		}
+	}
+	page("1-10 of 35", "S34", "S25")
+	b.click("#session-next")
+	page("11-20 of 35", "S24", "S15")
+	b.click(`a[data-page="texts"]`)
+	b.progressPage()
+	page("1-10 of 35", "S34", "S25")
+	b.checkWidth("Progress with pages")
+	b.choose("session-size", "50") // enough for every session below, and remembered
+
 	rows := b.list(rowCells)
 	if len(rows) != 35 {
 		t.Fatalf("%d rows, want 35", len(rows))

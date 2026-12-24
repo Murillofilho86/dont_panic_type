@@ -449,6 +449,17 @@
           <tbody id="check-rows"></tbody>
         </table>
 
+        <div id="session-pager" class="pager" hidden>
+          <label for="session-size">Sessions per page</label>
+          <select id="session-size">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+          <span id="session-range" role="status"></span>
+          <button type="button" id="session-previous">Previous</button>
+          <button type="button" id="session-next">Next</button>
+        </div>
         <table class="sessions">
           <caption>All sessions, newest first</caption>
           <thead>
