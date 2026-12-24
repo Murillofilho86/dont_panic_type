@@ -75,6 +75,13 @@ const (
 	dayTexts = `[...document.querySelectorAll('#chart-svg .day')].map((t) => t.textContent)`
 )
 
+// summary is the five totals, and the trend ("" while hidden).
+func (b *browser) summary() []string {
+	b.t.Helper()
+	return b.list(`[...document.querySelectorAll('.summary dd')].map((d) => d.textContent)
+		.concat(document.getElementById('stats-trend').checkVisibility() ? document.getElementById('stats-trend').textContent : '')`)
+}
+
 func (b *browser) dots(want int) {
 	b.t.Helper()
 	b.wait(fmt.Sprintf(`document.querySelectorAll('#chart-svg circle.wpm').length === %d &&
@@ -122,6 +129,28 @@ func TestProgressEmpty(t *testing.T) {
 	a.stop()
 }
 
+func TestProgressTrend(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	ago := func(days int, wpm, accuracy float64) session {
+		return session{Date: time.Now().Add(-time.Hour).AddDate(0, 0, -days).Format(time.RFC3339), Title: "T", Layout: "us",
+			WPM: wpm, Accuracy: accuracy, Seconds: 3600}
+	}
+	seed(t, xdg, []session{ago(9, 40, 97), ago(1, 42, 96), ago(0, 44.5, 96)})
+	a := startEnv(t, xdg, nil)
+	b.call("Page.navigate", map[string]any{"url": a.url + "/#progress"}, nil)
+	b.loaded()
+	b.dots(3)
+	want := []string{"42.2", "44.5", "96.3%", "3", "3 h 0 min",
+		"Change in the last 7 days, against the 7 days before: +3.3 WPM, -1 accuracy points."}
+	if got := b.summary(); !slices.Equal(got, want) {
+		t.Errorf("summary = %q, want %q", got, want)
+	}
+	b.checkWidth("Progress with a trend")
+	b.noErrors()
+	a.stop()
+}
+
 func TestProgress(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
@@ -151,6 +180,11 @@ func TestProgress(t *testing.T) {
 		t.Errorf("row without layout = %q", rows[1])
 	}
 	b.check(`!document.querySelector('#session-rows img')`, "titles are inert")
+
+	// The summary covers every session. There are none this week, so no trend.
+	if got, want := b.summary(), []string{"37", "54", "94.1%", "35", "44 min", ""}; !slices.Equal(got, want) {
+		t.Errorf("summary = %q, want %q", got, want)
+	}
 
 	// Chart: the last 30 sessions.
 	if got, want := b.list(dayTexts), []string{label(5), label(34)}; !slices.Equal(got, want) {

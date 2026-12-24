@@ -252,6 +252,17 @@ body[data-page="practice"] main { padding-block: 8px; }
 .metrics .primary dd { color: var(--gold-ink); }
 .result .metrics { gap: 48px; margin: 12px 0 16px; }
 
+/* Two lines at most, so that a long question does not push the keyboard off the screen. */
+.practice-question {
+  max-height: 3em;
+  margin: 0 0 6px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--bright-foreground);
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+
 .typing-area { position: relative; border: 1px solid var(--muted); background: var(--darker-background); cursor: text; }
 .typing-area:focus-within { border-color: var(--accent-ink); outline: 2px solid var(--accent-ink); }
 /* Focusable but invisible: display or visibility would stop it receiving keys. */
@@ -362,6 +373,8 @@ body[data-page="practice"] main { padding-block: 8px; }
 /* Progress screen. Each plot has one series and one axis; gold marks the primary metric. */
 #progress-heading { text-align: center; }
 .progress-empty { text-align: center; }
+.summary { gap: 16px 48px; margin: 12px 0 24px; }
+.trend { margin: -12px 0 24px; text-align: center; }
 .chart { position: relative; margin: 12px 0 24px; }
 .chart svg { display: block; overflow: visible; fill: var(--foreground); font: 0.75rem var(--font-ui); }
 .chart .title { fill: var(--bright-foreground); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.14em; }

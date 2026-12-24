@@ -13,7 +13,7 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       status: byId('level-status'),
       clock: byId('level-clock'),
       reason: byId('level-reason'),
-      buttons: [byId('free-generate'), byId('topic-generate')],
+      buttons: [byId('free-generate'), byId('topic-generate'), byId('drill-generate')],
     },
     interview: {
       status: byId('interview-status'),
@@ -57,7 +57,7 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
     }
   }
 
-  // A free passage, a topic passage or an answer: the server has saved it already.
+  // Any practice text: the server has saved it already.
   function passage(column, button, request) {
     run(column, button, {
       ...request,
@@ -88,6 +88,13 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
     event.preventDefault();
     passage(columns.level, byId('topic-generate'), {
       kind: 'topic', input: byId('topic').value, level: byId('level').value, message: 'Writing a passage...',
+    });
+  });
+
+  // The server picks the weak keys and words from the saved sessions.
+  byId('drill-generate').addEventListener('click', (event) => {
+    passage(columns.level, event.currentTarget, {
+      kind: 'drill', level: byId('level').value, message: 'Writing a drill...',
     });
   });
 

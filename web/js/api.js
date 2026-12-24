@@ -23,6 +23,7 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
 
   return {
     getData: () => request('GET', '/api/data'),
+    getStats: () => request('GET', '/api/stats'),
     getLayout: () => request('GET', '/api/layout'),
     getTheme: () => request('GET', '/api/theme'),
     saveCv: (cv) => request('PUT', '/api/cv', { cv }),

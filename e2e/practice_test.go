@@ -211,6 +211,83 @@ func (b *browser) ownText(title, body string) {
 	b.click("#text-practice")
 }
 
+// question checks the question above the text; "" means none is shown.
+func (b *browser) question(want string) {
+	b.t.Helper()
+	if got := b.text("#practice-question"); got != want {
+		b.t.Errorf("question = %q, want %q", got, want)
+	}
+	b.check(fmt.Sprintf(`document.getElementById('practice-question').checkVisibility() === %v`, want != ""),
+		"question shown or hidden")
+	b.check(fmt.Sprintf(`document.getElementById('practice-title').checkVisibility() === %v`, want == ""),
+		"the title gives way to the question")
+}
+
+func TestPracticeQuestion(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	long := "<img src=x onerror=alert(1)> " + strings.Repeat("Why do you want this job? ", 60) + "End"
+	raw, err := json.Marshal(map[string]any{"texts": []savedText{
+		{"1", "Answer", "answer", strings.Repeat("several words of a long answer ", 30), "beginner", long},
+		{"2", "Bees", "topic", "Bees fly.", "beginner", "Bees"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(xdg, "dont-panic-type")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := open(t, b, xdg)
+	fromLibrary := func(title string) {
+		t.Helper()
+		b.click(`a[data-page="texts"]`)
+		b.click(`#library button[aria-label="Practice ` + title + `"]`)
+		b.practising(title)
+	}
+
+	// From the library: the whole question, inert, and the keyboard still fits.
+	b.wait(`document.querySelectorAll('#library li').length === 2`)
+	fromLibrary("Answer")
+	b.question("Question: " + long)
+	b.check(`!document.querySelector('#practice-question img')`, "the question is inert")
+	b.check(`document.getElementById('practice-question').getBoundingClientRect().bottom <=
+		document.getElementById('typing-area').getBoundingClientRect().top`, "the question is above the text")
+	for _, width := range []int{900, 1366} {
+		b.call("Emulation.setDeviceMetricsOverride",
+			map[string]any{"width": width, "height": 650, "deviceScaleFactor": 1, "mobile": false}, nil)
+		b.eval(`(window.scrollTo(0, 0), true)`, nil)
+		b.checkWidth(fmt.Sprintf("Practice with a long question at %dpx", width))
+	}
+	var bottom float64
+	b.eval(`document.getElementById('keyboard').getBoundingClientRect().bottom`, &bottom)
+	if bottom > 650 {
+		t.Errorf("with a long question the keyboard ends at %.0fpx", bottom)
+	}
+
+	// Another kind of text has none, and the old one does not stay.
+	fromLibrary("Bees")
+	b.question("")
+
+	// From Review, also with an edit that is saved first.
+	b.click(`a[data-page="texts"]`)
+	b.click(`#library button[aria-label="Review Answer"]`)
+	b.fill("text-body", "A shorter answer.")
+	b.click("#text-practice")
+	b.practising("Answer")
+	b.question("Question: " + long)
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.ownText("Mine", "own words")
+	b.practising("Mine")
+	b.question("")
+	b.noErrors()
+	a.stop()
+}
+
 func open(t *testing.T, b *browser, xdg string) *app {
 	t.Helper()
 	a := start(t, xdg)

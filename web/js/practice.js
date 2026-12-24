@@ -8,6 +8,7 @@ import { initLayoutPicker } from './layout-picker.js';
 import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
+import { questionOf } from './review.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeText } from './text.js';
 import { showWeak } from './weak-list.js';
@@ -227,6 +228,11 @@ export function initPractice(api, availability, onSessionSaved) {
       view.replaceChildren(...spans);
       byId('practice-title').textContent = title;
       byId('practice-title').title = title; // a long one is cut off
+      const question = questionOf(item);
+      byId('practice-question').textContent = question && `Question: ${question}`;
+      byId('practice-question').hidden = !question;
+      byId('practice-title').hidden = Boolean(question); // it is the same question, cut off
+      byId('practice-question').scrollTop = 0;
       byId('practice-empty').hidden = true;
       byId('practice-session').hidden = false;
       restart();

@@ -35,5 +35,8 @@ export const generatedEntry = ({ id, kind, level, input, text }) => ({
   id, kind, level, input, body: text, title: preview(input, 60) || kindLabel(kind),
 });
 
+// The interview question that a text answers, or ''.
+export const questionOf = ({ kind, input }) => (kind === 'answer' && input ? input : '');
+
 // Kind and level, for example "Topic passage · Beginner".
 export const describe = ({ kind, level }) => [kindLabel(kind), LEVELS[level]].filter(Boolean).join(' · ');

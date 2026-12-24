@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const llmButtons = `['free-generate','topic-generate','questions-generate','answer-generate']`
+const llmButtons = `['free-generate','topic-generate','drill-generate','questions-generate','answer-generate']`
 
 // openEnv starts the app with env and loads it once the LLM status is known.
 func openEnv(t *testing.T, b *browser, xdg string, env []string) *app {
@@ -113,6 +113,54 @@ func TestBrowserNamesAnotherProvider(t *testing.T) {
 	b.noErrors()
 }
 
+func TestBrowserDrill(t *testing.T) {
+	b := newPracticeBrowser(t)
+	f := newClaude(t)
+
+	// Without errors there is nothing to train, and nothing is sent.
+	openEnv(t, b, t.TempDir(), f.signedIn())
+	b.click("#drill-generate")
+	b.has("level-status", "Error: no typing errors are saved yet")
+	b.expected(400)
+	if n := len(f.generations()); n != 0 {
+		t.Fatalf("%d generations without errors to train", n)
+	}
+
+	xdg := t.TempDir()
+	seed(t, xdg, []session{{Date: "2026-01-01T12:00:00Z", Title: "Secret title", Layout: "us", WPM: 40, Accuracy: 95,
+		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3}}})
+	a := openEnv(t, b, xdg, f.signedIn())
+
+	// From the weak keys on the Progress screen to the drill.
+	b.progressPage()
+	b.click(".weak-note a")
+	b.wait(`!document.getElementById('page-texts').hidden`)
+	b.fill("level", "beginner")
+	drill := answerMarker + " Quick people pick purple plums."
+	f.answer(text(drill))
+	b.click("#drill-generate")
+	b.status("level-status", "Saved to the library and opened in Review.")
+	b.has("review-state", "Drill · Beginner. Saved in the library.")
+	if got := a.texts(t); len(got) != 1 || got[0].Title != "Drill: p q" || got[0].Kind != "drill" ||
+		got[0].Level != "beginner" || got[0].Body != drill {
+		t.Errorf("library = %+v", got)
+	}
+	r := f.last(t)
+	for _, want := range []string{`"p": 5`, `"q": 2`, `"people": 3`} {
+		if !strings.Contains(r.user(), want) {
+			t.Errorf("user message lacks %s:\n%s", want, r.user())
+		}
+	}
+	if strings.Contains(r.system()+r.user(), "Secret title") {
+		t.Error("the title of a session was sent")
+	}
+	b.click("#text-practice")
+	b.practising("Drill: p q")
+	b.checkWidth("Drill")
+	b.noErrors()
+	a.private(t)
+}
+
 func TestBrowserInterview(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
@@ -198,6 +246,7 @@ func TestBrowserInterview(t *testing.T) {
 	b.fill("text-body", edited)
 	b.click("#text-practice")
 	b.practising("Answer: Why Go?")
+	b.question("Question: Why Go?")
 	// A fixed clock: automated keys are faster than the 1,000 WPM the server accepts.
 	b.clock()
 	r := newRun(edited)
@@ -322,6 +371,7 @@ func TestBrowserInterview(t *testing.T) {
 	b.click(`a[data-page="texts"]`)
 	b.click(`button[aria-label="Practice Answer: Why Go?"]`)
 	b.practising("Answer: Why Go?")
+	b.question("Question: Why Go?")
 	b.typeText(edited)
 	b.saved()
 	if n := len(f.requests()); n != calls {

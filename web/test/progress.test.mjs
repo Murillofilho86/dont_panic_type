@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axis, byDate, chartModel, formatDate, nearestIndex, niceStep, sessionRow, stepIndex, totals,
+  axis, byDate, chartModel, formatDate, formatDuration, nearestIndex, niceStep, sessionRow, stepIndex, totals, trendText,
 } from '../js/progress.js';
 
 const session = (over = {}) => ({
@@ -70,6 +70,20 @@ test('the pointer and the keys pick a session', () => {
   assert.equal(stepIndex('End', 0, 3), 2);
   assert.equal(stepIndex('Home', 2, 3), 0);
   assert.equal(stepIndex('a', 2, 3), null);
+});
+
+test('the total time is short to read', () => {
+  assert.equal(formatDuration(0), '0 s');
+  assert.equal(formatDuration(59.9), '59 s');
+  assert.equal(formatDuration(60), '1 min');
+  assert.equal(formatDuration(59 * 60 + 40), '1 h 0 min');
+  assert.equal(formatDuration(12000), '3 h 20 min');
+});
+
+test('the trend says which way it goes, and nothing without two weeks', () => {
+  assert.equal(trendText(null), '');
+  assert.match(trendText({ wpm: 3.2, accuracy: -0.5 }), /: \+3\.2 WPM, -0\.5 accuracy points\.$/);
+  assert.match(trendText({ wpm: 0, accuracy: 0 }), /: 0 WPM, 0 accuracy points\.$/);
 });
 
 test('a table row is readable, also with unknown values', () => {

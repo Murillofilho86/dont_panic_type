@@ -24,6 +24,21 @@ function format(date, options) {
 export const formatDay = (date) => format(date, { month: 'short', day: 'numeric' });
 export const formatDate = (date) => format(date, { dateStyle: 'medium', timeStyle: 'short' });
 
+// A total, such as "3 h 20 min". formatTime is for a single session.
+export function formatDuration(seconds) {
+  if (seconds < 60) return `${Math.floor(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+// trend is that of /api/stats: null until both weeks have a session.
+export function trendText(trend) {
+  if (!trend) return '';
+  const signed = (n) => (n > 0 ? `+${n}` : String(n));
+  return `Change in the last 7 days, against the 7 days before: ${signed(trend.wpm)} WPM, `
+    + `${signed(trend.accuracy)} accuracy points.`;
+}
+
 // The cells of one row of the session table.
 export const sessionRow = (s) => [
   formatDate(s.date),

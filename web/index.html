@@ -42,6 +42,11 @@
             <input id="topic" type="text" autocomplete="off">
             <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
           </form>
+          <div class="stack">
+            <p id="drill-note" class="note">A drill trains the keys and words with most errors in your last 20 sessions.
+              Only those are sent, never the texts you typed.</p>
+            <button type="button" id="drill-generate" class="button-llm" aria-describedby="drill-note level-reason" disabled>Generate drill</button>
+          </div>
           <p id="level-reason" class="reason"></p>
           <p class="running"><span id="level-status" class="status" role="status"></span> <span id="level-clock" class="clock" aria-hidden="true"></span></p>
         </section>
@@ -142,9 +147,10 @@
           </div>
         </div>
 
+        <p id="practice-question" class="practice-question" hidden></p>
         <div id="typing-area" class="typing-area blurred">
           <textarea id="typing-input" class="typing-input" aria-label="Type the practice text"
-            aria-describedby="practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
+            aria-describedby="practice-question practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
             spellcheck="false"></textarea>
           <div id="practice-text" class="practice-text" tabindex="-1"></div>
           <p class="focus-warning">The typing area is not focused. Click here to continue.</p>
@@ -200,6 +206,16 @@
         the end: your speed, accuracy and weak spots will show up here.</p>
 
       <div id="progress-content" hidden>
+        <h3>All sessions</h3>
+        <dl class="metrics summary">
+          <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
+          <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>
+          <div><dt>Average accuracy</dt><dd id="stats-accuracy"></dd></div>
+          <div><dt>Sessions</dt><dd id="stats-sessions"></dd></div>
+          <div><dt>Time typing</dt><dd id="stats-time"></dd></div>
+        </dl>
+        <p id="stats-trend" class="trend" hidden></p>
+
         <h3 id="chart-heading">WPM and accuracy, last 30 sessions</h3>
         <div id="chart" class="chart" tabindex="0" role="group" aria-labelledby="chart-heading" aria-describedby="chart-help">
           <svg id="chart-svg" width="100%" focusable="false" aria-hidden="true"></svg>
@@ -218,7 +234,7 @@
             <ul id="progress-words"></ul>
           </div>
         </div>
-        <p class="weak-note">Errors added up over the last 30 sessions.</p>
+        <p class="weak-note">Errors added up over the last 30 sessions. To train them, <a href="#texts">generate a drill</a>.</p>
 
         <table class="sessions">
           <caption>All sessions, newest first</caption>
