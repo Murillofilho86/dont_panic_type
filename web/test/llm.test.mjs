@@ -22,9 +22,13 @@ test('questions and answers need the saved résumé', () => {
   assert.match(resumeError('', null), /not loaded/);
 });
 
-test('generation is off with a reason unless Claude is available', () => {
+test('generation is off with a reason unless the LLM is available', () => {
   assert.equal(unavailableReason({ available: true, model: 'claude-opus-5-5' }), '');
-  assert.match(unavailableReason({ available: false, model: 'claude-opus-5-5' }), /not available/);
+  assert.match(unavailableReason({ available: false, model: 'claude-opus-5-5', recipient: 'Anthropic' }),
+    /^Anthropic is not available with the model claude-opus-5-5, .*ant auth login/);
+  const other = unavailableReason({ available: false, model: 'kimi-k2', recipient: 'OpenCode' });
+  assert.match(other, /^OpenCode is not available with the model kimi-k2, .*LLM_API_KEY/);
+  assert.doesNotMatch(other, /ANTHROPIC|Claude is/);
   assert.match(unavailableReason(undefined), /Checking/);
   assert.match(unavailableReason(null), /Could not check/);
 });

@@ -77,7 +77,7 @@ test('getLayout reads the detected layout', async () => {
   assert.deepEqual(calls, [{ path: '/api/layout', method: 'GET', headers: {} }]);
 });
 
-test('getStatus asks whether Claude is available', async () => {
+test('getStatus asks whether the LLM is available', async () => {
   const status = { available: true, model: 'claude-opus-5-5' };
   const { api, calls } = fakeApi(200, status);
   assert.deepEqual(await api.getStatus(), status);
