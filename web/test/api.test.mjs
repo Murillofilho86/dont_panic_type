@@ -81,6 +81,8 @@ test('getStats reads the summary of the sessions', async () => {
   const { api, calls } = fakeApi(200, { sessions: 2, trend: null });
   assert.deepEqual(await api.getStats(), { sessions: 2, trend: null });
   assert.deepEqual(calls, [{ path: '/api/stats', method: 'GET', headers: {} }]);
+  await api.getStats('code');
+  assert.equal(calls[1].path, '/api/stats?level=code');
 });
 
 test('getStatus asks whether the LLM is available', async () => {

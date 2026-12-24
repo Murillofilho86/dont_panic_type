@@ -397,6 +397,10 @@ body[data-page="practice"] main { padding-block: 8px; }
 /* Progress screen. Each plot has one series and one axis; gold marks the primary metric. */
 #progress-heading { text-align: center; }
 .progress-empty { text-align: center; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 12px 0 20px; }
+.filter label, .filter select { margin: 0; }
+.filter select { width: auto; padding-block: 4px; }
+.filter span { font-size: 0.85rem; }
 .summary { gap: 16px 48px; margin: 12px 0 24px; }
 .trend { margin: -12px 0 24px; text-align: center; }
 .chart { position: relative; margin: 12px 0 24px; }
@@ -433,7 +437,9 @@ body[data-page="practice"] main { padding-block: 8px; }
 .sessions caption { margin-bottom: 4px; color: var(--bright-foreground); font-weight: 700; text-align: left; }
 .sessions th, .sessions td { padding: 6px 8px; border-bottom: 1px solid var(--muted); text-align: left; vertical-align: top; }
 .sessions th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
-.sessions th:nth-child(n+4), .sessions td:nth-child(n+4) { text-align: right; }
+.sessions th:nth-child(n+5), .sessions td:nth-child(n+5) { text-align: right; }
+.checks { margin-bottom: 24px; }
+.checks th:nth-child(n+3), .checks td:nth-child(n+3) { text-align: right; }
 .sessions td { font-family: var(--font-mono); }
 .sessions td:nth-child(2) { font-family: var(--font-ui); overflow-wrap: anywhere; }
 

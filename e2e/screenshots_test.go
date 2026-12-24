@@ -155,11 +155,18 @@ func seedManual(t *testing.T, xdg string) {
 		return map[string]any{"id": id, "kind": kind, "title": title, "level": level, "context": context,
 			"body": body, "created": at(daysAgo)}
 	}
-	titles := []string{"Beginner: A Quiet Morning", "Topic: Deadlines", "Code: Go, Unit tests", "Answer: Why this company?"}
+	practised := []session{
+		{Title: "Intermediate: Learning to cook", Kind: "builtin"}, {Title: "Topic: Deadlines", Kind: "topic"},
+		{Title: "Code: Go, Unit tests", Kind: "code"}, {Title: "Answer: Why this company?", Kind: "answer"},
+	}
 	var sessions []session
 	for i := range 10 {
+		p := practised[i%len(practised)]
+		if i%7 == 1 {
+			p = session{Title: "Intermediate: Weekly check", Kind: "check"}
+		}
 		sessions = append(sessions, session{
-			Date: at(12 - i), Title: titles[i%len(titles)], Layout: "us",
+			Date: at(12 - i), Title: p.Title, Kind: p.Kind, Level: "intermediate", Stage: "full", Layout: "us",
 			WPM: 41 + float64(i)*1.3 + float64(i%3)*1.5, Accuracy: floor1(92.4 + float64(i%4)*0.9 + float64(i)*0.35), Seconds: 95 + float64(i%4)*12,
 			Keys: map[string]int{"p": 1 + i%3, ";": i % 2, "b": 1}, Words: map[string]int{"because": 1 + i%2, "through": i % 2},
 		})

@@ -133,7 +133,7 @@ func TestProgressTrend(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
 	ago := func(days int, wpm, accuracy float64) session {
-		return session{Date: time.Now().Add(-time.Hour).AddDate(0, 0, -days).Format(time.RFC3339), Title: "T", Layout: "us",
+		return session{Date: time.Now().Add(-time.Hour).AddDate(0, 0, -days).Format(time.RFC3339), Title: "T", Layout: "us", Kind: "builtin", Level: "beginner",
 			WPM: wpm, Accuracy: accuracy, Seconds: 3600}
 	}
 	seed(t, xdg, []session{ago(9, 40, 97), ago(1, 42, 96), ago(0, 44.5, 96)})
@@ -173,10 +173,10 @@ func TestProgress(t *testing.T) {
 			t.Errorf("row %d = %q, want %s", i, row, s.Title)
 		}
 	}
-	if !strings.HasSuffix(rows[0], "|S34|ABNT2|54|94%|1:15") {
+	if !strings.HasSuffix(rows[0], "|S34|Full text|ABNT2|54|94%|1:15") {
 		t.Errorf("newest row = %q", rows[0])
 	}
-	if !strings.HasSuffix(rows[1], "|-|53|93%|1:15") {
+	if !strings.HasSuffix(rows[1], "|Full text|-|53|93%|1:15") {
 		t.Errorf("row without layout = %q", rows[1])
 	}
 	b.check(`!document.querySelector('#session-rows img')`, "titles are inert")
@@ -254,7 +254,7 @@ func TestProgress(t *testing.T) {
 	b.progressPage()
 	b.wait(`document.querySelectorAll('#session-rows tr').length === 36`)
 	b.dots(30)
-	if rows = b.list(rowCells); !strings.Contains(rows[0], "|Fresh|US|") {
+	if rows = b.list(rowCells); !strings.Contains(rows[0], "|Fresh|Full text|US|") {
 		t.Errorf("newest row = %q", rows[0])
 	}
 	if got := b.list(dayTexts); got[0] != label(6) {
@@ -300,4 +300,160 @@ func TestProgress(t *testing.T) {
 	b.check(`document.querySelectorAll('#session-rows tr').length === 37`, "the table stays")
 	b.errors = slices.DeleteFunc(b.errors, func(e string) bool { return strings.Contains(e, "status of 500") })
 	b.noErrors()
+}
+
+// practised checks what the session says about its text.
+func (s session) practised(t *testing.T, textID, kind, level string) {
+	t.Helper()
+	if s.TextID != textID || s.Kind != kind || s.Level != level || s.Stage != "full" {
+		t.Errorf("practised = %q %q %q %q, want %q %q %q full", s.TextID, s.Kind, s.Level, s.Stage, textID, kind, level)
+	}
+}
+
+func (b *browser) choose(id, value string) {
+	b.t.Helper()
+	b.eval(fmt.Sprintf(`{ const e = document.getElementById(%q); e.value = %q;
+		e.dispatchEvent(new Event('change', { bubbles: true })); }`, id, value), nil)
+}
+
+// A session of an evening in Brazil counts on that day, not on the next one in UTC.
+func TestSessionLocalDate(t *testing.T) {
+	b := newPracticeBrowser(t)
+	b.call("Emulation.setTimezoneOverride", map[string]any{"timezoneId": "America/Sao_Paulo"}, nil)
+	xdg := t.TempDir()
+	seedTexts(t, xdg, `{"id":"t1","title":"Topic: Rain","kind":"topic","body":"ab","level":"beginner","input":"Rain"}`)
+	a := open(t, b, xdg)
+	b.eval(`{ const Real = Date; window.Date = class extends Real {
+		constructor(...args) { super(...(args.length ? args : ['2026-12-25T01:10:00Z'])); } }; }`, nil)
+	b.libraryCount(1)
+	b.click(`#library button[aria-label^="Practice"]`)
+	b.practising("Topic: Rain")
+	b.clock()
+	b.finish(newRun("ab"), 200)
+	b.saved()
+	got := sessions(t, xdg)
+	if len(got) != 1 || got[0].Date != "2026-12-24T22:10:00-03:00" {
+		t.Fatalf("sessions = %+v", got)
+	}
+	got[0].practised(t, "t1", "topic", "beginner")
+	if stats := a.do(t, "GET", "/api/stats", "", 200); !strings.Contains(stats, `"daily":[{"date":"2026-12-24",`) {
+		t.Errorf("stats = %s", stats)
+	}
+	b.noErrors()
+	a.stop()
+}
+
+func TestProgressLevels(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	ago := func(days int, kind, level string, wpm float64, key string) session {
+		s := session{Date: time.Now().Add(-time.Hour).AddDate(0, 0, -days).Format(time.RFC3339), Title: "T" + key, Kind: kind,
+			Level: level, Layout: "us", WPM: wpm, Accuracy: 95, Seconds: 60, Keys: map[string]int{key: 1}}
+		if kind != "" {
+			s.Stage = "full"
+		}
+		return s
+	}
+	seed(t, xdg, []session{
+		ago(20, "", "", 30, "a"), // of an older version
+		ago(9, "topic", "beginner", 40, "b"), ago(5, "builtin", "advanced", 60, "c"), ago(4, "code", "beginner", 20, "d"),
+		ago(2, "answer", "beginner", 50, "e"), ago(1, "drill", "intermediate", 99, "f"),
+	})
+	a := startEnv(t, xdg, nil)
+	b.call("Page.navigate", map[string]any{"url": a.url + "/#progress"}, nil)
+	b.loaded()
+
+	shows := func(level string, dots int, keys []string, summary ...string) {
+		t.Helper()
+		b.wait(fmt.Sprintf(`document.getElementById('progress-level').value === %q &&
+			document.getElementById('stats-best').textContent === %q`, level, summary[1]))
+		if got := b.summary(); !slices.Equal(got, summary) {
+			t.Errorf("%s: summary = %q, want %q", level, got, summary)
+		}
+		b.check(fmt.Sprintf(`document.getElementById('progress-none').checkVisibility() === %v`, dots == 0), level+": nothing to compare")
+		b.check(fmt.Sprintf(`document.getElementById('chart').checkVisibility() === %v`, dots > 0), level+": chart")
+		if dots > 0 {
+			b.dots(dots)
+			if got := b.list(fmt.Sprintf(weakOf, "keys")); !slices.Equal(got, keys) {
+				t.Errorf("%s: weak keys = %q, want %q", level, got, keys)
+			}
+		}
+		b.check(`document.querySelectorAll('#session-rows tr').length === 6`, level+": the table has every session")
+		b.checkWidth("Progress, " + level)
+	}
+	const trend = "Change in the last 7 days, against the 7 days before: "
+	beginner := []string{"45", "50", "95%", "6", "6 min", trend + "+10 WPM, 0 accuracy points."}
+	// The latest session is a drill, which is not compared.
+	shows("beginner", 2, []string{"b: 1 error", "e: 1 error"}, beginner...)
+	b.choose("progress-level", "")
+	shows("", 4, []string{"a: 1 error", "b: 1 error", "c: 1 error", "e: 1 error"}, "45", "60", "95%", "6", "6 min", "")
+	b.choose("progress-level", "intermediate")
+	shows("intermediate", 0, nil, "-", "-", "-", "6", "6 min", "")
+	b.choose("progress-level", "code")
+	shows("code", 1, []string{"d: 1 error"}, "20", "20", "95%", "6", "6 min", "")
+	b.check(`!document.getElementById('progress-checks').checkVisibility()`, "no checks yet")
+
+	// The next visit starts again from the latest session.
+	b.click(`a[data-page="texts"]`)
+	b.progressPage()
+	shows("beginner", 2, []string{"b: 1 error", "e: 1 error"}, beginner...)
+	b.noErrors()
+	a.stop()
+}
+
+func TestWeeklyCheck(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	check := func(days int, level string, wpm float64) session {
+		return session{Date: time.Now().AddDate(0, 0, -days).Format(time.RFC3339), Title: level, Kind: "check", Level: level,
+			Stage: "full", Layout: "us", WPM: wpm, Accuracy: 95, Seconds: 60}
+	}
+	seed(t, xdg, []session{check(14, "beginner", 30), check(7, "beginner", 35), check(2, "intermediate", 45)})
+	a := open(t, b, xdg)
+	off := func(level string, daysAhead int) {
+		t.Helper()
+		note := ""
+		if daysAhead > 0 {
+			note = "Next " + level + " check: " + time.Now().AddDate(0, 0, daysAhead).Format("Jan 2") + "."
+		}
+		b.choose("level", level)
+		b.wait(fmt.Sprintf(`document.getElementById('check-practice').disabled === %v`, daysAhead > 0))
+		b.status("check-next", note)
+	}
+	off("intermediate", 5)
+	b.checkWidth("Texts with a check that is off")
+	off("advanced", 0)
+	off("beginner", 0)
+
+	b.click("#check-practice")
+	b.practising("Beginner: Weekly check")
+	b.check(`document.getElementById('restart').checkVisibility()`, "a check can be restarted before its end")
+	b.clock()
+	r := newRun(b.text("#practice-text"))
+	b.finish(r, 200)
+	b.saved()
+	b.check(`!document.getElementById('restart').checkVisibility()`, "a finished check cannot be repeated")
+	got := sessions(t, xdg)
+	r.check(t, got[3], "Beginner: Weekly check", "us")
+	got[3].practised(t, "", "check", "beginner")
+
+	b.click(`a[data-page="texts"]`)
+	off("beginner", 7)
+	off("advanced", 0)
+	b.click("#builtin-practice")
+	b.practising("")
+	b.check(`document.getElementById('restart').checkVisibility()`, "other texts can be restarted")
+
+	// Side by side, newest first, whatever the level shown.
+	b.progressPage()
+	b.wait(`document.querySelectorAll('#check-rows tr').length === 4`)
+	rows := b.list(strings.Replace(rowCells, "session-rows", "check-rows", 1))
+	for i, want := range []string{fmt.Sprintf("|Beginner|%s|100%%", num(got[3].WPM)), "|Intermediate|45|95%", "|Beginner|35|95%", "|Beginner|30|95%"} {
+		if !strings.HasSuffix(rows[i], want) {
+			t.Errorf("check %d = %q, want %q", i, rows[i], want)
+		}
+	}
+	b.checkWidth("Progress with checks")
+	b.noErrors()
+	a.stop()
 }

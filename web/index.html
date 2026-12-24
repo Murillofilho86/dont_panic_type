@@ -38,6 +38,11 @@
             <button type="button" id="builtin-practice">Practice built-in passage</button>
           </div>
           <div class="stack">
+            <p id="check-note" class="note">The weekly check is always the same text, so its results show your progress.</p>
+            <button type="button" id="check-practice" aria-describedby="check-note check-next" disabled>Weekly check</button>
+            <p id="check-next" class="reason"></p>
+          </div>
+          <div class="stack">
             <label for="level-context">Context for generated texts (optional)</label>
             <input id="level-context" type="text" maxlength="4000" autocomplete="off" placeholder="A client meeting">
             <button type="button" id="free-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate free passage</button>
@@ -280,16 +285,28 @@
         the end: your speed, accuracy and weak spots will show up here.</p>
 
       <div id="progress-content" hidden>
-        <h3>All sessions</h3>
+        <p class="filter">
+          <label for="progress-level">Show</label>
+          <select id="progress-level" aria-describedby="progress-level-note">
+            <option value="">All levels</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+            <option value="code">Code</option>
+          </select>
+          <span id="progress-level-note">“All levels” does not include code. Drills never count.</span>
+        </p>
         <dl class="metrics summary">
           <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
           <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>
           <div><dt>Average accuracy</dt><dd id="stats-accuracy"></dd></div>
-          <div><dt>Sessions</dt><dd id="stats-sessions"></dd></div>
-          <div><dt>Time typing</dt><dd id="stats-time"></dd></div>
+          <div><dt>All sessions</dt><dd id="stats-sessions"></dd></div>
+          <div><dt>Total time</dt><dd id="stats-time"></dd></div>
         </dl>
         <p id="stats-trend" class="trend" hidden></p>
 
+        <p id="progress-none" class="progress-empty" hidden>No sessions to compare here yet.</p>
+        <div id="progress-counted">
         <h3 id="chart-heading">WPM and accuracy, last 30 sessions</h3>
         <div id="chart" class="chart" tabindex="0" role="group" aria-labelledby="chart-heading" aria-describedby="chart-help">
           <svg id="chart-svg" width="100%" focusable="false" aria-hidden="true"></svg>
@@ -309,6 +326,20 @@
           </div>
         </div>
         <p class="weak-note">Errors added up over the last 30 sessions. To train them, <a href="#texts">generate a drill</a>.</p>
+        </div>
+
+        <table id="progress-checks" class="sessions checks" hidden>
+          <caption>Weekly checks, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Level</th>
+              <th scope="col">WPM</th>
+              <th scope="col">Accuracy</th>
+            </tr>
+          </thead>
+          <tbody id="check-rows"></tbody>
+        </table>
 
         <table class="sessions">
           <caption>All sessions, newest first</caption>
@@ -316,6 +347,7 @@
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Text</th>
+              <th scope="col">Stage</th>
               <th scope="col">Layout</th>
               <th scope="col">WPM</th>
               <th scope="col">Accuracy</th>

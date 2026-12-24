@@ -25,7 +25,7 @@ type Weak struct {
 	Errors int    `json:"errors"`
 }
 
-// Day is the average of the sessions of one calendar day.
+// Day is the average of the counted sessions of one calendar day.
 type Day struct {
 	Date     string  `json:"date"` // YYYY-MM-DD, in the zone the session was saved with
 	Sessions int     `json:"sessions"`
@@ -41,14 +41,16 @@ type Trend struct {
 	Accuracy float64 `json:"accuracy"`
 }
 
-// Report is what GET /api/stats answers.
+// Report is what GET /api/stats answers. Sessions and Seconds cover every
+// session, and the rest only the counted ones.
 type Report struct {
 	Sessions    int     `json:"sessions"`
 	Seconds     float64 `json:"seconds"`
+	Counted     int     `json:"counted"`
 	AvgWPM      float64 `json:"avgWpm"`
 	BestWPM     float64 `json:"bestWpm"`
 	AvgAccuracy float64 `json:"avgAccuracy"`
-	Trend       *Trend  `json:"trend"` // null until both weeks have a session
+	Trend       *Trend  `json:"trend"` // null without a level, and until both weeks have a session
 	Daily       []Day   `json:"daily"`
 	WeakKeys    []Weak  `json:"weakKeys"`
 	WeakWords   []Weak  `json:"weakWords"`
@@ -56,9 +58,27 @@ type Report struct {
 
 // Options chooses what a report covers.
 type Options struct {
-	Days int       // only the last Days days; 0 means every session
-	Top  int       // weak keys and words to list; 0 means DefaultTop
-	Now  time.Time // the present; the zero value means time.Now()
+	Days  int       // only the last Days days; 0 means every session
+	Top   int       // weak keys and words to list; 0 means DefaultTop
+	Level string    // a level of prose, Code, or "" for all prose
+	Now   time.Time // the present; the zero value means time.Now()
+}
+
+// Code is the kind of a session on source code, and the Level that selects them.
+const Code = "code"
+
+// counted returns the full-text sessions of a level that are not drills. Those
+// are the ones that can be compared. web/js/progress.js has the same rule.
+func counted(sessions []store.Session, level string) []store.Session {
+	var out []store.Session
+	for _, s := range sessions {
+		full := s.Stage == "" || s.Stage == "full"
+		prose := s.Kind != Code && (level == "" || s.Level == level)
+		if full && s.Kind != "drill" && (prose || s.Kind == Code && level == Code) {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // Build summarises sessions. Sessions with a date that cannot be read count in
@@ -71,14 +91,20 @@ func Build(sessions []store.Session, o Options) Report {
 		o.Top = DefaultTop
 	}
 	r := Report{Daily: []Day{}, WeakKeys: []Weak{}, WeakWords: []Weak{}}
-	r.Trend = trend(sessions, o.Now)
+	if o.Level != "" { // different levels do not compare
+		r.Trend = trend(counted(sessions, o.Level), o.Now)
+	}
 
 	selected := inWindow(sessions, o.Days, o.Now)
+	r.Sessions = len(selected)
+	for _, s := range selected {
+		r.Seconds += s.Seconds
+	}
+	selected = counted(selected, o.Level)
+	r.Counted = len(selected)
 	var wpm, acc float64
 	days := map[string]*Day{}
 	for _, s := range selected {
-		r.Sessions++
-		r.Seconds += s.Seconds
 		wpm += s.WPM
 		acc += s.Accuracy
 		r.BestWPM = max(r.BestWPM, s.WPM)
@@ -97,9 +123,9 @@ func Build(sessions []store.Session, o Options) Report {
 		d.Accuracy += s.Accuracy
 		d.Seconds += s.Seconds
 	}
-	if r.Sessions > 0 {
-		r.AvgWPM = round1(wpm / float64(r.Sessions))
-		r.AvgAccuracy = round1(acc / float64(r.Sessions))
+	if r.Counted > 0 {
+		r.AvgWPM = round1(wpm / float64(r.Counted))
+		r.AvgAccuracy = round1(acc / float64(r.Counted))
 	}
 	r.Seconds = round1(r.Seconds)
 	r.BestWPM = round1(r.BestWPM)

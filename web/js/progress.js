@@ -1,11 +1,41 @@
 // Numbers and geometry of the Progress screen (SPEC 4.5). Pure: no DOM.
 import { formatTime, round1 } from './engine.js';
 import { LAYOUT_NAMES } from './layouts.js';
+import { LEVELS } from './passages.js';
 
 export const RECENT = 30;
 
 // A copy, oldest first.
 export const byDate = (sessions) => [...sessions].sort((a, b) => (Date.parse(a.date) || 0) - (Date.parse(b.date) || 0));
+
+// Counted sessions are the ones that can be compared: full texts that are not drills.
+// internal/stats has the same rule.
+const isCounted = ({ kind, stage }) => kind !== 'drill' && (!stage || stage === 'full');
+
+// The counted sessions of a scope: a level of prose, 'code', or '' for all prose.
+export const counted = (sessions, scope) => sessions.filter((session) => isCounted(session)
+  && (session.kind === 'code' ? scope === 'code' : scope === '' || session.level === scope));
+
+// The scope of the latest counted session. sessions: oldest first.
+export function latestScope(sessions) {
+  const last = sessions.findLast(isCounted);
+  if (last?.kind === 'code') return 'code';
+  return Object.hasOwn(LEVELS, last?.level ?? '') ? last.level : '';
+}
+
+// The weekly checks, newest first.
+export const checksOf = (sessions) => byDate(sessions).reverse().filter((session) => session.kind === 'check');
+
+// The day when a level can be checked again, or null if it can be now. It is the same
+// weekday, from midnight, so a check does not move to a later hour every week.
+export function nextCheck(sessions, level, now) {
+  const last = checksOf(sessions).find((session) => session.level === level);
+  if (!last) return null;
+  const next = new Date(last.date);
+  next.setDate(next.getDate() + 7);
+  next.setHours(0, 0, 0, 0);
+  return next > now ? next : null;
+}
 
 // Errors per key or per word, added up over the sessions. field: 'keys' or 'words'.
 export function totals(sessions, field) {
@@ -31,7 +61,7 @@ export function formatDuration(seconds) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-// trend is that of /api/stats: null until both weeks have a session.
+// trend is that of /api/stats: null under all levels, and until both weeks have a session.
 export function trendText(trend) {
   if (!trend) return '';
   const signed = (n) => (n > 0 ? `+${n}` : String(n));
@@ -39,15 +69,21 @@ export function trendText(trend) {
     + `${signed(trend.accuracy)} accuracy points.`;
 }
 
+const STAGES = { full: 'Full text' };
+
 // The cells of one row of the session table.
 export const sessionRow = (s) => [
   formatDate(s.date),
   s.title,
+  STAGES[s.stage || 'full'] ?? s.stage,
   LAYOUT_NAMES[s.layout] ?? (s.layout || '-'),
   String(round1(s.wpm)),
   `${s.accuracy}%`,
   formatTime(s.seconds),
 ];
+
+// The cells of one row of the list of weekly checks.
+export const checkRow = (s) => [formatDate(s.date), LEVELS[s.level] ?? '-', String(round1(s.wpm)), `${s.accuracy}%`];
 
 // The smallest of 1, 2 or 5 (times a power of ten) that is at least the given step.
 export function niceStep(step) {

@@ -297,12 +297,14 @@ func TestAPIAndPersistence(t *testing.T) {
 
 	session := `{"date":"2026-01-02T03:04:05Z","title":"T","layout":"abnt2","wpm":42.5,` +
 		`"accuracy":96.1,"seconds":120,"keys":{"p":3},"words":{"example":2}}`
-	a.do(t, "POST", "/api/sessions", session, 201)
+	a.do(t, "POST", "/api/sessions", session, 201) // as an older version would
+	full := strings.Replace(session, `"layout"`, `"textId":"t1","kind":"topic","level":"beginner","stage":"full","layout"`, 1)
+	a.do(t, "POST", "/api/sessions", full, 201)
 	a.do(t, "POST", "/api/sessions", `{"date":"yesterday"}`, 400)
 	a.do(t, "GET", "/api/unknown", "", 404)
 
 	want := `{"cv":"` + secret + `","texts":[{"id":"` + saved.ID + `","title":"T","kind":"own","body":"B","created":"` + saved.Created + `"}],` +
-		`"sessions":[` + session + `]}` + "\n"
+		`"sessions":[` + session + `,` + full + `]}` + "\n"
 	if got := a.do(t, "GET", "/api/data", "", 200); got != want {
 		t.Errorf("data = %s\nwant %s", got, want)
 	}

@@ -44,7 +44,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | Epic | Objective | Needs | Size | Status |
 |---|---|---|---|---|
 | E0. Documents match the code | Agents build on a SPEC that describes the real app | None | S | Done |
-| E1. Sessions that can be compared | Know what each session practised, so progress compares like with like | ADR-1 | M | To do |
+| E1. Sessions that can be compared | Know what each session practised, so progress compares like with like | ADR-1 | M | Done |
 | E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | To do |
 | E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | To do |
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | To do |
@@ -211,26 +211,26 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** A session saves only the title of its text. The 7-day trend therefore mixes a 60-word beginner text with a 180-word advanced one, and nothing can follow one text over time. Sessions are also saved in UTC, so an evening session in Brazil counts on the next day. This epic saves what was practised, fixes the date and adds a weekly check, which measures learning instead of familiarity with a text.
 
 #### E1.1 Save what was practised `backend` `frontend`
-- [ ] `store.Session` gains the optional strings `textId`, `kind`, `level` and `stage`. For now `stage` is always `full`.
-- [ ] `practice.load(item)` keeps them until the session is saved. A built-in passage has the kind `builtin` and its level. A pasted text that is not in the library has no `textId`.
-- [ ] A session posted without the new fields is still accepted.
-- [ ] A test posts a session with every field and reads it back. Unknown JSON fields are ignored without an error, so a field missing from the Go struct would be lost in silence.
+- [x] `store.Session` gains the optional strings `textId`, `kind`, `level` and `stage`. For now `stage` is always `full`.
+- [x] `practice.load(item)` keeps them until the session is saved. A built-in passage has the kind `builtin` and its level. A pasted text that is not in the library has no `textId`.
+- [x] A session posted without the new fields is still accepted.
+- [x] A test posts a session with every field and reads it back. Unknown JSON fields are ignored without an error, so a field missing from the Go struct would be lost in silence.
 
 #### E1.2 Save the local date `frontend`
-- [ ] A session finished at 22:10 on 24 December in São Paulo is saved as `2026-12-24T22:10:00-03:00`. Today it becomes `2026-12-25T01:10:00.000Z`, and `/api/stats` puts it on the 25th.
-- [ ] Sessions saved before this change still load and sort correctly.
+- [x] A session finished at 22:10 on 24 December in São Paulo is saved as `2026-12-24T22:10:00-03:00`. Today it becomes `2026-12-25T01:10:00.000Z`, and `/api/stats` puts it on the 25th.
+- [x] Sessions saved before this change still load and sort correctly.
 
 #### E1.3 Compare like with like `backend` `frontend`
-- [ ] Averages, best WPM, trend, chart and weak lists use counted sessions only (see section 1).
-- [ ] Progress has a level filter, sent as `GET /api/stats?level=`. It opens on the level of the latest session. Sessions without a level appear only under "All levels".
-- [ ] The filter also has "Code", for every code session, generated or pasted. The levels and "All levels" cover prose only, because code is typed at another speed.
-- [ ] The 7-day trend compares sessions of one level, or of code. It is hidden under "All levels".
-- [ ] The number of sessions, the time typing and the table still cover every session. The table gains a Stage column.
+- [x] Averages, best WPM, trend, chart and weak lists use counted sessions only (see section 1).
+- [x] Progress has a level filter, sent as `GET /api/stats?level=`. It opens on the level of the latest counted session. Sessions without a level appear only under "All levels".
+- [x] The filter also has "Code", for every code session, generated or pasted. The levels and "All levels" cover prose only, because code is typed at another speed.
+- [x] The 7-day trend compares sessions of one level, or of code. It is hidden under "All levels".
+- [x] The number of sessions, the time typing and the table still cover every session. The table gains a Stage column.
 
 #### E1.4 Weekly check `frontend`
-- [ ] `passages.js` has one new text per level with the kind `check`. `pickPassage` never returns it.
-- [ ] The Levels & Topics panel has a "Weekly check" button for the selected level. For seven days after a check it is off, and a note says when the next one is.
-- [ ] Progress lists the checks, newest first, with level, WPM and accuracy.
+- [x] `passages.js` has one new text per level with the kind `check`. `pickPassage` never returns it.
+- [x] The Levels & Topics panel has a "Weekly check" button for the selected level. After a check it is off until the same weekday of the next week, and a note says which day that is. A finished check has no Restart button.
+- [x] Progress lists the checks, newest first, with level, WPM and accuracy.
 
 **Touches:** `internal/store/store.go`, `internal/stats/stats.go`, `internal/server/stats.go`, `web/js/engine.js` (`sessionResult`), `web/js/practice.js`, `web/js/texts.js`, `web/js/passages.js`, `web/js/logic.js` (`KINDS`), `web/js/progress.js`, `web/js/progress-panel.js`, `web/index.html`. Expect changes in `web/test/engine.test.mjs`, `e2e/practice_test.go` and `e2e/progress_test.go`.
 

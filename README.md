@@ -90,7 +90,7 @@ Each generation is one request to the LLM provider, without tools, and is stoppe
 
 ## Data
 
-Everything is stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`). If that file is corrupt, the app stops and leaves it untouched.
+Everything is stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`). If that file is corrupt, the app stops and leaves it untouched. Copy it before you go back to an older version of the app, which would drop the fields it does not know.
 
 ## Fonts
 

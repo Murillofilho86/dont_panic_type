@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
+  activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, localDate, metrics, sessionResult, typeChar,
   nameAt, weakest, wordAt,
 } from '../js/engine.js';
 
@@ -46,7 +46,7 @@ test('wordAt strips punctuation and gives a space to the word before it', () => 
 
 test('words that are also object properties are counted', () => {
   const state = run('constructor __proto__', 'xconstructor x__proto__');
-  const { words } = sessionResult('T', state, new Date(0));
+  const { words } = sessionResult({ title: 'T' }, state, new Date(0));
   assert.equal(JSON.stringify(words), '{"constructor":1,"__proto__":1}');
 });
 
@@ -112,9 +112,16 @@ test('accuracy is rounded down', () => {
 
 test('sessionResult is the body of POST /api/sessions', () => {
   const state = run('hello world', 'hellox world', 1000);
-  assert.deepEqual(sessionResult('T', state, new Date('2026-01-02T03:04:05Z'), 'abnt2'), {
-    date: '2026-01-02T03:04:05.000Z',
+  const item = { id: '7', kind: 'topic', level: 'beginner', title: 'T', body: 'hello world', input: 'greetings' };
+  const date = new Date('2026-01-02T03:04:05Z');
+  const result = sessionResult(item, state, date, 'abnt2');
+  assert.deepEqual(result, {
+    date: localDate(date),
     title: 'T',
+    textId: '7',
+    kind: 'topic',
+    level: 'beginner',
+    stage: 'full',
     layout: 'abnt2',
     wpm: 12,
     accuracy: 91.6,
@@ -122,6 +129,25 @@ test('sessionResult is the body of POST /api/sessions', () => {
     keys: { ' ': 1 },
     words: { hello: 1 },
   });
+  const { textId, level } = sessionResult({ kind: 'own', title: 'T' }, state, date);
+  assert.deepEqual([textId, level], ['', ''], 'a pasted text is not in the library');
+});
+
+test('a session is saved with the local date', () => {
+  const zone = process.env.TZ;
+  const at = (tz, date) => {
+    process.env.TZ = tz;
+    return localDate(new Date(date));
+  };
+  try {
+    assert.equal(at('America/Sao_Paulo', '2026-12-25T01:10:00Z'), '2026-12-24T22:10:00-03:00');
+    assert.equal(at('Asia/Kolkata', '2026-12-24T22:10:09.900Z'), '2026-12-25T03:40:09+05:30');
+    assert.equal(at('America/St_Johns', '2026-12-24T12:00:00Z'), '2026-12-24T08:30:00-03:30');
+    assert.equal(at('UTC', '2026-12-24T22:10:00Z'), '2026-12-24T22:10:00+00:00');
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
 });
 
 test('charClass marks typed, corrected, current and wrong characters', () => {

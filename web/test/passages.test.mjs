@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { LEVELS, PASSAGES, pickPassage } from '../js/passages.js';
+import { CHECKS, LEVELS, PASSAGES, pickPassage } from '../js/passages.js';
 import { normalizeText } from '../js/text.js';
 
 const LENGTHS = { beginner: [55, 70], intermediate: [100, 120], advanced: [170, 190] };
-const each = (level, check) => PASSAGES[level].forEach((p) => check(p.body, `${level}: ${p.title}`));
+// The weekly check follows the same rules as the passages of its level.
+const each = (level, check) => [...PASSAGES[level], { title: 'Weekly check', body: CHECKS[level] }]
+  .forEach((p) => check(p.body, `${level}: ${p.title}`));
 
 test('every level has a few passages of the right length, in plain ASCII', () => {
   assert.deepEqual(Object.keys(PASSAGES), Object.keys(LEVELS));
@@ -37,6 +39,14 @@ test('advanced passages have numbers, quotes, parentheses and semicolons', () =>
   each('advanced', (body, name) => {
     for (const pattern of [/\d/, /"/, /\(.+\)/, /;/]) assert.match(body, pattern, name);
   });
+});
+
+test('the weekly checks have every letter and are never picked for training', () => {
+  assert.deepEqual(Object.keys(CHECKS), Object.keys(LEVELS));
+  for (const [level, body] of Object.entries(CHECKS)) {
+    assert.equal(new Set(body.toLowerCase().match(/[a-z]/g)).size, 26, level);
+    assert.ok(!PASSAGES[level].some((passage) => passage.body === body), level);
+  }
 });
 
 test('pickPassage does not repeat the previous passage', () => {

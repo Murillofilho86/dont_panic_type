@@ -1,7 +1,8 @@
 // DOM code of the Progress screen. Titles and words are only inserted with textContent.
 import { keyLabel, round1 } from './engine.js';
 import {
-  RECENT, byDate, chartModel, formatDate, formatDuration, nearestIndex, sessionRow, stepIndex, totals, trendText,
+  RECENT, byDate, chartModel, checkRow, checksOf, counted, formatDate, formatDuration, latestScope, nearestIndex,
+  sessionRow, stepIndex, totals, trendText,
 } from './progress.js';
 import { showStatus } from './status.js';
 import { showWeak } from './weak-list.js';
@@ -15,12 +16,24 @@ function element(tag, text, className = '') {
   return node;
 }
 
-// Returns refresh(), which reads the sessions again and redraws.
+function fillRows(id, rows) {
+  byId(id).replaceChildren(...rows.map((cells) => {
+    const row = document.createElement('tr');
+    row.append(...cells.map((cell) => element('td', cell)));
+    return row;
+  }));
+}
+
+// Returns refresh(opened), which reads the sessions again and redraws. opened: the user
+// has just come to the screen, so it shows the level of the latest session again.
 export function initProgress(api) {
   const chart = byId('chart');
   const svg = byId('chart-svg');
   const tooltip = byId('chart-tooltip');
   const status = byId('progress-status');
+  const filter = byId('progress-level');
+  let scope = ''; // what is drawn: a level, 'code' or '' for all prose
+  let chosen = null; // the scope the user picked since opening the screen
   let recent = []; // the sessions in the chart, oldest first
   let model = null;
   let crosshair = null;
@@ -91,9 +104,9 @@ export function initProgress(api) {
   }
 
   function renderSummary(stats) {
-    byId('stats-wpm').textContent = stats.avgWpm;
-    byId('stats-best').textContent = stats.bestWpm;
-    byId('stats-accuracy').textContent = `${stats.avgAccuracy}%`;
+    byId('stats-wpm').textContent = stats.counted ? stats.avgWpm : '-';
+    byId('stats-best').textContent = stats.counted ? stats.bestWpm : '-';
+    byId('stats-accuracy').textContent = stats.counted ? `${stats.avgAccuracy}%` : '-';
     byId('stats-sessions').textContent = stats.sessions.toLocaleString('en-US');
     byId('stats-time').textContent = formatDuration(stats.seconds);
     const trend = trendText(stats.trend);
@@ -101,18 +114,19 @@ export function initProgress(api) {
     byId('stats-trend').hidden = !trend;
   }
 
-  function render(sessions) {
-    const all = byDate(sessions);
-    recent = all.slice(-RECENT);
+  // all: every session, oldest first.
+  function render(all) {
+    recent = counted(all, scope).slice(-RECENT);
+    const checks = checksOf(all);
     byId('progress-empty').hidden = all.length > 0;
     byId('progress-content').hidden = all.length === 0;
+    byId('progress-none').hidden = recent.length > 0;
+    byId('progress-counted').hidden = recent.length === 0;
+    byId('progress-checks').hidden = checks.length === 0;
     showWeak(byId('progress-keys'), totals(recent, 'keys'), keyLabel);
     showWeak(byId('progress-words'), totals(recent, 'words'), (word) => word);
-    byId('session-rows').replaceChildren(...all.reverse().map((session) => {
-      const row = document.createElement('tr');
-      row.append(...sessionRow(session).map((cell) => element('td', cell)));
-      return row;
-    }));
+    fillRows('check-rows', checks.map(checkRow));
+    fillRows('session-rows', all.toReversed().map(sessionRow));
     draw();
   }
 
@@ -134,16 +148,28 @@ export function initProgress(api) {
   });
   new ResizeObserver(draw).observe(chart);
 
-  return async function refresh() {
+  async function refresh(opened = false) {
+    if (opened) chosen = null;
     const request = ++latest;
     try {
-      const [data, stats] = await Promise.all([api.getData(), api.getStats()]);
+      const all = byDate((await api.getData()).sessions ?? []);
+      const next = chosen ?? latestScope(all);
+      const stats = await api.getStats(next);
       if (request !== latest) return;
+      scope = next;
       showStatus(status, '');
       renderSummary(stats);
-      render(data.sessions ?? []);
+      render(all);
     } catch (error) {
-      if (request === latest) showStatus(status, error.message, true); // what was drawn stays
+      if (request !== latest) return;
+      showStatus(status, error.message, true); // what was drawn stays
     }
-  };
+    filter.value = scope;
+  }
+
+  filter.addEventListener('change', () => {
+    chosen = filter.value;
+    refresh();
+  });
+  return refresh;
 }

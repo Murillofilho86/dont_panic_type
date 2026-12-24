@@ -1,9 +1,11 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -255,5 +257,27 @@ func TestUpdateTextKind(t *testing.T) {
 		if got, err := s.UpdateText(saved.ID, "T", "B", step.kind); err != nil || got.Kind != step.want {
 			t.Errorf("kind %q: got %q, %v; want %q", step.kind, got.Kind, err, step.want)
 		}
+	}
+}
+
+// ADR-1: files of older versions open as they are, and their sessions keep their
+// content when a newer one is added.
+func TestSessionsOfOlderVersions(t *testing.T) {
+	dir := t.TempDir()
+	old := `{"date":"2026-01-02T03:04:05.000Z","title":"T","layout":"abnt2","wpm":42.5,"accuracy":96.1,"seconds":120,"keys":{"p":3},"words":{}}`
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(`{"sessions":[`+old+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, dir)
+	added, err := s.AddSession(Session{Title: "new", TextID: "id", Kind: "topic", Level: "beginner", Stage: "full"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := data(t, open(t, dir)).Sessions
+	if len(got) != 2 || !reflect.DeepEqual(got[1], added) || got[1].TextID != "id" {
+		t.Fatalf("sessions = %+v", got)
+	}
+	if raw, err := json.Marshal(got[0]); err != nil || string(raw) != old {
+		t.Errorf("old session = %s, want %s", raw, old)
 	}
 }

@@ -34,6 +34,13 @@ func TestGetStats(t *testing.T) {
 		store.Session{Date: today, WPM: 40, Accuracy: 90, Seconds: 20, Keys: map[string]int{"e": 3, "t": 1}, Words: map[string]int{"the": 2}},
 	)
 
+	addSessions(t, st, store.Session{Date: today, WPM: 90, Seconds: 30, Kind: "code"})
+	var code stats.Report
+	w = do(h, "GET", "/api/stats?level=code", "")
+	if err := json.Unmarshal(w.Body.Bytes(), &code); err != nil || code.Counted != 1 || code.AvgWPM != 90 || code.Sessions != 3 {
+		t.Errorf("code = %d %s", w.Code, w.Body)
+	}
+
 	var all, recent stats.Report
 	for path, into := range map[string]*stats.Report{"/api/stats": &all, "/api/stats?days=7&top=1": &recent} {
 		w := do(h, "GET", path, "")
@@ -41,10 +48,10 @@ func TestGetStats(t *testing.T) {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body)
 		}
 	}
-	if all.Sessions != 2 || all.BestWPM != 40 || all.AvgWPM != 30 || len(all.WeakKeys) != 3 || all.WeakKeys[0].Name != "z" {
+	if all.Sessions != 3 || all.Counted != 2 || all.BestWPM != 40 || all.AvgWPM != 30 || len(all.WeakKeys) != 3 || all.WeakKeys[0].Name != "z" {
 		t.Errorf("all = %+v", all)
 	}
-	if recent.Sessions != 1 || recent.AvgWPM != 40 || len(recent.WeakKeys) != 1 || recent.WeakKeys[0] != (stats.Weak{Name: "e", Errors: 3}) ||
+	if recent.Sessions != 2 || recent.Counted != 1 || recent.AvgWPM != 40 || len(recent.WeakKeys) != 1 || recent.WeakKeys[0] != (stats.Weak{Name: "e", Errors: 3}) ||
 		len(recent.Daily) != 1 {
 		t.Errorf("recent = %+v", recent)
 	}
@@ -52,7 +59,7 @@ func TestGetStats(t *testing.T) {
 
 func TestGetStatsBadParams(t *testing.T) {
 	h, _, _ := newHandler(t)
-	for _, q := range []string{"days=x", "days=-1", "days=99999", "top=0", "top=51", "top=1.5"} {
+	for _, q := range []string{"days=x", "days=-1", "days=99999", "top=0", "top=51", "top=1.5", "level=expert"} {
 		w := do(h, "GET", "/api/stats?"+q, "")
 		if w.Code != 400 {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body)

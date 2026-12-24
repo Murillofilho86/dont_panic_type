@@ -1,4 +1,5 @@
 import { createApi } from './api.js';
+import { initCheck } from './check-panel.js';
 import { loadFonts } from './fonts.js';
 import { recipientName, unavailableReason } from './llm.js';
 import { PAGES, pageFromHash } from './logic.js';
@@ -17,7 +18,20 @@ function showPage() {
     if (link.dataset.page === current) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  if (current === 'progress') refreshProgress(); // there may be new sessions
+  // There may be new sessions.
+  if (current === 'progress') refreshProgress(true);
+  if (current === 'texts') refreshCheck();
+}
+
+// Opens the Practice screen with a text. Returns an error message or ''.
+function startPractice(item) {
+  const error = practice.load(item);
+  if (error) return error;
+  location.hash = 'practice';
+  showPage(); // now, not on hashchange: a hidden field cannot be focused
+  window.scrollTo(0, 0);
+  practice.focus();
+  return '';
 }
 
 const api = createApi();
@@ -27,19 +41,13 @@ const availability = status.then(unavailableReason);
 status.then((answer) => { document.getElementById('cv-recipient').textContent = recipientName(answer); });
 const refreshProgress = initProgress(api);
 const practice = initPractice(api, availability, () => {
-  // The save may end after the user has moved on to the Progress screen.
+  // The save may end after the user has moved on to another screen.
   if (!document.getElementById('page-progress').hidden) refreshProgress();
+  if (!document.getElementById('page-texts').hidden) refreshCheck();
 });
+const refreshCheck = initCheck(api, startPractice);
 loadFonts((path) => fetch(path), document);
 followTheme(api.getTheme, document.documentElement, window);
 window.addEventListener('hashchange', showPage);
 showPage();
-initTexts(api, availability, (item) => {
-  const error = practice.load(item);
-  if (error) return error;
-  location.hash = 'practice';
-  showPage(); // now, not on hashchange: a hidden field cannot be focused
-  window.scrollTo(0, 0);
-  practice.focus();
-  return '';
-});
+initTexts(api, availability, startPractice);

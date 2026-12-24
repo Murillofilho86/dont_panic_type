@@ -140,7 +140,7 @@ export async function initTexts(api, availability, startPractice) {
     const level = byId('level').value;
     const passage = pickPassage(level, lastPassage);
     lastPassage = passage.title;
-    startPractice({ title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
+    startPractice({ kind: 'builtin', level, title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
   });
 
   updateCount();

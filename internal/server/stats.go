@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"dont-panic-type/internal/llm"
 	"dont-panic-type/internal/stats"
 )
 
@@ -13,7 +14,8 @@ const (
 )
 
 // getStats summarises the saved sessions. ?days=N limits the report to the last
-// N days, and ?top=N sets how many weak keys and words it lists.
+// N days, ?level= compares only the sessions of a level or of code, and ?top=N
+// sets how many weak keys and words it lists.
 func (a *api) getStats(w http.ResponseWriter, r *http.Request) {
 	days, ok := intParam(w, r, "days", 0, 0, maxDays)
 	if !ok {
@@ -23,12 +25,17 @@ func (a *api) getStats(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	level := r.URL.Query().Get("level")
+	if level != "" && level != stats.Code && !llm.ValidLevel(level) {
+		writeError(w, http.StatusBadRequest, "level must be beginner, intermediate, advanced or code")
+		return
+	}
 	data, err := a.store.Data()
 	if err != nil {
 		storeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, stats.Build(data.Sessions, stats.Options{Days: days, Top: top}))
+	writeJSON(w, http.StatusOK, stats.Build(data.Sessions, stats.Options{Days: days, Top: top, Level: level}))
 }
 
 // intParam reads an integer query parameter between lo and hi, or answers 400.

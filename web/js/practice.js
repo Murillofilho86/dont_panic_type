@@ -29,7 +29,7 @@ export function initPractice(api, availability, onSessionSaved) {
   const comment = byId('feedback-comment');
   let off = unavailableReason();
   let asking = null; // stops the clock of the comment being written
-  let title = '';
+  let practised = null; // the item being typed; the session says what it was
   let text = '';
   let code = false; // the text is source code
   let spans = [];
@@ -166,6 +166,7 @@ export function initPractice(api, availability, onSessionSaved) {
     area.classList.remove('done');
     byId('result').hidden = true;
     byId('keyboard').hidden = false;
+    byId('restart').hidden = false;
     showNextKey();
     spans.forEach((_, i) => paint(i));
     view.scrollTop = 0;
@@ -193,7 +194,7 @@ export function initPractice(api, availability, onSessionSaved) {
 
   function finish() {
     stopTimer();
-    session = sessionResult(title, state, new Date(), layout);
+    session = sessionResult(practised, state, new Date(), layout);
     byId('result-wpm').textContent = Math.round(session.wpm);
     byId('result-accuracy').textContent = `${session.accuracy}%`;
     byId('result-time').textContent = formatTime(session.seconds);
@@ -201,6 +202,7 @@ export function initPractice(api, availability, onSessionSaved) {
     showWeak(byId('result-words'), session.words, (word) => word);
     area.classList.add('done');
     byId('keyboard').hidden = true; // the result takes its place
+    byId('restart').hidden = practised.kind === 'check'; // once a week
     byId('result').hidden = false;
     byId('result-heading').focus();
     field.disabled = true;
@@ -229,7 +231,7 @@ export function initPractice(api, availability, onSessionSaved) {
       const isCode = item.kind === 'code';
       const normalized = isCode ? normalizeCode(item.body) : normalizeText(item.body);
       if (!normalized) return 'There is nothing to type in this text once unsupported characters are removed.';
-      title = item.title;
+      practised = item;
       text = normalized;
       code = isCode;
       view.classList.toggle('code', code);
@@ -239,8 +241,8 @@ export function initPractice(api, availability, onSessionSaved) {
         return span;
       });
       view.replaceChildren(...spans);
-      byId('practice-title').textContent = title;
-      byId('practice-title').title = title; // a long one is cut off
+      byId('practice-title').textContent = item.title;
+      byId('practice-title').title = item.title; // a long one is cut off
       const question = questionOf(item);
       byId('practice-question').textContent = question && `Question: ${question}`;
       byId('practice-question').hidden = !question;

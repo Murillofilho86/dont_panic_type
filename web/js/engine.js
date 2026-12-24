@@ -87,12 +87,26 @@ export const round1 = (n) => Math.round(n * 10) / 10;
 // Accuracy is rounded down, so that 100 always means no errors.
 export const floor1 = (n) => Math.floor(n * 10 + 1e-9) / 10;
 
-// The body of POST /api/sessions for a finished text.
-export function sessionResult(title, state, date, layout) {
+// RFC 3339 in local time, so that a session counts on the day the user saw.
+export function localDate(date) {
+  const offset = -date.getTimezoneOffset(); // minutes east of UTC
+  const local = new Date(date.getTime() + offset * 60000).toISOString().slice(0, 19);
+  const two = (n) => String(n).padStart(2, '0');
+  const size = Math.abs(offset);
+  return `${local}${offset < 0 ? '-' : '+'}${two(Math.floor(size / 60))}:${two(size % 60)}`;
+}
+
+// The body of POST /api/sessions for a finished text. item is what was practised: a
+// library text, a pasted one without an id, a built-in passage or a weekly check.
+export function sessionResult({ id = '', title, kind = '', level = '' }, state, date, layout) {
   const { wpm, accuracy, seconds } = metrics(state, state.lastKeyAt);
   return {
-    date: date.toISOString(),
+    date: localDate(date),
     title,
+    textId: id,
+    kind,
+    level,
+    stage: 'full',
     layout,
     wpm: round1(wpm),
     accuracy: floor1(accuracy),

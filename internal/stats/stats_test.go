@@ -87,9 +87,15 @@ func TestTrend(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := Build(tt.sessions, Options{Now: now}).Trend
+			for i := range tt.sessions {
+				tt.sessions[i].Level = "beginner"
+			}
+			got := Build(tt.sessions, Options{Level: "beginner", Now: now}).Trend
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("trend = %+v, want %+v", got, tt.want)
+			}
+			if all := Build(tt.sessions, Options{Now: now}).Trend; all != nil {
+				t.Errorf("trend of all levels = %+v, want none", all)
 			}
 		})
 	}
@@ -107,5 +113,52 @@ func TestTopAndRecent(t *testing.T) {
 	}
 	if r := Recent(s, 10); len(r) != 3 {
 		t.Errorf("recent = %+v", r)
+	}
+}
+
+func TestBuildComparesLikeWithLike(t *testing.T) {
+	of := func(kind, level, stage string, wpm float64, key string) store.Session {
+		s := session(1, wpm, 90, map[string]int{key: 1}, nil)
+		s.Kind, s.Level, s.Stage = kind, level, stage
+		return s
+	}
+	sessions := []store.Session{
+		of("", "", "", 10, "a"), // saved by an older version
+		of("topic", "beginner", "full", 20, "b"),
+		of("check", "beginner", "full", 30, "c"),
+		of("builtin", "advanced", "full", 40, "d"),
+		of("own", "", "full", 50, "e"),
+		of("code", "beginner", "full", 60, "f"),
+		of("code", "", "full", 70, "g"), // pasted
+		of("drill", "beginner", "full", 200, "h"),
+		of("answer", "beginner", "question", 300, "i"),
+	}
+	tests := []struct {
+		level     string
+		counted   int
+		avg, best float64
+		keys      string
+	}{
+		{"", 5, 30, 50, "abcde"},
+		{"beginner", 2, 25, 30, "bc"},
+		{"intermediate", 0, 0, 0, ""},
+		{"advanced", 1, 40, 40, "d"},
+		{Code, 2, 65, 70, "fg"},
+	}
+	for _, tt := range tests {
+		r := Build(sessions, Options{Level: tt.level, Now: now})
+		keys := ""
+		for _, k := range r.WeakKeys {
+			keys += k.Name
+		}
+		if r.Counted != tt.counted || r.AvgWPM != tt.avg || r.BestWPM != tt.best || keys != tt.keys {
+			t.Errorf("%q: %+v", tt.level, r)
+		}
+		if tt.counted > 0 && (len(r.Daily) != 1 || r.Daily[0].Sessions != tt.counted || r.Daily[0].WPM != tt.avg) {
+			t.Errorf("%q: daily = %+v", tt.level, r.Daily)
+		}
+		if r.Sessions != 9 || r.Seconds != 540 {
+			t.Errorf("%q: %d sessions in %v s, want all of them", tt.level, r.Sessions, r.Seconds)
+		}
 	}
 }

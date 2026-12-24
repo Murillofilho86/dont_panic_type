@@ -19,6 +19,10 @@ import (
 type session struct {
 	Date     string         `json:"date"`
 	Title    string         `json:"title"`
+	TextID   string         `json:"textId,omitempty"`
+	Kind     string         `json:"kind,omitempty"`
+	Level    string         `json:"level,omitempty"`
+	Stage    string         `json:"stage,omitempty"`
 	Layout   string         `json:"layout"`
 	WPM      float64        `json:"wpm"`
 	Accuracy float64        `json:"accuracy"`
@@ -163,7 +167,8 @@ func num(x float64) string       { return strconv.FormatFloat(x, 'f', -1, 64) }
 func (r *run) check(t *testing.T, got session, title, layout string) {
 	t.Helper()
 	want := session{
-		Date: got.Date, Title: title, Layout: layout,
+		Date: got.Date, Title: title, Layout: layout, Stage: "full",
+		TextID: got.TextID, Kind: got.Kind, Level: got.Level, // see practised
 		WPM: round1(r.wpm()), Accuracy: floor1(r.accuracy()), Seconds: round1(r.ms / 1000),
 		Keys: r.keys, Words: r.words,
 	}
@@ -598,6 +603,8 @@ func TestPractice(t *testing.T) {
 		t.Fatalf("sessions = %+v", got)
 	}
 	r.check(t, got[1], title, "us")
+	own[0].practised(t, "", "own", "")
+	got[1].practised(t, "", "builtin", "advanced")
 	b.check(`document.querySelector('#practice-text span').className === 'corrected'`, "corrected error is marked")
 	b.check(`document.activeElement.id === 'result-heading'`, "the result gets the focus")
 	if got := b.text("#result-wpm"); got != num(math.Round(round1(r.wpm()))) {

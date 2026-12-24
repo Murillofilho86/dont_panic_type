@@ -55,6 +55,7 @@ Choose a **Level** first. It sets the length and the difficulty of every text of
 | Button | What you get |
 |---|---|
 | Practice built-in passage | A passage that comes with the app. It opens in Practice at once. |
+| Weekly check | The same text every time, one for each level. It measures your progress, so it can be typed once a week. A note says when the next one is. |
 | Generate free passage | A new passage on any subject |
 | Generate topic passage | A passage about the **Topic** you type |
 | Generate drill | A passage full of the keys and words you miss most. You need a few sessions with errors first. |
@@ -149,7 +150,19 @@ At the end of the text you see your speed, accuracy and time, with the keys and 
 
 ## 6. Follow your progress
 
-The **Progress** screen shows your averages, how the last 7 days compare with the 7 days before, a chart of your last 30 sessions, your weak spots, and every session. Point at the chart to read one session, or click it and use the left and right arrow keys.
+The **Progress** screen shows your averages, how the last 7 days compare with the 7 days before, a chart of your last 30 sessions, your weak spots, your weekly checks, and every session. Point at the chart to read one session, or click it and use the left and right arrow keys.
+
+**Show** chooses what is compared. It opens on the level you practised last.
+
+| Show | What it compares |
+|---|---|
+| Beginner, Intermediate, Advanced | Texts of that level, without code |
+| Code | All code, generated or your own |
+| All levels | All texts without code, including your own, which have no level. There is no 7-day comparison, because texts of different levels do not compare. |
+
+Drills are never compared: they are made of your most difficult keys. **All sessions**, **Total time** and the two tables always cover everything.
+
+The **weekly checks** are the best sign of progress, because you always type the same text. Sessions from older versions of the app have no level, so they appear only under **All levels**.
 
 ![The Progress screen, with the averages, the chart, the weak keys and the list of sessions](images/progress.png)
 
@@ -161,6 +174,7 @@ Your résumé, library and sessions are in one file on your computer: `~/.local/
 
 - **Back up:** stop the app and copy the file.
 - **Start over:** stop the app and move the file somewhere else.
+- **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session.
 
 Text leaves your computer only when you click a button with a purple outline. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
 
