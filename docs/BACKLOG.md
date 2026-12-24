@@ -50,7 +50,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | Done |
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | Done |
 | E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | Done |
-| E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | To do |
+| E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | Done |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
 
@@ -442,14 +442,14 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** A session starts without a target, and easy practice can feel like learning. This epic sets one goal before a full-text session, and asks for a prediction before a recall session.
 
 #### E7.1 One goal per session `frontend` `backend`
-- [ ] The goal comes from the last five counted sessions of the same level. Below 96% accuracy, it is one more point of accuracy. Otherwise it is two more WPM while keeping 96%.
-- [ ] There is no goal until that level has three sessions, nor in drills and weekly checks.
-- [ ] The result says whether the goal was reached, and by how much. The session saves `goalWpm` or `goalAccuracy`.
+- [x] The goal comes from the last five counted sessions of the same level. Below 96% accuracy, it is one more point of accuracy. Otherwise it is two more WPM while keeping 96%.
+- [x] There is no goal until that level has three sessions, nor in drills and weekly checks.
+- [x] The result says whether the goal was reached, and by how much. The session saves `goalWpm` or `goalAccuracy`.
 
 #### E7.2 Predict, then compare `frontend` `backend`
-- [ ] Before a recall session the app asks: "How many of the 22 hidden words will you remember?" It can be skipped.
-- [ ] The result shows the prediction next to the score. The session saves it as `predicted`.
-- [ ] Progress shows the average difference over the last ten: "You expect 18% more than you remember."
+- [x] Before a recall session the app asks: "How many of the 22 hidden words will you remember?" It can be skipped.
+- [x] The result shows the prediction next to the score. The session saves it as `predicted`.
+- [x] Progress shows the average difference over the last ten: "You expect 18% more than you remember."
 
 **Touches:** `web/js/practice.js`, `web/js/engine.js`, `web/js/progress-panel.js`, `internal/store/store.go`, `web/index.html`.
 

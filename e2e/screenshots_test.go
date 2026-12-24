@@ -214,6 +214,10 @@ func seedManual(t *testing.T, xdg string) {
 	// A drill, so that Progress can compare its keys before and after.
 	sessions = append(sessions, session{Date: at(7), Title: "Drill: p x b", Kind: "drill", Targets: "p x b",
 		Stage: "full", Layout: "us", WPM: 33, Accuracy: 91.2, Seconds: 70})
+	// A recall with a prediction, so that Progress can say how far off it was.
+	guess := 14
+	sessions = append(sessions, session{Date: at(2), Title: "Answer: Why this company?", Kind: "answer",
+		Level: "intermediate", Stage: "gaps", Layout: "us", Asked: 15, Recalled: 12, Predicted: &guess, Seconds: 84})
 	texts := []any{
 		saved("1", "topic", "Topic: Deadlines", "beginner", "A client meeting",
 			"The team met the client on Monday to agree on a new date for the release.", 6),

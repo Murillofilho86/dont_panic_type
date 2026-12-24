@@ -49,24 +49,29 @@ type Plan struct {
 // Session is the result of one typing session. Sessions of older versions have
 // none of TextID, Kind, Level, Stage and KeyStats.
 type Session struct {
-	Date     string             `json:"date"`
-	Title    string             `json:"title"`
-	TextID   string             `json:"textId,omitempty"` // empty if the text is not in the library
-	Kind     string             `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
-	Level    string             `json:"level,omitempty"`
-	Stage    string             `json:"stage,omitempty"`    // how much of the text was visible; empty means "full"
-	Asked    int                `json:"asked,omitempty"`    // hidden words, or key points, to recall
-	Recalled int                `json:"recalled,omitempty"` // those recalled
-	Spoken   int                `json:"spoken,omitempty"`   // seconds the answer was then said aloud
-	Natural  int                `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
-	Targets  string             `json:"targets,omitempty"`  // the keys a drill trained, separated by spaces
-	Layout   string             `json:"layout"`
-	WPM      float64            `json:"wpm"`
-	Accuracy float64            `json:"accuracy"`
-	Seconds  float64            `json:"seconds"`
-	Keys     map[string]int     `json:"keys"`
-	Words    map[string]int     `json:"words"`
-	KeyStats map[string]KeyStat `json:"keyStats,omitempty"`
+	Date     string `json:"date"`
+	Title    string `json:"title"`
+	TextID   string `json:"textId,omitempty"` // empty if the text is not in the library
+	Kind     string `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
+	Level    string `json:"level,omitempty"`
+	Stage    string `json:"stage,omitempty"`    // how much of the text was visible; empty means "full"
+	Asked    int    `json:"asked,omitempty"`    // hidden words, or key points, to recall
+	Recalled int    `json:"recalled,omitempty"` // those recalled
+	Spoken   int    `json:"spoken,omitempty"`   // seconds the answer was then said aloud
+	Natural  int    `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
+	Targets  string `json:"targets,omitempty"`  // the keys a drill trained, separated by spaces
+	// The goal set before a full text, one or the other, and the number the user
+	// expected to recall; a pointer, because 0 is an answer.
+	GoalWPM      int                `json:"goalWpm,omitempty"`
+	GoalAccuracy float64            `json:"goalAccuracy,omitempty"`
+	Predicted    *int               `json:"predicted,omitempty"`
+	Layout       string             `json:"layout"`
+	WPM          float64            `json:"wpm"`
+	Accuracy     float64            `json:"accuracy"`
+	Seconds      float64            `json:"seconds"`
+	Keys         map[string]int     `json:"keys"`
+	Words        map[string]int     `json:"words"`
+	KeyStats     map[string]KeyStat `json:"keyStats,omitempty"`
 }
 
 // KeyStat is how one expected character went in a session (SPEC 2.6).

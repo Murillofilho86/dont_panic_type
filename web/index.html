@@ -238,6 +238,12 @@
       <div id="practice-session" hidden>
         <h3 id="practice-title"></h3>
         <div class="toolbar">
+          <form id="predict" class="predict" hidden>
+            <label id="predict-label" for="predict-count"></label>
+            <input id="predict-count" type="number" min="0" step="1" autocomplete="off">
+            <button type="submit">OK</button>
+            <button type="button" id="predict-skip">Skip</button>
+          </form>
           <dl class="metrics">
             <div class="primary recall-only"><dt>Words recalled</dt><dd id="metric-recall"></dd></div>
             <div class="primary typing-only"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
@@ -298,6 +304,7 @@
           <p id="layout-status" class="layout-status" role="status"></p>
           <p id="caps-hint" class="hint" role="status"></p>
           <p id="dead-hint" class="hint" role="status"></p>
+          <p id="goal" class="goal"></p>
           <button type="button" id="restart">Restart</button>
         </div>
 
@@ -313,6 +320,7 @@
           <h2 id="result-heading" tabindex="-1">Result</h2>
           <dl class="metrics">
             <div class="primary recall-only"><dt id="result-recall-label">Words recalled</dt><dd id="result-recall"></dd></div>
+            <div id="result-predicted-box" class="recall-only"><dt>You predicted</dt><dd id="result-predicted"></dd></div>
             <div class="primary typing-only"><dt>WPM</dt><dd id="result-wpm"></dd></div>
             <div class="typing-only"><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
             <div><dt>Time</dt><dd id="result-time"></dd></div>
@@ -334,6 +342,7 @@
               <ul id="result-words"></ul>
             </div>
           </div>
+          <p id="result-goal" class="goal"></p>
           <p id="result-status" class="status" role="status"></p>
           <p id="result-plan" class="status" role="status"></p>
           <button type="button" id="result-next" hidden></button>
@@ -417,6 +426,8 @@
         </div>
         <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">practice a drill</a>.</p>
         </div>
+
+        <p id="predictions" class="trend" hidden></p>
 
         <div id="progress-drilled" class="drilled" hidden>
           <h3>Drilled keys</h3>

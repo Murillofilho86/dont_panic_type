@@ -120,7 +120,7 @@ func TestPlan(t *testing.T) {
 
 	// The next one opens in its stage, and is failed: two wrong keys show the word.
 	b.click("#result-next")
-	b.practising("") // the text is read first
+	b.predict("") // the text is read first
 	b.question("Question: Weakness?")
 	b.check(`document.getElementById('stage').value === 'gaps'`, "the stage of the plan")
 	gap := strings.IndexByte(b.text("#practice-text"), '_')
@@ -130,7 +130,7 @@ func TestPlan(t *testing.T) {
 	b.status("result-plan", "Not passed: a review needs 80% of the hidden words. It returns on "+named(1)+".")
 	b.has("result-next", "Next review: Answer: Strengths")
 	b.click("#result-next")
-	b.practising("") // the text is read first
+	b.predict("") // the text is read first
 	b.question("Question: Strengths?")
 	b.check(`document.getElementById('stage').value === 'gaps'`, "the second stage")
 	b.eval(`(document.getElementById('typing-input').focus(), true)`, nil)

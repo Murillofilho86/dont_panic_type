@@ -98,7 +98,8 @@ func TestRecall(t *testing.T) {
 	b.has("repeat", "Repeat the sentences with these words")
 	b.click("#repeat")
 	view("The b____ fox jumps.")
-	b.check(`document.activeElement.id === 'typing-input'`, "ready to type")
+	b.has("predict-label", "Will you remember the hidden word? Type 1 or 0.")
+	b.predict("") // ready to type
 	b.typeText("The brown fox jumps.")
 	b.saved()
 	missed("None")
@@ -183,6 +184,7 @@ func TestRecallCode(t *testing.T) {
 	b.has("repeat", "Repeat the lines with these words")
 	b.click("#repeat")
 	view("    s___ = {}\n    return s___")
+	b.predict("")
 	b.typeText("seen = {}")
 	enter()
 	b.typeText("return seen")

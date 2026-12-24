@@ -184,6 +184,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "textId": "string", "kind": "string", "level": "string", "stage": "full",
     "asked": 22, "recalled": 18, "spoken": 75, "natural": 4, "targets": "p x ,",
+    "goalWpm": 45, "predicted": 17,
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
     "keys": { "p": 3 }, "words": { "example": 2 },
     "keyStats": { "p": { "typed": 12, "missed": 3, "ms": 1960, "timed": 7 } }
@@ -193,7 +194,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 
 Generated texts keep their `kind`, `level`, `input` (topic or question) and `context` so they can be found and reused. The server saves them during `/api/generate`; editing one updates the same entry instead of adding a copy.
 
-A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps`, `letters`, `points` or `question` (3.5). In `gaps` and `letters`, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. In `points` and `question`, `asked` is the number of key points and `recalled` how many the user ticked; `wpm` and `accuracy` are 0, and what was typed is not saved. `keys` and `keyStats` are empty in all four, because something forgotten is not a weak key. `spoken` is the number of seconds the answer was then said aloud, and `natural` the rating from 1 to 5. `targets` has the keys a drill trained, separated by spaces. `date` is the local time with its offset, so a session counts on the day the user saw.
+A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps`, `letters`, `points` or `question` (3.5). In `gaps` and `letters`, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. In `points` and `question`, `asked` is the number of key points and `recalled` how many the user ticked; `wpm` and `accuracy` are 0, and what was typed is not saved. `keys` and `keyStats` are empty in all four, because something forgotten is not a weak key. `spoken` is the number of seconds the answer was then said aloud, and `natural` the rating from 1 to 5. `targets` has the keys a drill trained, separated by spaces. `goalWpm` or `goalAccuracy` is the goal the session was typed with, and `predicted` how many words or key points the user expected to recall (4.5); they are absent if there was none, and `predicted` may be 0. `date` is the local time with its offset, so a session counts on the day the user saw.
 
 `keyStats` has, for each expected character, how often it came up (`typed`), how often its first try was wrong (`missed`), and the total time in milliseconds (`ms`) of its timed strokes (`timed`). A stroke is timed if it and the one before it were right at the first try, it does not start a word, and it took 2 seconds or less. The first letter of a word is slower for a reason that has nothing to do with the key.
 
@@ -425,11 +426,15 @@ The toolbar also has the stage of the text (3.5). Changing it starts the text ag
 
 While Caps Lock is on, a short notice appears below the text and the Caps key of the virtual keyboard is lit.
 
+Before a full text the app sets one goal, shown below the text, from the last five counted sessions of the same level (code is compared with code): while their average accuracy is below 96%, that average plus one point; otherwise their average WPM plus two, reached only with an accuracy of 96% or more. There is no goal until there are three such sessions, nor in a drill, a weekly check or prose without a level. The result says whether the goal was reached, and by how much.
+
+Before a recall stage the toolbar asks how many of the hidden words the user will remember, or of the key points they will cover. Skip, Esc, Enter in the empty box or typing goes on without an answer. The result shows the prediction next to the score.
+
 In Key points and Question only, the typing area, the keyboard and the typing numbers give way to a text field and a time, then to the comparison (3.5).
 
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button. In a recall stage it has the words recalled, the time, the words that had to be shown and a button to repeat them.
 
-**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
+**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.

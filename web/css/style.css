@@ -131,7 +131,7 @@ body[data-page="texts"] main { max-width: 1320px; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 label { display: block; margin: 12px 0 4px; color: var(--bright-foreground); }
 
-input[type="text"], input[type="date"], textarea, select {
+input[type="text"], input[type="date"], input[type="number"], textarea, select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--muted);
@@ -363,6 +363,15 @@ body[data-page="practice"] main { padding-block: 8px; }
 }
 .below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
 .below-text p { margin: 0; }
+.goal { color: var(--gold-ink); }
+.goal:empty { display: none; }
+.result .goal { margin: 14px 0 12px; text-align: center; }
+/* The question before a recall takes the place of the numbers, which are all zero. */
+.predict { display: grid; grid-template-columns: repeat(3, auto) 1fr; align-items: center; gap: 4px 10px; }
+.predict label { grid-column: 1 / -1; margin: 0; color: var(--bright-foreground); }
+.predict input { width: 6em; padding-block: 2px; }
+.predict button { margin-top: 0; padding-block: 2px; }
+.predicting .toolbar .metrics { display: none; }
 .layout-status { flex: 1; font-size: 0.9rem; }
 .layout-status.warning, .hint { color: var(--yellow-ink); }
 .hint:not(:empty) { padding: 2px 12px; border: 1px solid var(--yellow); }

@@ -427,6 +427,10 @@ func TestLayoutViewport(t *testing.T) {
 			if size.w == 1366 { // so does a recall stage
 				b.choose("stage", "letters")
 				b.check(`document.getElementById('keyboard').getBoundingClientRect().bottom <= innerHeight`, what+": First letters fits")
+				b.check(`(() => { const ask = document.getElementById('predict').getBoundingClientRect();
+					const stage = document.getElementById('stage').getBoundingClientRect();
+					return ask.height > 0 && ask.right < stage.left && ask.top < stage.bottom && ask.bottom > stage.top; })()`,
+					what+": the question is beside the controls")
 				b.checkWidth(what + ", First letters")
 				b.choose("stage", "full")
 			}
