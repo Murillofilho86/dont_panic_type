@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 )
 
 // ErrNotFound is returned when no text has the requested id.
@@ -26,6 +27,7 @@ type Text struct {
 	Level   string `json:"level,omitempty"`   // set on generated texts
 	Input   string `json:"input,omitempty"`   // topic or question of a generated text
 	Context string `json:"context,omitempty"` // what a generated text is for, if given
+	Created string `json:"created,omitempty"` // RFC3339; empty on texts older than this field
 }
 
 // Session is the result of one typing session.
@@ -108,6 +110,7 @@ func (s *Store) AddText(t Text) (Text, error) {
 		return Text{}, err
 	}
 	t.ID = hex.EncodeToString(id)
+	t.Created = time.Now().Format(time.RFC3339)
 	err := s.update(func(d *Data) error {
 		d.Texts = append(d.Texts, t)
 		return nil

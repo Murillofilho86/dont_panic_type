@@ -138,7 +138,12 @@ func TestGeneratePracticeTexts(t *testing.T) {
 				t.Fatalf("got %d %v", status, out)
 			}
 			tt.want.ID, tt.want.Body = out["id"], "Generated text."
-			if texts := data(t, st).Texts; len(texts) != 1 || texts[0] != tt.want {
+			texts := data(t, st).Texts
+			if len(texts) != 1 {
+				t.Fatalf("stored = %#v", texts)
+			}
+			tt.want.Created = texts[0].Created // checked in the store tests
+			if texts[0] != tt.want {
 				t.Errorf("stored = %#v, want %#v", texts, tt.want)
 			}
 			if gen.model != tt.model {
@@ -299,7 +304,7 @@ func TestPutText(t *testing.T) {
 		{"empty body", saved.ID, `{"title":"T","body":""}`, 400},
 		{"not JSON", saved.ID, `{`, 400},
 	}
-	want := store.Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "beginner", Input: "Why?"}
+	want := store.Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "beginner", Input: "Why?", Created: saved.Created}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			status, out := req("PUT", "/api/texts/"+tt.id, tt.body)

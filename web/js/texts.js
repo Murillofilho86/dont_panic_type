@@ -5,7 +5,7 @@ import { resumeError } from './llm.js';
 import { cvCounter, cvError, isResumeFile, preview } from './logic.js';
 import { LEVELS, pickPassage } from './passages.js';
 import { initReview } from './review-panel.js';
-import { describe, generatedEntry, upsert } from './review.js';
+import { details, generatedEntry, groupTexts, upsert } from './review.js';
 import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
@@ -39,7 +39,7 @@ export async function initTexts(api, availability, startPractice) {
     } catch {
       // the text itself is here, so it can still be reviewed
     }
-    saved ??= generatedEntry(generated);
+    saved ??= generatedEntry({ ...generated, created: new Date().toISOString() });
     texts = upsert(texts, saved);
     renderLibrary();
     return review.receive(saved)
@@ -68,14 +68,14 @@ export async function initTexts(api, availability, startPractice) {
     const item = document.createElement('li');
     const info = document.createElement('div');
     info.className = 'library-text';
-    const title = document.createElement('h3');
+    const title = document.createElement('h4');
     title.textContent = text.title;
-    const kind = document.createElement('span');
-    kind.className = 'kind';
-    kind.textContent = describe(text);
+    const about = document.createElement('span');
+    about.className = 'details';
+    about.textContent = details(text);
     const body = document.createElement('p');
     body.textContent = preview(text.body);
-    info.append(title, kind, body);
+    info.append(title, about, body);
 
     item.append(
       info,
@@ -91,8 +91,20 @@ export async function initTexts(api, availability, startPractice) {
     return item;
   }
 
+  function libraryGroup({ title, texts: members }) {
+    const group = document.createElement('section');
+    group.className = 'library-group';
+    const heading = document.createElement('h3');
+    heading.textContent = `${title} (${members.length})`;
+    const list = document.createElement('ul');
+    list.className = 'library';
+    list.append(...members.map(libraryItem));
+    group.append(heading, list);
+    return group;
+  }
+
   function renderLibrary(message = '') {
-    library.replaceChildren(...texts.map(libraryItem));
+    library.replaceChildren(...groupTexts(texts).map(libraryGroup));
     // Before the first load the list is incomplete, so do not call it empty.
     const empty = loaded && texts.length === 0 ? 'Your library is empty.' : '';
     showStatus(libraryStatus, [message, empty].filter(Boolean).join(' '));

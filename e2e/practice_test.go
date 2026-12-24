@@ -223,6 +223,54 @@ func (b *browser) question(want string) {
 		"the title gives way to the question")
 }
 
+func TestLibraryGroups(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	const created = "2026-03-04T12:00:00Z"
+	dir := filepath.Join(xdg, "dont-panic-type")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Oldest first, as the server saves them. The first one is from before the dates.
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(`{"texts":[
+		{"id":"1","title":"Old answer","kind":"answer","body":"b","level":"beginner"},
+		{"id":"2","title":"Bees","kind":"topic","body":"b","level":"advanced","created":"`+created+`"},
+		{"id":"3","title":"New answer","kind":"answer","body":"b","level":"beginner","context":"HR","created":"`+created+`"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a := open(t, b, xdg)
+	groups := func() []string {
+		t.Helper()
+		return b.list(`[...document.querySelectorAll('#library section')].map((s) => s.querySelector('h3').textContent + ': ' +
+			[...s.querySelectorAll('li')].map((li) => li.querySelector('h4').textContent + ' [' + li.querySelector('.details').textContent + ']').join(', '))`)
+	}
+	b.wait(`document.querySelectorAll('#library li').length === 3`)
+	date := b.value(`new Date('` + created + `').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })`)
+	want := []string{
+		"Interview answers (2): New answer [Beginner · HR · " + date + "], Old answer [Beginner]",
+		"Topic passages (1): Bees [Advanced · " + date + "]",
+	}
+	if got := groups(); !reflect.DeepEqual(got, want) {
+		t.Errorf("library = %q, want %q", got, want)
+	}
+	b.checkWidth("Library with groups")
+
+	// The last text of a group takes the heading with it; a new one brings its own, with a date.
+	b.click(`#library button[aria-label="Delete Bees"]`)
+	b.status("library-status", "Text deleted.")
+	b.fill("text-title", "Mine")
+	b.fill("text-body", "own words")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Saved to the library.")
+	got := groups()
+	if len(got) != 2 || got[0] != want[0] || !strings.HasPrefix(got[1], "Own texts (1): Mine [") ||
+		!strings.Contains(got[1], strconv.Itoa(time.Now().Year())) {
+		t.Errorf("library = %q", got)
+	}
+	b.noErrors()
+	a.stop()
+}
+
 func TestPracticeQuestion(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()

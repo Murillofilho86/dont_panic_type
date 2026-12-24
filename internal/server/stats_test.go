@@ -86,7 +86,11 @@ func TestGenerateDrill(t *testing.T) {
 		t.Fatalf("got %d %v", status, out)
 	}
 	want := store.Text{ID: out["id"], Title: "Drill: e ,", Kind: "drill", Body: "Drill text.", Level: "beginner", Input: "e ,"}
-	if texts := data(t, st).Texts; len(texts) != 1 || texts[0] != want {
+	texts := data(t, st).Texts
+	if len(texts) == 1 {
+		want.Created = texts[0].Created // checked in the store tests
+	}
+	if len(texts) != 1 || texts[0] != want {
 		t.Errorf("stored = %#v, want %#v", texts, want)
 	}
 	if gen.calls != 1 {

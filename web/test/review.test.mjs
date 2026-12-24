@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe, entryOf, generatedEntry, isDirty, newEntry, questionOf, savePlan, upsert } from '../js/review.js';
+import {
+  describe, details, entryOf, generatedEntry, groupTexts, isDirty, newEntry, questionOf, savePlan, upsert,
+} from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
 
@@ -37,8 +39,8 @@ test('upsert replaces by id and never copies', () => {
 });
 
 test('a generated text has a title even without the library', () => {
-  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', text: 'Body' }),
-    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', title: 'Bees', body: 'Body' });
+  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', created: 'now', text: 'Body' }),
+    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', created: 'now', title: 'Bees', body: 'Body' });
   assert.equal(generatedEntry({ id: '9', kind: 'level', level: 'advanced', input: '', text: 'B' }).title, 'Free passage');
 });
 
@@ -55,4 +57,21 @@ test('describe shows kind, level and context', () => {
   assert.equal(describe(saved), 'Topic passage · Beginner');
   assert.equal(describe({ kind: 'own', level: '' }), 'Own text');
   assert.equal(describe({ kind: 'own' }), 'Own text');
+});
+
+test('the library is grouped by kind, newest first, without empty groups', () => {
+  const text = (id, kind) => ({ id, kind });
+  const texts = [text('1', 'own'), text('2', 'answer'), text('3', 'code'), text('4', 'answer'), text('5', 'odd'), text('6', '')];
+  assert.deepEqual(groupTexts(texts).map((g) => [g.title, g.texts.map((t) => t.id).join()]), [
+    ['Interview answers', '4,2'], ['Code', '3'], ['Own texts', '6,1'], ['odd', '5'],
+  ]);
+  assert.equal(texts[0].id, '1', 'the list is not changed');
+  assert.deepEqual(groupTexts([]), []);
+});
+
+test('details show level, context and date, as far as they are known', () => {
+  assert.match(details({ level: 'beginner', context: 'HR interview', created: '2026-03-04T12:00:00Z' }),
+    /^Beginner · HR interview · Mar 4, 2026, /);
+  assert.equal(details({ level: 'beginner' }), 'Beginner');
+  assert.equal(details({}), '');
 });

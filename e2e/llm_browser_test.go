@@ -152,7 +152,7 @@ func TestBrowserContext(t *testing.T) {
 	b.status("interview-status", "Saved to the library and opened in Review.")
 	sent("HR interview")
 	b.has("review-state", "Interview answer · Intermediate · HR interview. Saved in the library.")
-	b.check(`document.querySelector('#library .kind').textContent === 'Interview answer · Intermediate · HR interview'`,
+	b.check(`document.querySelector('#library .details').textContent.startsWith('Intermediate · HR interview · ')`,
 		"the library tells the interviews apart")
 	if got := a.do(t, "GET", "/api/data", "", 200); !strings.Contains(got, `"context":"HR interview"`) {
 		t.Errorf("the context is not saved: %s", got)

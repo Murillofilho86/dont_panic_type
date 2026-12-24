@@ -63,7 +63,7 @@ h1, h2 {
 }
 h1 { font-size: 2.2rem; letter-spacing: 0.28em; }
 h2 { font-size: 1.35rem; letter-spacing: 0.2em; }
-h3 { margin: 0; color: var(--bright-foreground); font-size: 1.05rem; }
+h3, h4 { margin: 0; color: var(--bright-foreground); font-size: 1.05rem; }
 
 .header { text-align: center; padding-top: 16px; }
 .sunburst { width: 200px; height: 60px; fill: none; stroke: var(--gold); stroke-width: 1; }
@@ -174,6 +174,7 @@ button[type="submit"] { margin-top: 16px; }
 .status:empty { margin: 0; }
 .status.error { color: var(--red-ink); }
 
+.library-group h3 { margin-top: 24px; color: var(--gold-ink); letter-spacing: 0.08em; }
 .library { margin: 0; padding: 0; list-style: none; }
 .library li {
   display: flex;
@@ -184,7 +185,7 @@ button[type="submit"] { margin-top: 16px; }
 }
 .library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .library-text p { margin: 4px 0 0; }
-.kind { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.details { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
 
 /* LLM actions, their progress and why they are off. */
 .stack { display: flex; flex-direction: column; margin-top: 12px; }

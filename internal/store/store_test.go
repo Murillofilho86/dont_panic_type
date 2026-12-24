@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 )
 
 func open(t *testing.T, dir string) *Store {
@@ -205,7 +206,7 @@ func TestUpdateText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "advanced", Input: "Why?"}
+	want := Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "advanced", Input: "Why?", Created: saved.Created}
 	tests := []struct {
 		name, id string
 		err      error
@@ -224,5 +225,21 @@ func TestUpdateText(t *testing.T) {
 				t.Errorf("stored = %#v", texts)
 			}
 		})
+	}
+}
+
+func TestTextCreated(t *testing.T) {
+	s := open(t, t.TempDir())
+	saved, err := s.AddText(Text{Title: "T", Body: "B", Created: "1999-01-01T00:00:00Z"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, err := time.Parse(time.RFC3339, saved.Created)
+	if err != nil || time.Since(at).Abs() > time.Minute {
+		t.Errorf("created = %q, want the present: %v", saved.Created, err)
+	}
+	edited, err := s.UpdateText(saved.ID, "T2", "B2")
+	if err != nil || edited.Created != saved.Created {
+		t.Errorf("an edit changed the date from %q to %q: %v", saved.Created, edited.Created, err)
 	}
 }

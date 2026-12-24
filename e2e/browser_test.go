@@ -332,7 +332,7 @@ func TestBrowser(t *testing.T) {
 	b.wait(`document.getElementById('cv').value === '# Résumé from a file\nGo developer'`)
 	b.wait(`document.querySelectorAll('#library li').length === 1`)
 	var got string
-	b.eval(`document.querySelector('#library h3').textContent`, &got)
+	b.eval(`document.querySelector('#library h4').textContent`, &got)
 	if got != title {
 		t.Errorf("title after reload = %q", got)
 	}

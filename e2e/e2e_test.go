@@ -281,7 +281,8 @@ func TestAPIAndPersistence(t *testing.T) {
 	a.do(t, "PUT", "/api/cv", `{"cv":"`+strings.Repeat("a", 1<<20)+`"}`, 413)
 
 	var saved, gone struct {
-		ID string `json:"id"`
+		ID      string `json:"id"`
+		Created string `json:"created"`
 	}
 	for _, v := range []any{&saved, &gone} {
 		body := a.do(t, "POST", "/api/texts", `{"title":"T","kind":"own","body":"B"}`, 201)
@@ -299,7 +300,7 @@ func TestAPIAndPersistence(t *testing.T) {
 	a.do(t, "POST", "/api/sessions", `{"date":"yesterday"}`, 400)
 	a.do(t, "GET", "/api/unknown", "", 404)
 
-	want := `{"cv":"` + secret + `","texts":[{"id":"` + saved.ID + `","title":"T","kind":"own","body":"B"}],` +
+	want := `{"cv":"` + secret + `","texts":[{"id":"` + saved.ID + `","title":"T","kind":"own","body":"B","created":"` + saved.Created + `"}],` +
 		`"sessions":[` + session + `]}` + "\n"
 	if got := a.do(t, "GET", "/api/data", "", 200); got != want {
 		t.Errorf("data = %s\nwant %s", got, want)

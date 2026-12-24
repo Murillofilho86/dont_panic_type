@@ -2,6 +2,7 @@
 // An entry is what Review was opened with: a library text, or a new one without an id.
 import { kindLabel, preview } from './logic.js';
 import { LEVELS } from './passages.js';
+import { formatDate } from './progress.js';
 
 export const newEntry = () => ({ id: '', kind: 'own', level: '', title: '', body: '' });
 
@@ -31,8 +32,8 @@ export function upsert(texts, text) {
 }
 
 // Stands in for the saved entry when the library cannot be read after generating.
-export const generatedEntry = ({ id, kind, level, input, context, text }) => ({
-  id, kind, level, input, context, body: text, title: preview(input, 60) || kindLabel(kind),
+export const generatedEntry = ({ id, kind, level, input, context, created, text }) => ({
+  id, kind, level, input, context, created, body: text, title: preview(input, 60) || kindLabel(kind),
 });
 
 // The interview question that a text answers, or ''.
@@ -41,3 +42,24 @@ export const questionOf = ({ kind, input }) => (kind === 'answer' && input ? inp
 // Kind, level and context, for example "Interview answer · Beginner · HR interview".
 export const describe = ({ kind, level, context = '' }) => (
   [kindLabel(kind), LEVELS[level], preview(context, 60)].filter(Boolean).join(' · '));
+
+// Level, context and date, for the library, where the heading already tells the kind.
+// Texts saved by older versions have no date.
+export const details = ({ level, context = '', created }) => (
+  [LEVELS[level], preview(context, 60), created && formatDate(created)].filter(Boolean).join(' · '));
+
+const GROUPS = {
+  answer: 'Interview answers', code: 'Code', topic: 'Topic passages', level: 'Free passages', drill: 'Drills', own: 'Own texts',
+};
+
+// The library by kind, without empty groups. The newest text, which is the last one
+// saved, comes first in its group.
+export function groupTexts(texts) {
+  const groups = new Map(Object.keys(GROUPS).map((kind) => [kind, []]));
+  for (const text of texts.toReversed()) {
+    const kind = text.kind || 'own';
+    groups.set(kind, [...(groups.get(kind) ?? []), text]);
+  }
+  return [...groups].filter(([, members]) => members.length > 0)
+    .map(([kind, members]) => ({ title: GROUPS[kind] ?? kindLabel(kind), texts: members }));
+}

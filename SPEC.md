@@ -146,7 +146,8 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 {
   "cv": "string",
   "texts": [{ "id": "string", "title": "string", "kind": "string", "body": "string",
-              "level": "string", "input": "string", "context": "string" }],
+              "level": "string", "input": "string", "context": "string",
+              "created": "RFC3339" }],
   "sessions": [{
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
@@ -291,6 +292,8 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 | Library                                                           |
 +-------------------------------------------------------------------+
 ```
+
+The library groups the texts by kind, newest first, each with its level, context and creation date.
 
 **Practice** (based on the reference screenshot)
 ```
