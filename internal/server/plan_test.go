@@ -150,3 +150,27 @@ func TestKeyPointsAPI(t *testing.T) {
 		t.Errorf("session = %+v", s)
 	}
 }
+
+func TestDrillAPI(t *testing.T) {
+	h, _, _ := newHandler(t)
+	get := func(path, want string) {
+		t.Helper()
+		if w := do(h, "GET", path, ""); w.Code != 200 || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %d %s, want %s", path, w.Code, w.Body, want)
+		}
+	}
+	get("/api/today", `"drill":false`)
+	get("/api/stats", `"drilled":[]`)
+	post := func(body string) {
+		t.Helper()
+		if w := do(h, "POST", "/api/sessions", body); w.Code != 201 {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	post(`{"keyStats":{"e":{"typed":90,"missed":1},"x":{"typed":10,"missed":4}}}`)
+	get("/api/today", `"drill":true`)
+	post(`{"kind":"drill","targets":"x"}`)
+	get("/api/today", `"drill":false`) // one a day
+	get("/api/stats", `"drilled":[{"name":"x","before":40,"after":null,"missing":5}]`)
+	get("/api/data", `"targets":"x"`)
+}

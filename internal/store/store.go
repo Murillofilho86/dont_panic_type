@@ -59,6 +59,7 @@ type Session struct {
 	Recalled int                `json:"recalled,omitempty"` // those recalled
 	Spoken   int                `json:"spoken,omitempty"`   // seconds the answer was then said aloud
 	Natural  int                `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
+	Targets  string             `json:"targets,omitempty"`  // the keys a drill trained, separated by spaces
 	Layout   string             `json:"layout"`
 	WPM      float64            `json:"wpm"`
 	Accuracy float64            `json:"accuracy"`

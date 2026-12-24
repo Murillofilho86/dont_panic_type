@@ -141,7 +141,7 @@ export function localDate(date) {
 // The body of POST /api/sessions for a finished text. item is what was practised: a
 // library text, a pasted one without an id, a built-in passage or a weekly check. In a
 // recall stage the session holds what was forgotten, and nothing about the keys.
-export function sessionResult({ id = '', title, kind = '', level = '' }, state, date, layout, stage = 'full') {
+export function sessionResult({ id = '', title, kind = '', level = '', targets }, state, date, layout, stage = 'full') {
   const { wpm, accuracy, seconds } = metrics(state, state.lastKeyAt);
   const { asked, recalled, missed } = recallOf(state);
   const result = {
@@ -159,6 +159,7 @@ export function sessionResult({ id = '', title, kind = '', level = '' }, state, 
     words: Object.fromEntries(state.words),
     keyStats: Object.fromEntries([...state.strokes].map(([key, { typed, ms, timed }]) => (
       [key, { typed, missed: state.keys.get(key) ?? 0, ms: Math.round(ms), timed }]))),
+    ...(targets && { targets }), // the keys a drill trains
   };
   if (stage === 'full') return result;
   const words = missed.reduce((counts, { word }) => increment(counts, word), new Map());

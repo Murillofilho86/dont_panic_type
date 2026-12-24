@@ -32,6 +32,7 @@ type session struct {
 	Keys     map[string]int     `json:"keys"`
 	Words    map[string]int     `json:"words"`
 	KeyStats map[string]keyStat `json:"keyStats,omitempty"`
+	Targets  string             `json:"targets,omitempty"`
 }
 
 type keyStat struct {

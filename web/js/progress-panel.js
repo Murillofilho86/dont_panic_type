@@ -1,8 +1,8 @@
 // DOM code of the Progress screen. Titles and words are only inserted with textContent.
 import { round1 } from './engine.js';
 import {
-  RECENT, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
-  sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
+  RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, latestScope,
+  nearestIndex, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
 } from './progress.js';
 import { showStatus } from './status.js';
 import { showLines } from './weak-list.js';
@@ -133,6 +133,8 @@ export function initProgress(api) {
     byId('progress-counted').hidden = recent.length === 0;
     byId('progress-checks').hidden = checks.length === 0;
     renderWeak(stats);
+    byId('progress-drilled').hidden = stats.drilled.length === 0;
+    showLines(byId('drilled-keys'), stats.drilled.map(drilledText));
     fillRows('check-rows', checks.map(checkRow));
     fillRows('session-rows', all.toReversed().map(sessionRow));
     draw();

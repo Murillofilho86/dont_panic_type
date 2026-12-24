@@ -59,7 +59,10 @@ Choose a **Level** first. It sets the length and the difficulty of every text of
 | Weekly check | The same text every time, one for each level. It measures your progress, so it can be typed once a week. A note says when the next one is. |
 | Generate free passage | A new passage on any subject |
 | Generate topic passage | A passage about the **Topic** you type |
-| Generate drill | A passage full of the keys and words you miss most. You need a few sessions with errors first. |
+| Practice drill | Common words and sentences with the two keys you miss most and the slowest one. It is built in the app, with no LLM, and opens in Practice at once. |
+| Generate drill | A passage full of the keys and words you miss most, written by the LLM |
+
+Both drills need a few sessions with errors first. The title of a practice drill names its keys, such as "Drill: p x b". The words are chosen again each time, and the sentences come from your library or from the built-in passages.
 
 **Context** is optional. It says what the practice is for, such as "a client meeting", and guides the subject and the vocabulary.
 
@@ -212,6 +215,7 @@ The last two need [key points](#say-it-in-your-own-words). Without them a text s
 - If you do not pass, the same stage comes back the next day.
 - When the interview is close, the reviews come closer together, and the last one falls on the day before. With less than a week, one or two sessions of 15 minutes a day work well.
 - **Today** also reminds you of your weekly check.
+- After the reviews, **Today** offers one drill a day while some key is above your average.
 - After the date, **Today** asks which questions came up. The library marks them, for next time.
 
 Removing a text from the plan keeps the stages it passed. Without a date, the plan works too, with the days in the table.
@@ -244,7 +248,9 @@ The three lists come from the last 20 sessions of what is shown:
 
 Sessions from older versions of the app did not save how often each key came up, so both key lists start with your next session.
 
-To work on the weak keys and words, follow **generate a drill**, below the lists. A drill uses your last 20 sessions of **All levels**.
+To work on the weak keys and words, follow **practice a drill**, below the lists. A drill uses your last 20 sessions of **All levels**.
+
+**Drilled keys** tells you whether drilling worked: "p: 9% before, 4% after" is how often you missed the key in the five sessions before its last drill, and in the five after. Until you have typed five, it says how many are missing. It always covers all levels, and drills themselves do not count.
 
 ## 8. Your data
 

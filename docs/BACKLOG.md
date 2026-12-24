@@ -49,7 +49,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | Done |
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | Done |
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | Done |
-| E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | To do |
+| E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | Done |
 | E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | To do |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
@@ -408,22 +408,22 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** The drill needs an LLM, names no target, and nothing checks later whether the key improved. This epic builds the drill on the page from real words and the user's own sentences, then compares each key before and after.
 
 #### E6.1 Words `frontend`
-- [ ] `web/js/words.js` holds common English words, at least 15 for each letter. It is written for this project, so there is no licence to clear.
-- [ ] A test checks the count per letter. The built-in passages are not enough on their own: of about 560 different words, 1 has a z, 4 a q, 5 a j and 8 an x.
+- [x] `web/js/words.js` holds common English words, at least 15 for each letter. It is written for this project, so there is no licence to clear.
+- [x] A test checks the count per letter. The built-in passages are not enough on their own: of about 560 different words, 1 has a z, 4 a q, 5 a j and 8 an x.
 
 #### E6.2 Build the drill `frontend`
-- [ ] The targets are the two most missed keys and the slowest one, from `/api/stats`. The screen names them.
-- [ ] The drill has about 20 words that contain the targets, in mixed order, then the two sentences that use them most, from the library or the built-in passages.
-- [ ] Digits and punctuation are trained in sentences only.
-- [ ] It works with no LLM and an empty library, and never uses a weekly check text.
-- [ ] The LLM drill stays as an option.
+- [x] The targets are the two most missed keys and the slowest one, from `/api/stats`. The screen names them.
+- [x] The drill has about 20 words that contain the targets, in mixed order, then the two sentences that use them most, from the library or the built-in passages.
+- [x] Digits and punctuation are trained in sentences only.
+- [x] It works with no LLM and an empty library, and never uses a weekly check text.
+- [x] The LLM drill stays as an option.
 
 #### E6.3 Before and after `backend` `frontend`
-- [ ] Drill sessions, local or from the LLM, save their `targets`, separated by spaces.
-- [ ] Progress shows each drilled key over the five counted sessions before its last drill and the five after: "p: 9% before, 4% after". Until there are five, it says how many are missing.
+- [x] Drill sessions, local or from the LLM, save their `targets`, separated by spaces.
+- [x] Progress shows each drilled key over the five counted sessions before its last drill and the five after: "p: 9% before, 4% after". Until there are five, it says how many are missing.
 
 #### E6.4 Drill in Today `backend` `frontend`
-- [ ] Today offers one drill a day, after the reviews, while there is a key above the user's average.
+- [x] Today offers one drill a day, after the reviews, while there is a key above the user's average.
 
 **Touches:** `web/js/words.js` (new), `web/js/drill.js` (new), `web/js/texts.js`, `web/js/progress-panel.js`, `internal/stats/stats.go`, `internal/store/store.go`, `web/index.html`.
 
