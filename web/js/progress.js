@@ -1,5 +1,5 @@
 // Numbers and geometry of the Progress screen (SPEC 4.5). Pure: no DOM.
-import { formatTime, round1 } from './engine.js';
+import { formatTime, keyLabel, round1 } from './engine.js';
 import { LAYOUT_NAMES } from './layouts.js';
 import { LEVELS } from './passages.js';
 
@@ -37,14 +37,12 @@ export function nextCheck(sessions, level, now) {
   return next > now ? next : null;
 }
 
-// Errors per key or per word, added up over the sessions. field: 'keys' or 'words'.
-export function totals(sessions, field) {
-  const sum = new Map(); // a word may be "__proto__"
-  for (const session of sessions) {
-    for (const [name, count] of Object.entries(session[field] ?? {})) sum.set(name, (sum.get(name) ?? 0) + count);
-  }
-  return Object.fromEntries(sum);
-}
+export const errorsText = (name, count) => `${name}: ${count} ${count === 1 ? 'error' : 'errors'}`;
+
+// The lines of weakKeys and slowKeys of /api/stats. average: over all keys, in milliseconds.
+export const weakKeyText = ({ name, typed, missed }) => (
+  `${keyLabel(name)}: missed ${Math.round((missed / typed) * 100) || '<1'}% (${missed} of ${typed})`);
+export const slowKeyText = ({ name, ms }, average) => `${keyLabel(name)}: ${ms} ms, your average is ${average} ms`;
 
 function format(date, options) {
   const time = new Date(date);

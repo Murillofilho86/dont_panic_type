@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axis, byDate, chartModel, checkRow, checksOf, counted, formatDate, formatDuration, latestScope, nearestIndex, nextCheck,
-  niceStep, sessionRow, stepIndex, totals, trendText,
+  axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
+  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
 } from '../js/progress.js';
 
 const session = (over = {}) => ({
@@ -16,14 +16,12 @@ test('sessions are sorted by date without changing the list', () => {
   assert.equal(list[0].title, 'b');
 });
 
-test('errors are added up, also for odd names and missing maps', () => {
-  const list = [
-    session({ keys: { p: 2, ' ': 1 }, words: JSON.parse('{"__proto__": 1}') }),
-    session({ keys: { p: 3 }, words: JSON.parse('{"__proto__": 2}') }),
-    session({ keys: null, words: undefined }),
-  ];
-  assert.deepEqual(totals(list, 'keys'), { p: 5, ' ': 1 });
-  assert.deepEqual(Object.entries(totals(list, 'words')), [['__proto__', 3]]);
+test('weak and slow keys say what they were compared with', () => {
+  assert.equal(weakKeyText({ name: 'p', typed: 134, missed: 12, score: 0.08 }), 'p: missed 9% (12 of 134)');
+  assert.equal(weakKeyText({ name: ' ', typed: 900, missed: 2 }), 'Space: missed <1% (2 of 900)');
+  assert.equal(slowKeyText({ name: 'q', ms: 540 }, 310), 'q: 540 ms, your average is 310 ms');
+  assert.equal(errorsText('the', 1), 'the: 1 error');
+  assert.equal(errorsText('the', 2), 'the: 2 errors');
 });
 
 test('axes use clean steps', () => {

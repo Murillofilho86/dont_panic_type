@@ -1,6 +1,7 @@
 // Typing engine and metrics (SPEC 3.2 and 3.3). Pure: the caller supplies the time in milliseconds.
 
 export const PAUSE_LIMIT_MS = 5000;
+const STROKE_LIMIT_MS = 2000; // a slower stroke is a pause, and says nothing about the key
 
 // code: the text is source code, with line breaks and indentation.
 export function createEngine(text, code = false) {
@@ -14,6 +15,7 @@ export function createEngine(text, code = false) {
     missed: new Set(), // positions that had an error
     keys: new Map(), // errors by expected character
     words: new Map(), // errors by word
+    strokes: new Map(), // by expected character: how often it came up, and the time of its timed strokes
     activeMs: 0,
     lastKeyAt: null,
   };
@@ -51,6 +53,20 @@ function following(text, pos) {
   return next;
 }
 
+// Whether the character at pos is the first of a word, or follows a blank.
+function startsWord(text, pos) {
+  const before = text[pos - 1] ?? ' ';
+  return /\s/.test(before) || (/[\p{L}\p{N}_]/u.test(text[pos]) && /[^\p{L}\p{N}_']/u.test(before));
+}
+
+// Counts the character at the cursor, just typed, and its time if that is only about the key.
+function addStroke({ text, pos, wrong, missed, lastKeyAt, strokes }, now) {
+  const { typed, ms, timed } = strokes.get(text[pos]) ?? { typed: 0, ms: 0, timed: 0 };
+  const took = now - lastKeyAt;
+  const fair = !wrong && !missed.has(pos - 1) && !startsWord(text, pos) && took <= STROKE_LIMIT_MS;
+  return new Map(strokes).set(text[pos], { typed: typed + 1, ms: ms + (fair ? took : 0), timed: timed + (fair ? 1 : 0) });
+}
+
 const increment = (counts, key) => new Map(counts).set(key, (counts.get(key) ?? 0) + 1);
 
 // Returns the state after one typed character. The cursor advances only on the correct one.
@@ -59,8 +75,11 @@ export function typeChar(state, char, now) {
   const next = { ...state, activeMs: activeTime(state, now), lastKeyAt: now };
   const expected = state.text[state.pos];
   if (char === expected) {
-    return { ...next, pos: following(state.text, state.pos), correct: state.correct + 1, wrong: false };
+    return {
+      ...next, pos: following(state.text, state.pos), correct: state.correct + 1, wrong: false, strokes: addStroke(state, now),
+    };
   }
+  if (state.wrong) return next; // one mistake, however many keys it takes to notice
   const word = (state.code ? nameAt : wordAt)(state.text, state.pos);
   return {
     ...next,
@@ -113,6 +132,8 @@ export function sessionResult({ id = '', title, kind = '', level = '' }, state, 
     seconds: round1(seconds),
     keys: Object.fromEntries(state.keys),
     words: Object.fromEntries(state.words),
+    keyStats: Object.fromEntries([...state.strokes].map(([key, { typed, ms, timed }]) => (
+      [key, { typed, missed: state.keys.get(key) ?? 0, ms: Math.round(ms), timed }]))),
   };
 }
 

@@ -388,7 +388,8 @@ func TestBrowserDrill(t *testing.T) {
 
 	xdg := t.TempDir()
 	seed(t, xdg, []session{{Date: "2026-01-01T12:00:00Z", Title: "Secret title", Layout: "us", WPM: 40, Accuracy: 95,
-		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3}}})
+		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3},
+		KeyStats: map[string]keyStat{"p": {Typed: 10, Missed: 5}, "q": {Typed: 10, Missed: 2}, "e": {Typed: 50}}}})
 	a := openEnv(t, b, xdg, f.signedIn())
 
 	// From the weak keys on the Progress screen to the drill.
@@ -406,7 +407,7 @@ func TestBrowserDrill(t *testing.T) {
 		t.Errorf("library = %+v", got)
 	}
 	r := f.last(t)
-	for _, want := range []string{`"p": 5`, `"q": 2`, `"people": 3`} {
+	for _, want := range []string{`"p": 23`, `"q": 13`, `"people": 3`} {
 		if !strings.Contains(r.user(), want) {
 			t.Errorf("user message lacks %s:\n%s", want, r.user())
 		}

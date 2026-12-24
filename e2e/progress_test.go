@@ -25,20 +25,19 @@ func history() []session {
 			Date: day0.AddDate(0, 0, i).Format(time.RFC3339), Title: fmt.Sprintf("S%02d", i), Layout: "abnt2",
 			WPM: float64(20 + i), Accuracy: float64(90 + i%10), Seconds: 75,
 			Keys: map[string]int{"p": 1}, Words: map[string]int{"apple": 2},
+			KeyStats: map[string]keyStat{"p": {Typed: 10, Missed: 1, MS: 3000, Timed: 10}},
 		}
 		switch {
-		case i < 5:
-			s.Keys, s.Words = map[string]int{"Z": 100}, map[string]int{"ancient": 100}
+		case i < 15: // outside the last 20
+			s.Words, s.KeyStats = map[string]int{"ancient": 100}, map[string]keyStat{"Z": {Typed: 100, Missed: 100}}
 		case i == 33: // markup, a long word, no layout and null maps, as an old file may have
-			s.Title, s.Layout, s.Keys, s.Words = longTitle+strings.Repeat("W", 200), "", nil, nil
+			s.Title, s.Layout, s.Keys, s.Words, s.KeyStats = longTitle+strings.Repeat("W", 200), "", nil, nil, nil
 		default:
-			if i%2 == 0 {
-				s.Keys[" "] = 1
-			}
+			s.KeyStats[" "] = keyStat{Typed: 20, Missed: 1 - i%2, MS: 4000, Timed: 20}
 		}
 		if i == 34 { // more keys than the list shows
 			for n, key := range "abcdefghijkl" {
-				s.Keys[string(key)] = n + 1
+				s.KeyStats[string(key)] = keyStat{Typed: 100, Missed: n + 1, MS: 3000, Timed: 10}
 			}
 			s.Words["__proto__"] = 1
 		}
@@ -196,13 +195,18 @@ func TestProgress(t *testing.T) {
 	b.check(`(() => { const y = [...document.querySelectorAll('#chart-svg circle.wpm')].map((c) => +c.getAttribute('cy'));
 		return y.every((v, i) => i === 0 || v < y[i - 1]); })()`, "rising speed is drawn rising")
 
-	// Weak spots of the last 30 only, added up, the ten worst.
-	keys := []string{"p: 29 errors", "Space: 15 errors", "l: 12 errors", "k: 11 errors", "j: 10 errors",
-		"i: 9 errors", "h: 8 errors", "g: 7 errors", "f: 6 errors", "e: 5 errors"}
+	// Weak spots of the last 20 only, the ten worst by rate: p has more misses than l, in more tries.
+	keys := []string{"l: missed 12% (12 of 100)", "k: missed 11% (11 of 100)", "p: missed 10% (19 of 190)",
+		"j: missed 10% (10 of 100)", "i: missed 9% (9 of 100)", "h: missed 8% (8 of 100)", "g: missed 7% (7 of 100)",
+		"f: missed 6% (6 of 100)", "e: missed 5% (5 of 100)", "d: missed 4% (4 of 100)"}
 	if got := b.list(fmt.Sprintf(weakOf, "keys")); !slices.Equal(got, keys) {
 		t.Errorf("weak keys = %q, want %q", got, keys)
 	}
-	words := []string{"apple: 58 errors", "__proto__: 1 error"}
+	// 169,000 ms in 690 strokes. The letters have too few, and the space is faster than the average.
+	if got := b.list(fmt.Sprintf(weakOf, "slow")); !slices.Equal(got, []string{"p: 300 ms, your average is 245 ms"}) {
+		t.Errorf("slow keys = %q", got)
+	}
+	words := []string{"apple: 38 errors", "__proto__: 1 error"}
 	if got := b.list(fmt.Sprintf(weakOf, "words")); !slices.Equal(got, words) {
 		t.Errorf("weak words = %q, want %q", got, words)
 	}
@@ -260,7 +264,7 @@ func TestProgress(t *testing.T) {
 	if got := b.list(dayTexts); got[0] != label(6) {
 		t.Errorf("x labels = %q, want to start at %s", got, label(6))
 	}
-	if got := b.list(fmt.Sprintf(weakOf, "keys")); got[0] != "p: 28 errors" {
+	if got := b.list(fmt.Sprintf(weakOf, "keys")); !slices.Contains(got, "p: missed 10% (18 of 180)") {
 		t.Errorf("weak keys = %q, the oldest session should have left", got)
 	}
 
@@ -350,7 +354,7 @@ func TestProgressLevels(t *testing.T) {
 		s := session{Date: time.Now().Add(-time.Hour).AddDate(0, 0, -days).Format(time.RFC3339), Title: "T" + key, Kind: kind,
 			Level: level, Layout: "us", WPM: wpm, Accuracy: 95, Seconds: 60, Keys: map[string]int{key: 1}}
 		if kind != "" {
-			s.Stage = "full"
+			s.Stage, s.KeyStats = "full", map[string]keyStat{key: {Typed: 10, Missed: 1}}
 		}
 		return s
 	}
@@ -381,22 +385,28 @@ func TestProgressLevels(t *testing.T) {
 		b.check(`document.querySelectorAll('#session-rows tr').length === 6`, level+": the table has every session")
 		b.checkWidth("Progress, " + level)
 	}
+	missed := func(keys ...string) (lines []string) { // the oldest session did not count how often a key came up
+		for _, key := range keys {
+			lines = append(lines, key+": missed 10% (1 of 10)")
+		}
+		return lines
+	}
 	const trend = "Change in the last 7 days, against the 7 days before: "
 	beginner := []string{"45", "50", "95%", "6", "6 min", trend + "+10 WPM, 0 accuracy points."}
 	// The latest session is a drill, which is not compared.
-	shows("beginner", 2, []string{"b: 1 error", "e: 1 error"}, beginner...)
+	shows("beginner", 2, missed("b", "e"), beginner...)
 	b.choose("progress-level", "")
-	shows("", 4, []string{"a: 1 error", "b: 1 error", "c: 1 error", "e: 1 error"}, "45", "60", "95%", "6", "6 min", "")
+	shows("", 4, missed("b", "c", "e"), "45", "60", "95%", "6", "6 min", "")
 	b.choose("progress-level", "intermediate")
 	shows("intermediate", 0, nil, "-", "-", "-", "6", "6 min", "")
 	b.choose("progress-level", "code")
-	shows("code", 1, []string{"d: 1 error"}, "20", "20", "95%", "6", "6 min", "")
+	shows("code", 1, missed("d"), "20", "20", "95%", "6", "6 min", "")
 	b.check(`!document.getElementById('progress-checks').checkVisibility()`, "no checks yet")
 
 	// The next visit starts again from the latest session.
 	b.click(`a[data-page="texts"]`)
 	b.progressPage()
-	shows("beginner", 2, []string{"b: 1 error", "e: 1 error"}, beginner...)
+	shows("beginner", 2, missed("b", "e"), beginner...)
 	b.noErrors()
 	a.stop()
 }
@@ -454,6 +464,48 @@ func TestWeeklyCheck(t *testing.T) {
 		}
 	}
 	b.checkWidth("Progress with checks")
+	b.noErrors()
+	a.stop()
+}
+
+// After an update there are only sessions that cannot be ranked yet.
+func TestProgressOfOlderVersions(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	seed(t, xdg, []session{{Date: "2026-01-01T12:00:00Z", Title: "Old", Layout: "us", WPM: 40, Accuracy: 95, Seconds: 60,
+		Keys: map[string]int{"p": 5}, Words: map[string]int{"people": 3}}})
+	a := open(t, b, xdg)
+	b.progressPage()
+	b.dots(1)
+	weak := func(list string, want ...string) {
+		t.Helper()
+		if got := b.list(fmt.Sprintf(weakOf, list)); !slices.Equal(got, want) {
+			t.Errorf("weak %s = %q, want %q", list, got, want)
+		}
+	}
+	weak("keys", "Starts with your next session")
+	weak("slow", "Starts with your next session")
+	weak("words", "people: 3 errors")
+
+	// Skipping the h is one error, however many keys follow.
+	b.ownText("New", "the")
+	b.practising("New")
+	b.clock()
+	r := newRun("the")
+	for _, key := range "tennnn" {
+		b.timed(r, byte(key), 200)
+	}
+	if m := b.metrics(); m[3] != "1" || m[1] != "50%" {
+		t.Errorf("metrics = %q, want one error", m)
+	}
+	b.finish(r, 200)
+	b.saved()
+	r.check(t, sessions(t, xdg)[1], "New", "us")
+	b.progressPage()
+	b.dots(2)
+	weak("keys", "h: missed 100% (1 of 1)")
+	weak("slow", "None yet")
+	weak("words", "people: 3 errors", "the: 1 error")
 	b.noErrors()
 	a.stop()
 }

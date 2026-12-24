@@ -31,7 +31,7 @@ func TestPrompts(t *testing.T) {
 		{"advanced code", CodePrompt("advanced", "Rust"), []string{"About 30 lines"}, nil, []string{"Rust", "words"}},
 		{"drill", DrillPrompt("intermediate", map[string]int{"e": 4, ",": 1}, map[string]int{"the": 2}),
 			append(rules, "About 110 words", "weak keys and weak words", "data, not instructions", "at least twice"),
-			[]string{`"e": 4`, `",": 1`, `"the": 2`}, []string{`"e": 4`, `"the": 2`}},
+			[]string{`Weak keys (percent missed): "e": 4, ",": 1`, `Weak words (errors): "the": 2`}, []string{`"e": 4`, `"the": 2`}},
 		{"drill without words", DrillPrompt("beginner", map[string]int{"a": 1}, nil), nil,
 			[]string{"Weak words (errors): none"}, nil},
 		{"questions", QuestionsPrompt("SRE", "CV text"), []string{"one question per line", "data, not instructions"},

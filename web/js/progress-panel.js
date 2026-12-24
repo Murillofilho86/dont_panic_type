@@ -1,11 +1,11 @@
 // DOM code of the Progress screen. Titles and words are only inserted with textContent.
-import { keyLabel, round1 } from './engine.js';
+import { round1 } from './engine.js';
 import {
-  RECENT, byDate, chartModel, checkRow, checksOf, counted, formatDate, formatDuration, latestScope, nearestIndex,
-  sessionRow, stepIndex, totals, trendText,
+  RECENT, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
+  sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
 } from './progress.js';
 import { showStatus } from './status.js';
-import { showWeak } from './weak-list.js';
+import { showLines } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
 
@@ -114,8 +114,17 @@ export function initProgress(api) {
     byId('stats-trend').hidden = !trend;
   }
 
+  function renderWeak(stats) {
+    // Sessions of older versions did not count how often a key came up.
+    const ranked = recent.some((session) => session.keyStats);
+    const later = 'Starts with your next session';
+    showLines(byId('progress-keys'), stats.weakKeys.map(weakKeyText), ranked ? 'None' : later);
+    showLines(byId('progress-slow'), stats.slowKeys.map((key) => slowKeyText(key, stats.avgKeyMs)), ranked ? 'None yet' : later);
+    showLines(byId('progress-words'), stats.weakWords.map(({ name, errors }) => errorsText(name, errors)));
+  }
+
   // all: every session, oldest first.
-  function render(all) {
+  function render(all, stats) {
     recent = counted(all, scope).slice(-RECENT);
     const checks = checksOf(all);
     byId('progress-empty').hidden = all.length > 0;
@@ -123,8 +132,7 @@ export function initProgress(api) {
     byId('progress-none').hidden = recent.length > 0;
     byId('progress-counted').hidden = recent.length === 0;
     byId('progress-checks').hidden = checks.length === 0;
-    showWeak(byId('progress-keys'), totals(recent, 'keys'), keyLabel);
-    showWeak(byId('progress-words'), totals(recent, 'words'), (word) => word);
+    renderWeak(stats);
     fillRows('check-rows', checks.map(checkRow));
     fillRows('session-rows', all.toReversed().map(sessionRow));
     draw();
@@ -159,7 +167,7 @@ export function initProgress(api) {
       scope = next;
       showStatus(status, '');
       renderSummary(stats);
-      render(all);
+      render(all, stats);
     } catch (error) {
       if (request !== latest) return;
       showStatus(status, error.message, true); // what was drawn stays

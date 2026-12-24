@@ -31,20 +31,29 @@ type Text struct {
 }
 
 // Session is the result of one typing session. Sessions of older versions have
-// none of TextID, Kind, Level and Stage.
+// none of TextID, Kind, Level, Stage and KeyStats.
 type Session struct {
-	Date     string         `json:"date"`
-	Title    string         `json:"title"`
-	TextID   string         `json:"textId,omitempty"` // empty if the text is not in the library
-	Kind     string         `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
-	Level    string         `json:"level,omitempty"`
-	Stage    string         `json:"stage,omitempty"` // how much of the text was visible; empty means "full"
-	Layout   string         `json:"layout"`
-	WPM      float64        `json:"wpm"`
-	Accuracy float64        `json:"accuracy"`
-	Seconds  float64        `json:"seconds"`
-	Keys     map[string]int `json:"keys"`
-	Words    map[string]int `json:"words"`
+	Date     string             `json:"date"`
+	Title    string             `json:"title"`
+	TextID   string             `json:"textId,omitempty"` // empty if the text is not in the library
+	Kind     string             `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
+	Level    string             `json:"level,omitempty"`
+	Stage    string             `json:"stage,omitempty"` // how much of the text was visible; empty means "full"
+	Layout   string             `json:"layout"`
+	WPM      float64            `json:"wpm"`
+	Accuracy float64            `json:"accuracy"`
+	Seconds  float64            `json:"seconds"`
+	Keys     map[string]int     `json:"keys"`
+	Words    map[string]int     `json:"words"`
+	KeyStats map[string]KeyStat `json:"keyStats,omitempty"`
+}
+
+// KeyStat is how one expected character went in a session (SPEC 2.6).
+type KeyStat struct {
+	Typed  int     `json:"typed"`  // times it came up
+	Missed int     `json:"missed"` // times its first try was wrong
+	MS     float64 `json:"ms"`     // total time of the timed strokes
+	Timed  int     `json:"timed"`
 }
 
 // Data is the content of the data file.

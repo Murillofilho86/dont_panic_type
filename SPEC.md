@@ -34,7 +34,7 @@ Improve English typing speed and accuracy while rehearsing material that matters
 | Topic passage | Level + topic | Yes |
 | Code | Level + programming language + context (such as LeetCode or live coding) | Yes |
 | Interview answer | Résumé + question + level | Yes |
-| Drill | Level + the keys and words with most errors in the last 20 sessions, never the texts | Yes |
+| Drill | Level + the keys and words missed most in the last 20 counted sessions of prose (2.5), never the texts | Yes |
 | Own text or code | Pasted by the user, who says whether it is code | No |
 
 The **weekly check** is one fixed text per level. It measures progress, so it can be typed once a week, from the same weekday on, and is never used for training.
@@ -147,12 +147,12 @@ dont_panic_type/
 | `PUT /api/texts/{id}` | Update a text after review; `kind` switches a text of the user between `own` and `code` |
 | `DELETE /api/texts/{id}` | Delete a text |
 | `POST /api/sessions` | Save a session result |
-| `GET /api/stats` | Totals, daily averages, trend, weak keys and words; `?days=N` limits the period, `?level=` the sessions compared, `?top=N` the lists |
+| `GET /api/stats` | Totals, daily averages, trend, weak keys, slow keys and weak words; `?days=N` limits the period, `?level=` the sessions compared, `?top=N` the lists |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
 `kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `feedback`. For `code`, `input` is the programming language. For `drill`, the server fills it with the weakest keys and words. Errors return `{"error": "..."}` with a suitable status code.
 
-In `/api/stats` the number of sessions and the time cover every session. Everything else uses **counted sessions** only: full texts that are not drills. `level` is `beginner`, `intermediate`, `advanced` or `code`. Prose and code are never mixed: a level covers its prose, `code` covers all code, and without `level` the answer covers all prose. The trend needs a `level`, because texts of different levels do not compare.
+In `/api/stats` the number of sessions and the time cover every session. Everything else uses **counted sessions** only: full texts that are not drills. `level` is `beginner`, `intermediate`, `advanced` or `code`. Prose and code are never mixed: a level covers its prose, `code` covers all code, and without `level` the answer covers all prose. The trend needs a `level`, because texts of different levels do not compare. Weak keys, slow keys and weak words (3.3) come from the last 20 counted sessions, because they say what is weak now.
 
 ### 2.6 Data model
 
@@ -168,7 +168,8 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "textId": "string", "kind": "string", "level": "string", "stage": "full",
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
-    "keys": { "p": 3 }, "words": { "example": 2 }
+    "keys": { "p": 3 }, "words": { "example": 2 },
+    "keyStats": { "p": { "typed": 12, "missed": 3, "ms": 1960, "timed": 7 } }
   }]
 }
 ```
@@ -177,7 +178,9 @@ Generated texts keep their `kind`, `level`, `input` (topic or question) and `con
 
 A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: always `full` for now. `date` is the local time with its offset, so a session counts on the day the user saw.
 
-Saved data only grows: a new version adds optional fields and never changes the type or the meaning of an old one. Sessions of older versions have none of `textId`, `kind`, `level` and `stage`, and their dates are in UTC. They count as full prose texts of unknown level.
+`keyStats` has, for each expected character, how often it came up (`typed`), how often its first try was wrong (`missed`), and the total time in milliseconds (`ms`) of its timed strokes (`timed`). A stroke is timed if it and the one before it were right at the first try, it does not start a word, and it took 2 seconds or less. The first letter of a word is slower for a reason that has nothing to do with the key.
+
+Saved data only grows: a new version adds optional fields and never changes the type or the meaning of an old one. Sessions of older versions have none of `textId`, `kind`, `level`, `stage` and `keyStats`, and their dates are in UTC. They count as full prose texts of unknown level.
 
 If the file is corrupt, the app must stop with an error and never overwrite it.
 
@@ -233,7 +236,7 @@ Code keeps its symbols, line breaks and indentation. Only code fences, unsupport
 ### 3.2 Input rules
 - Capture through a hidden `textarea` using `input` and composition events, so **dead keys** work.
 - The cursor advances only on the correct character. Backspace is not needed.
-- A wrong key counts one error and marks the position.
+- A wrong key counts one error and marks the position. More wrong keys at the same position count nothing: skipping a letter is one mistake, however many keys it takes to notice.
 - Pasting is disabled.
 - In code, Enter ends each line and is typed like any other key. The indentation and blank lines after it are passed automatically and do not count as typed. In other texts Enter is ignored.
 
@@ -244,7 +247,8 @@ Code keeps its symbols, line breaks and indentation. Only code fences, unsupport
 | WPM | (correct characters / 5) / active minutes |
 | Accuracy | correct / (correct + errors) × 100 |
 | Active time | Starts at the first key; each pause counts at most 5 s |
-| Weak keys | Errors counted by expected character |
+| Weak keys | In a result, errors counted by expected character. In Progress and in drills, characters ranked by miss rate: `(missed + 20 × average) / (typed + 20)`, where `average` is the miss rate over all keys. A key typed only a few times stays near the average |
+| Slow keys | The five characters with the highest average time per timed stroke, if it is above the average of all keys. Only characters with 20 timed strokes or more |
 | Weak words | Errors counted by the word being typed; in code, by the name or keyword |
 
 ### 3.4 Keyboard layouts
@@ -341,7 +345,7 @@ While Caps Lock is on, a short notice appears below the text and the Caps key of
 
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button.
 
-**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys and words, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
+**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.

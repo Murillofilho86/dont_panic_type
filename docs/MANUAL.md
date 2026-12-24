@@ -132,7 +132,7 @@ Start typing: the clock starts with your first key.
 | WPM | Words per minute, where a word is 5 correct characters. A pause counts as 5 seconds at most. |
 | Accuracy | Correct keys, out of all the keys you typed |
 | Progress | How much of the text is done |
-| Errors | Wrong keys |
+| Errors | Mistakes. If you skip a letter and type on, all the wrong keys count as one. |
 
 ### Typing code
 
@@ -166,7 +166,17 @@ The **weekly checks** are the best sign of progress, because you always type the
 
 ![The Progress screen, with the averages, the chart, the weak keys and the list of sessions](images/progress.png)
 
-To work on the weak keys and words, follow **generate a drill**, below the lists.
+The three lists come from the last 20 sessions of what is shown:
+
+| List | What it means |
+|---|---|
+| Weak keys | How often your first try was wrong, such as "p: missed 9% (12 of 134)". The order goes by the percentage, but a key you typed only a few times does not jump to the top. |
+| Slow keys | Keys that take you longer than your average, even when you get them right. The first letter of a word and long pauses are left out. A key needs 20 good strokes to appear. |
+| Weak words | The words with most errors |
+
+Sessions from older versions of the app did not save how often each key came up, so both key lists start with your next session.
+
+To work on the weak keys and words, follow **generate a drill**, below the lists. A drill uses your last 20 sessions of **All levels**.
 
 ## 7. Your data
 

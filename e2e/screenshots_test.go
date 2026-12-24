@@ -168,7 +168,12 @@ func seedManual(t *testing.T, xdg string) {
 		sessions = append(sessions, session{
 			Date: at(12 - i), Title: p.Title, Kind: p.Kind, Level: "intermediate", Stage: "full", Layout: "us",
 			WPM: 41 + float64(i)*1.3 + float64(i%3)*1.5, Accuracy: floor1(92.4 + float64(i%4)*0.9 + float64(i)*0.35), Seconds: 95 + float64(i%4)*12,
-			Keys: map[string]int{"p": 1 + i%3, ";": i % 2, "b": 1}, Words: map[string]int{"because": 1 + i%2, "through": i % 2},
+			Keys: map[string]int{"p": 1 + i%3, "x": i % 2, "b": 1, "e": 1}, Words: map[string]int{"because": 1 + i%2, "through": i % 2},
+			KeyStats: map[string]keyStat{
+				"e": {Typed: 62, Missed: 1, MS: 50 * 190, Timed: 50}, "t": {Typed: 45, MS: 30 * 205, Timed: 30},
+				"p": {Typed: 14, Missed: 1 + i%3, MS: 9 * 290, Timed: 9}, "b": {Typed: 10, Missed: 1, MS: 5 * 315, Timed: 5},
+				"x": {Typed: 6, Missed: i % 2, MS: 4 * 430, Timed: 4},
+			},
 		})
 	}
 	texts := []any{

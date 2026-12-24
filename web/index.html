@@ -53,7 +53,8 @@
             <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
           </form>
           <div class="stack">
-            <p id="drill-note" class="note">A drill trains the keys and words with most errors in your last 20 sessions.
+            <p id="drill-note" class="note">A drill trains the keys and words you missed most in your last 20 sessions,
+              without code and drills.
               Only those are sent, never the texts you typed.</p>
             <button type="button" id="drill-generate" class="button-llm" aria-describedby="drill-note level-reason" disabled>Generate drill</button>
           </div>
@@ -321,11 +322,15 @@
             <ul id="progress-keys"></ul>
           </div>
           <div>
+            <h3>Slow keys</h3>
+            <ul id="progress-slow"></ul>
+          </div>
+          <div>
             <h3>Weak words</h3>
             <ul id="progress-words"></ul>
           </div>
         </div>
-        <p class="weak-note">Errors added up over the last 30 sessions. To train them, <a href="#texts">generate a drill</a>.</p>
+        <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">generate a drill</a>.</p>
         </div>
 
         <table id="progress-checks" class="sessions checks" hidden>

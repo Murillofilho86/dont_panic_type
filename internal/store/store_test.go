@@ -269,7 +269,8 @@ func TestSessionsOfOlderVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := open(t, dir)
-	added, err := s.AddSession(Session{Title: "new", TextID: "id", Kind: "topic", Level: "beginner", Stage: "full"})
+	added, err := s.AddSession(Session{Title: "new", TextID: "id", Kind: "topic", Level: "beginner", Stage: "full",
+		KeyStats: map[string]KeyStat{"p": {Typed: 9, Missed: 1, MS: 1810.5, Timed: 6}}})
 	if err != nil {
 		t.Fatal(err)
 	}

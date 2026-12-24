@@ -45,7 +45,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 |---|---|---|---|---|
 | E0. Documents match the code | Agents build on a SPEC that describes the real app | None | S | Done |
 | E1. Sessions that can be compared | Know what each session practised, so progress compares like with like | ADR-1 | M | Done |
-| E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | To do |
+| E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | Done |
 | E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | To do |
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | To do |
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | To do |
@@ -75,7 +75,7 @@ E2 comes before recall because its statistics need about 20 sessions of data bef
 
 ### ADR-2. Save totals per key, not every keystroke
 
-**Status:** Proposed
+**Status:** Accepted on 24 December 2026
 
 **Context:** The whole file is read and written again on every change, and `GET /api/data` sends all of it to the page. Sizes measured on the built-in passages, with the indentation the store uses:
 
@@ -91,7 +91,7 @@ E2 comes before recall because its statistics need about 20 sessions of data bef
 
 ### ADR-3. One error per position
 
-**Status:** Proposed. Changes SPEC 3.2.
+**Status:** Accepted on 24 December 2026. Changes SPEC 3.2.
 
 **Context:** Every wrong key counts against the key that was expected. Skip one letter and type eight more before noticing, and that letter gets eight errors for one mistake (checked with `engine.js`).
 
@@ -101,7 +101,7 @@ E2 comes before recall because its statistics need about 20 sessions of data bef
 
 ### ADR-4. Rank weak keys by miss rate
 
-**Status:** Proposed
+**Status:** Accepted on 24 December 2026
 
 **Context:** The list adds up errors, so frequent letters win. In a simulation on the built-in passages, a typist misses 3% of all keys and 12% of seven of them. After 20 sessions, today's top 8 holds one to three of the seven, depending on which they are.
 
@@ -249,31 +249,31 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** Weak keys are a raw count of errors. Frequent letters lead even when they are typed well, one mistake can count several times, and a key that is slow but correct never shows up. This epic counts each mistake once, saves attempts and time per key, and ranks by rate.
 
 #### E2.1 Count each mistake once `frontend`
-- [ ] Only the first wrong key at a position adds to `errors`, `keys` and `words` (ADR-3).
-- [ ] Skipping one letter and typing eight more characters counts one error. Today it counts eight.
-- [ ] The live counter, the live accuracy and the saved session follow the same rule.
+- [x] Only the first wrong key at a position adds to `errors`, `keys` and `words` (ADR-3).
+- [x] Skipping one letter and typing eight more characters counts one error. Today it counts eight.
+- [x] The live counter, the live accuracy and the saved session follow the same rule.
 
 #### E2.2 Save attempts and time per key `backend` `frontend`
-- [ ] Sessions gain `keyStats`. For each expected character it holds `typed` (times it came up), `missed` (times the first key was wrong), `ms` and `timed` (total time of the timed strokes, and how many).
-- [ ] A stroke is timed only if it and the one before it were right at the first try, it is not the first letter of a word, and it took 2 seconds or less. First letters are slower for a reason that has nothing to do with the key (section 8).
-- [ ] `keys` and `words` keep their type (ADR-1).
+- [x] Sessions gain `keyStats`. For each expected character it holds `typed` (times it came up), `missed` (times the first key was wrong), `ms` and `timed` (total time of the timed strokes, and how many).
+- [x] A stroke is timed only if it and the one before it were right at the first try, it is not the first letter of a word, and it took 2 seconds or less. First letters are slower for a reason that has nothing to do with the key (section 8).
+- [x] `keys` and `words` keep their type (ADR-1).
 
 #### E2.3 Rank by rate `backend`
-- [ ] `/api/stats` ranks weak keys with the formula of ADR-4 over the last 20 counted sessions, and returns `typed` and `missed` for each.
-- [ ] It also returns the five slowest keys by average time, among keys with 20 timed strokes or more, and the user's average.
-- [ ] Sessions without `keyStats` are left out.
-- [ ] The LLM drill uses the same ranking. `DrillPrompt` receives percentages instead of counts.
+- [x] `/api/stats` ranks weak keys with the formula of ADR-4 over the last 20 counted sessions, and returns `typed` and `missed` for each.
+- [x] It also returns the five slowest keys by average time, among keys with 20 timed strokes or more that are slower than the user's average, and that average.
+- [x] Sessions without `keyStats` are left out.
+- [x] The LLM drill uses the same ranking. `DrillPrompt` receives percentages instead of counts.
 
 #### E2.4 Show it `frontend`
-- [ ] Progress takes weak keys from `/api/stats`, so there is one ranking, in Go. `progress.js` no longer adds up keys.
-- [ ] A weak key reads "p: missed 9% (12 of 134)". A slow key reads "q: 540 ms, your average is 310 ms".
-- [ ] The note on Progress and the note under the drill button name the same 20 sessions. Today one says 30 and the other 20.
+- [x] Progress takes weak keys from `/api/stats`, so there is one ranking, in Go. `progress.js` no longer adds up keys.
+- [x] A weak key reads "p: missed 9% (12 of 134)". A slow key reads "q: 540 ms, your average is 310 ms".
+- [x] The note on Progress and the note under the drill button name the same 20 sessions. Today one says 30 and the other 20.
 
 **Touches:** `web/js/engine.js` (`typeChar`, `sessionResult`), `web/js/progress.js` (`totals`), `web/js/progress-panel.js`, `web/js/weak-list.js`, `internal/store/store.go`, `internal/stats/stats.go`, `internal/server/generate.go` (`drillPrompt`), `internal/llm/prompts.go`. Expect changes in `web/test/engine.test.mjs` ("every wrong key counts"), the `run` helper of `e2e/practice_test.go` and the weak lists of `e2e/progress_test.go`.
 
 **SPEC:** 2.5, 2.6, 3.2, 3.3, 4.5.
 
-**Not in this epic:** pairs of letters, which wrong key was pressed, any change to weak words beyond E2.1.
+**Not in this epic:** pairs of letters, which wrong key was pressed, any change to weak words beyond E2.1 and the 20 sessions they come from.
 
 **It worked if:** the list stops being led by the most common letters unless they are really missed more often.
 

@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -146,35 +147,39 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 }
 
 const (
-	drillSessions = 20 // the latest sessions say what is weak now
-	drillKeys     = 8
-	drillWords    = 5
-	maxKeyLen     = 8  // characters of a key name
-	maxWordLen    = 30 // characters of a word
+	drillKeys  = 8
+	drillWords = 5
+	maxKeyLen  = 8  // characters of a key name
+	maxWordLen = 30 // characters of a word
 )
 
-// drillPrompt aims a passage at the keys and words that cost most errors in the
-// latest sessions. The server reads them from the saved data and ignores the
-// input of the request, which has none. in.Input becomes the focus, so the
-// library can show it. Sessions are written by the client, so anything that is
-// not a plain printable name is dropped before it reaches the prompt.
+// drillPrompt aims a passage at the keys and words missed most in the latest
+// counted sessions of prose, ranked as on the Progress screen. The server reads
+// them from the saved data and ignores the input of the request, which has none.
+// in.Input becomes the focus, so the library can show it. Sessions are written by
+// the client, so anything that is not a plain printable name is dropped before it
+// reaches the prompt.
 func drillPrompt(in *generateRequest, sessions []store.Session) (llm.Prompt, error) {
-	recent := stats.Recent(sessions, drillSessions)
-	keys := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Keys }), drillKeys, func(n string) bool { return drillName(n, maxKeyLen) })
-	words := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Words }), drillWords, func(n string) bool { return drillName(n, maxWordLen) })
-	if len(keys) == 0 && len(words) == 0 {
+	recent := stats.Recent(sessions, "")
+	weakKeys := stats.WeakKeys(recent, drillKeys, func(n string) bool { return drillName(n, maxKeyLen) })
+	weakWords := stats.WeakWords(recent, drillWords, func(n string) bool { return drillName(n, maxWordLen) })
+	if len(weakKeys) == 0 && len(weakWords) == 0 {
 		return llm.Prompt{}, errors.New("no typing errors are saved yet: finish a session with mistakes first")
 	}
-	focus := keys
-	if len(focus) == 0 {
-		focus = words
+	var names []string
+	keys, words := map[string]int{}, map[string]int{}
+	for _, k := range weakKeys {
+		names = append(names, k.Name)
+		keys[k.Name] = max(1, int(math.Round(k.Score*100)))
 	}
-	names := make([]string, len(focus))
-	for i, w := range focus {
-		names[i] = w.Name
+	for _, w := range weakWords {
+		if len(weakKeys) == 0 {
+			names = append(names, w.Name)
+		}
+		words[w.Name] = w.Errors
 	}
 	in.Input = strings.Join(names, " ")
-	return llm.DrillPrompt(in.Level, weakMap(keys), weakMap(words)), nil
+	return llm.DrillPrompt(in.Level, keys, words), nil
 }
 
 // drillName accepts a key or word of printable ASCII, without spaces, of up to
@@ -190,14 +195,6 @@ func drillName(name string, maxLen int) bool {
 		}
 	}
 	return true
-}
-
-func weakMap(w []stats.Weak) map[string]int {
-	m := make(map[string]int, len(w))
-	for _, e := range w {
-		m[e.Name] = e.Errors
-	}
-	return m
 }
 
 // title names a generated practice text in the library.

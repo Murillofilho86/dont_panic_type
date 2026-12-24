@@ -16,11 +16,31 @@ import (
 const (
 	// DefaultTop is how many weak keys and words a report lists.
 	DefaultTop = 10
-	week       = 7 * 24 * time.Hour
+
+	week           = 7 * 24 * time.Hour
+	recentSessions = 20 // the sessions that say what is weak now
+	weight         = 20 // strokes at the average rate added to each key; docs/BACKLOG.md, ADR-4
+	minTimed       = 20 // timed strokes before the speed of a key means something
+	maxSlow        = 5
 )
 
-// Weak is a key or word with the number of errors made on it.
-type Weak struct {
+// WeakKey is a key with how often it came up and how often its first try was
+// wrong. Score ranks it.
+type WeakKey struct {
+	Name   string  `json:"name"`
+	Typed  int     `json:"typed"`
+	Missed int     `json:"missed"`
+	Score  float64 `json:"score"`
+}
+
+// SlowKey is a key with its average time in milliseconds.
+type SlowKey struct {
+	Name string  `json:"name"`
+	MS   float64 `json:"ms"`
+}
+
+// WeakWord is a word with the number of errors made on it.
+type WeakWord struct {
 	Name   string `json:"name"`
 	Errors int    `json:"errors"`
 }
@@ -44,16 +64,18 @@ type Trend struct {
 // Report is what GET /api/stats answers. Sessions and Seconds cover every
 // session, and the rest only the counted ones.
 type Report struct {
-	Sessions    int     `json:"sessions"`
-	Seconds     float64 `json:"seconds"`
-	Counted     int     `json:"counted"`
-	AvgWPM      float64 `json:"avgWpm"`
-	BestWPM     float64 `json:"bestWpm"`
-	AvgAccuracy float64 `json:"avgAccuracy"`
-	Trend       *Trend  `json:"trend"` // null without a level, and until both weeks have a session
-	Daily       []Day   `json:"daily"`
-	WeakKeys    []Weak  `json:"weakKeys"`
-	WeakWords   []Weak  `json:"weakWords"`
+	Sessions    int        `json:"sessions"`
+	Seconds     float64    `json:"seconds"`
+	Counted     int        `json:"counted"`
+	AvgWPM      float64    `json:"avgWpm"`
+	BestWPM     float64    `json:"bestWpm"`
+	AvgAccuracy float64    `json:"avgAccuracy"`
+	Trend       *Trend     `json:"trend"` // null without a level, and until both weeks have a session
+	Daily       []Day      `json:"daily"`
+	WeakKeys    []WeakKey  `json:"weakKeys"`
+	SlowKeys    []SlowKey  `json:"slowKeys"`
+	AvgKeyMS    float64    `json:"avgKeyMs"` // average time of a key, to compare the slow ones with
+	WeakWords   []WeakWord `json:"weakWords"`
 }
 
 // Options chooses what a report covers.
@@ -90,7 +112,7 @@ func Build(sessions []store.Session, o Options) Report {
 	if o.Top <= 0 {
 		o.Top = DefaultTop
 	}
-	r := Report{Daily: []Day{}, WeakKeys: []Weak{}, WeakWords: []Weak{}}
+	r := Report{Daily: []Day{}}
 	if o.Level != "" { // different levels do not compare
 		r.Trend = trend(counted(sessions, o.Level), o.Now)
 	}
@@ -137,8 +159,10 @@ func Build(sessions []store.Session, o Options) Report {
 	}
 	slices.SortFunc(r.Daily, func(a, b Day) int { return strings.Compare(a.Date, b.Date) })
 
-	r.WeakKeys = Top(Count(selected, func(s store.Session) map[string]int { return s.Keys }), o.Top, nil)
-	r.WeakWords = Top(Count(selected, func(s store.Session) map[string]int { return s.Words }), o.Top, nil)
+	recent := Recent(selected, o.Level)
+	r.WeakKeys = WeakKeys(recent, o.Top, nil)
+	r.SlowKeys, r.AvgKeyMS = slowKeys(recent)
+	r.WeakWords = WeakWords(recent, o.Top, nil)
 	return r
 }
 
@@ -186,35 +210,100 @@ func average(sessions []store.Session) (a struct{ WPM, Accuracy float64 }) {
 	return a
 }
 
-// Recent returns the last n sessions, which say more about the present than
-// the whole history does.
-func Recent(sessions []store.Session, n int) []store.Session {
-	return sessions[max(0, len(sessions)-n):]
+// Recent returns the last 20 counted sessions of a level, oldest first. They say
+// more about the present than the whole history does.
+func Recent(sessions []store.Session, level string) []store.Session {
+	list := counted(sessions, level)
+	at := func(s store.Session) time.Time {
+		t, _ := time.Parse(time.RFC3339, s.Date) // an unreadable date counts as the oldest
+		return t
+	}
+	slices.SortStableFunc(list, func(a, b store.Session) int { return at(a).Compare(at(b)) })
+	return list[max(0, len(list)-recentSessions):]
 }
 
-// Count adds up the errors that pick returns for each session.
-func Count(sessions []store.Session, pick func(store.Session) map[string]int) map[string]int {
-	total := map[string]int{}
+func keyTotals(sessions []store.Session) map[string]store.KeyStat {
+	total := map[string]store.KeyStat{}
 	for _, s := range sessions {
-		for name, n := range pick(s) {
-			if n > 0 {
-				total[name] += n
-			}
+		for name, k := range s.KeyStats {
+			t := total[name]
+			t.Typed += k.Typed
+			t.Missed += k.Missed
+			t.MS += k.MS
+			t.Timed += k.Timed
+			total[name] = t
 		}
 	}
 	return total
 }
 
-// Top lists the n entries with most errors, ties in alphabetical order. keep, if
-// not nil, drops the names it rejects before counting.
-func Top(counts map[string]int, n int, keep func(string) bool) []Weak {
-	out := []Weak{}
-	for name, errs := range counts {
-		if name != "" && errs > 0 && (keep == nil || keep(name)) {
-			out = append(out, Weak{name, errs})
+// WeakKeys ranks the n keys missed most often, ties in alphabetical order. The
+// score is the miss rate, pulled towards the average of all keys while the key
+// was typed only a few times: one miss in one try says little. Sessions without
+// KeyStats add nothing. keep, if not nil, drops the names it rejects.
+func WeakKeys(sessions []store.Session, n int, keep func(string) bool) []WeakKey {
+	total := keyTotals(sessions)
+	var typed, missed int
+	for _, k := range total {
+		typed += k.Typed
+		missed += k.Missed
+	}
+	average := float64(missed) / float64(max(typed, 1))
+	out := []WeakKey{}
+	for name, k := range total {
+		if k.Missed > 0 && k.Typed > 0 && (keep == nil || keep(name)) {
+			score := (float64(k.Missed) + weight*average) / (float64(k.Typed) + weight)
+			out = append(out, WeakKey{name, k.Typed, k.Missed, score})
 		}
 	}
-	slices.SortFunc(out, func(a, b Weak) int {
+	slices.SortFunc(out, func(a, b WeakKey) int {
+		return cmp.Or(cmp.Compare(b.Score, a.Score), strings.Compare(a.Name, b.Name))
+	})
+	return out[:min(len(out), n)]
+}
+
+// slowKeys returns the slowest keys, among those above the average time of all
+// keys, and that average in milliseconds.
+func slowKeys(sessions []store.Session) ([]SlowKey, float64) {
+	total := keyTotals(sessions)
+	var ms float64
+	var timed int
+	for _, k := range total {
+		ms += k.MS
+		timed += k.Timed
+	}
+	average := math.Round(ms / float64(max(timed, 1)))
+	out := []SlowKey{}
+	for name, k := range total {
+		if k.Timed < minTimed {
+			continue
+		}
+		if ms := math.Round(k.MS / float64(k.Timed)); ms > average {
+			out = append(out, SlowKey{name, ms})
+		}
+	}
+	slices.SortFunc(out, func(a, b SlowKey) int {
+		return cmp.Or(cmp.Compare(b.MS, a.MS), strings.Compare(a.Name, b.Name))
+	})
+	return out[:min(len(out), maxSlow)], average
+}
+
+// WeakWords lists the n words with most errors, ties in alphabetical order.
+// keep, if not nil, drops the words it rejects.
+func WeakWords(sessions []store.Session, n int, keep func(string) bool) []WeakWord {
+	total := map[string]int{}
+	for _, s := range sessions {
+		for name, errs := range s.Words {
+			total[name] += errs
+		}
+	}
+	out := []WeakWord{}
+	for name, errs := range total {
+		if name != "" && errs > 0 && (keep == nil || keep(name)) {
+			out = append(out, WeakWord{name, errs})
+		}
+	}
+	slices.SortFunc(out, func(a, b WeakWord) int {
 		return cmp.Or(cmp.Compare(b.Errors, a.Errors), strings.Compare(a.Name, b.Name))
 	})
 	return out[:min(len(out), n)]

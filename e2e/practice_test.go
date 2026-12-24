@@ -17,18 +17,26 @@ import (
 )
 
 type session struct {
-	Date     string         `json:"date"`
-	Title    string         `json:"title"`
-	TextID   string         `json:"textId,omitempty"`
-	Kind     string         `json:"kind,omitempty"`
-	Level    string         `json:"level,omitempty"`
-	Stage    string         `json:"stage,omitempty"`
-	Layout   string         `json:"layout"`
-	WPM      float64        `json:"wpm"`
-	Accuracy float64        `json:"accuracy"`
-	Seconds  float64        `json:"seconds"`
-	Keys     map[string]int `json:"keys"`
-	Words    map[string]int `json:"words"`
+	Date     string             `json:"date"`
+	Title    string             `json:"title"`
+	TextID   string             `json:"textId,omitempty"`
+	Kind     string             `json:"kind,omitempty"`
+	Level    string             `json:"level,omitempty"`
+	Stage    string             `json:"stage,omitempty"`
+	Layout   string             `json:"layout"`
+	WPM      float64            `json:"wpm"`
+	Accuracy float64            `json:"accuracy"`
+	Seconds  float64            `json:"seconds"`
+	Keys     map[string]int     `json:"keys"`
+	Words    map[string]int     `json:"words"`
+	KeyStats map[string]keyStat `json:"keyStats,omitempty"`
+}
+
+type keyStat struct {
+	Typed  int     `json:"typed"`
+	Missed int     `json:"missed"`
+	MS     float64 `json:"ms"`
+	Timed  int     `json:"timed"`
 }
 
 func sessions(t *testing.T, xdg string) []session {
@@ -112,17 +120,18 @@ func (b *browser) practising(title string) {
 
 // run is the expected session, computed from SPEC 3.3 independently of the UI.
 type run struct {
-	text          string
-	pos, correct  int
-	errors        int
-	ms            float64
-	started       bool
-	keys, words   map[string]int
-	missedAtStart map[int]bool
+	text         string
+	pos, correct int
+	errors       int
+	ms           float64
+	started      bool
+	keys, words  map[string]int
+	stats        map[string]keyStat
+	missed       map[int]bool // positions whose first try was wrong
 }
 
 func newRun(text string) *run {
-	return &run{text: text, keys: map[string]int{}, words: map[string]int{}, missedAtStart: map[int]bool{}}
+	return &run{text: text, keys: map[string]int{}, words: map[string]int{}, stats: map[string]keyStat{}, missed: map[int]bool{}}
 }
 
 func word(text string, pos int) string {
@@ -147,15 +156,32 @@ func (r *run) key(char byte, gap float64) {
 		r.ms += math.Min(gap, 5000)
 	}
 	r.started = true
-	if char == r.text[r.pos] {
+	name := string(r.text[r.pos])
+	stat := r.stats[name]
+	switch {
+	case char == r.text[r.pos]:
+		stat.Typed++
+		if gap <= 2000 && r.pos > 0 && !r.missed[r.pos] && !r.missed[r.pos-1] && !startsWord(r.text, r.pos) {
+			stat.Timed++
+			stat.MS += gap
+		}
 		r.pos++
 		r.correct++
-		return
+	case !r.missed[r.pos]: // more wrong keys at a position are the same mistake
+		stat.Missed++
+		r.errors++
+		r.keys[name]++
+		r.words[word(r.text, r.pos)]++
+		r.missed[r.pos] = true
 	}
-	r.errors++
-	r.keys[string(r.text[r.pos])]++
-	r.words[word(r.text, r.pos)]++
-	r.missedAtStart[r.pos] = true
+	r.stats[name] = stat
+}
+
+// startsWord says whether the character after the first one starts a word.
+func startsWord(text string, pos int) bool {
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	before := text[pos-1]
+	return before == ' ' || strings.IndexByte(letters, text[pos]) >= 0 && strings.IndexByte(letters+"'", before) < 0
 }
 
 func (r *run) wpm() float64      { return (float64(r.correct) / 5) / (r.ms / 60000) }
@@ -170,7 +196,7 @@ func (r *run) check(t *testing.T, got session, title, layout string) {
 		Date: got.Date, Title: title, Layout: layout, Stage: "full",
 		TextID: got.TextID, Kind: got.Kind, Level: got.Level, // see practised
 		WPM: round1(r.wpm()), Accuracy: floor1(r.accuracy()), Seconds: round1(r.ms / 1000),
-		Keys: r.keys, Words: r.words,
+		Keys: r.keys, Words: r.words, KeyStats: r.stats,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("session = %+v\nwant %+v", got, want)
