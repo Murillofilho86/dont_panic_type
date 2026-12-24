@@ -410,7 +410,7 @@ Each library text has a button that adds it to the plan or removes it, and says 
 
 Review has the key points of the text, and a button that asks the LLM to suggest them; it says that this sends the text to the provider.
 
-The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page.
+The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page. Each text is in a box. A text that no session was saved for has the box in `--accent` and says "Not practiced yet"; sessions of older versions match it by title.
 
 **Practice** (based on the reference screenshot)
 ```

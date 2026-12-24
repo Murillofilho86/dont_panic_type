@@ -114,6 +114,8 @@ The library is at the bottom of the Texts screen, with a tab for each kind of te
 
 The newest texts come first, each with its level, context and date. Texts saved by older versions of the app have no date.
 
+A text you have not practiced yet has a border in the highlight color (blue in the default theme) and says **Not practiced yet**. The mark goes away once you finish a session with it, in any stage.
+
 A tab with more than 10 texts is shown in pages. Use **Previous** and **Next** to move, and **Texts per page** to see 10, 25 or 50 at a time. The app remembers your choice.
 
 **Practice** opens a text for typing, **Review** opens it for editing, **Delete** removes it after asking you, and **Add to plan** puts it in the [interview plan](#6-prepare-for-your-interview). Practising a saved text again needs no LLM.

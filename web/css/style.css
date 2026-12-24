@@ -201,7 +201,11 @@ button[type="submit"] { margin-top: 16px; }
 .library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .library-text p { margin: 4px 0 0; }
 .library-text .plan { display: block; } /* its own line, when there is a plan */
-.details { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.details, .unpractised-mark { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+/* Each text of the library has a box, whose color tells one never practised. */
+#library li { margin-top: 8px; padding: 12px; border: 1px solid var(--muted); }
+#library li.unpractised { border-color: var(--accent); }
+.unpractised-mark { display: block; color: var(--accent-ink); }
 
 /* LLM actions, their progress and why they are off. */
 .stack { display: flex; flex-direction: column; margin-top: 12px; }

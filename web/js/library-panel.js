@@ -17,8 +17,9 @@ function itemButton(label, text, onClick) {
 }
 
 // The callbacks receive the text; onDelete and onPlan also get their button. planLine
-// says where a text is in the interview plan, or ''.
-export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }) {
+// says where a text is in the interview plan, or '', and isNew whether it was never
+// practised.
+export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine, isNew }) {
   const tabs = byId('library-tabs');
   const panel = byId('library');
   const pager = initPager('library', draw);
@@ -40,6 +41,14 @@ export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }
     const body = document.createElement('p');
     body.textContent = preview(text.body);
     info.append(title, about, planned, body);
+    if (isNew(text)) {
+      // The color of the border is not the only sign.
+      const mark = document.createElement('span');
+      mark.className = 'unpractised-mark';
+      mark.textContent = 'Not practiced yet';
+      about.after(mark);
+      item.className = 'unpractised';
+    }
     const plan = itemButton(text.plan?.on ? 'Remove from plan' : 'Add to plan', text, onPlan);
     plan.dataset.plan = text.id;
     item.append(

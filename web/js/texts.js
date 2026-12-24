@@ -9,7 +9,7 @@ import { LEVELS, pickPassage } from './passages.js';
 import { initToday } from './today-panel.js';
 import { planText } from './today.js';
 import { initReview } from './review-panel.js';
-import { generatedEntry, upsert } from './review.js';
+import { generatedEntry, practisedBy, upsert } from './review.js';
 import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
@@ -25,6 +25,7 @@ export function initTexts(api, availability, { startPractice, startReview }) {
   let texts = [];
   let savedCv = null; // unknown until loaded
   let loaded = false;
+  let practised = null; // says whether a text was practised; unknown until loaded
   let lastPassage = '';
   let report = { due: [], later: [], addPoints: [], daysLeft: null }; // the plan, as last read
 
@@ -83,12 +84,14 @@ export function initTexts(api, availability, { startPractice, startReview }) {
     },
     onPlan: togglePlan,
     planLine: (text) => planText(text.id, report),
+    isNew: (text) => practised !== null && !practised(text),
   });
 
   async function refreshPlan() {
     const next = await today();
     if (!next) return; // it failed, and said so; what was shown stays
     report = next;
+    practised = practisedBy(next.sessions);
     library.render(texts);
   }
 
@@ -217,6 +220,7 @@ export function initTexts(api, availability, { startPractice, startReview }) {
       texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
       cv.value = data.cv ?? '';
       savedCv = cv.value; // as the field holds it, with "\n" line breaks
+      practised = practisedBy(data.sessions ?? []);
       loaded = true;
       cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
       updateCount();

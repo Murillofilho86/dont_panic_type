@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, pageOf, pageWith, questionOf, savePlan, tidyBody,
-  upsert,
+  upsert, practisedBy,
 } from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
@@ -105,4 +105,16 @@ test('texts are shown in pages, and a page past the end becomes the last one', (
   assert.equal(pageWith(items, '9', 10), 0);
   assert.equal(pageWith(items, '10', 10), 1);
   assert.equal(pageWith(items, 'gone', 10), 0);
+});
+
+test('a text is practised once a session of it is saved', () => {
+  const text = { id: 't1', title: 'Why here?', created: '2026-03-02T10:00:00-03:00' };
+  const session = (date, more) => ({ date, title: 'Why here?', ...more });
+  const practised = (...sessions) => practisedBy(sessions)(text);
+  assert.equal(practised(), false);
+  assert.equal(practised(session('2026-03-03T10:00:00Z', { textId: 't1', stage: 'gaps', title: 'Old name' })), true);
+  assert.equal(practised(session('2026-03-03T10:00:00Z', { textId: 't2', stage: 'full' })), false, 'another text');
+  assert.equal(practised(session('2026-03-03T10:00:00Z')), true, 'an older version saved only the title');
+  assert.equal(practised(session('2026-03-02T12:00:00Z')), false, 'before the text existed');
+  assert.equal(practisedBy([session('2020-01-01T10:00:00Z')])({ id: 't3', title: 'Why here?' }), true, 'a text without a date');
 });

@@ -191,8 +191,8 @@ func seedManual(t *testing.T, xdg string) {
 			"body": body, "created": at(daysAgo)}
 	}
 	practised := []session{
-		{Title: "Intermediate: Learning to cook", Kind: "builtin"}, {Title: "Topic: Deadlines", Kind: "topic"},
-		{Title: "Code: Go, Unit tests", Kind: "code"}, {Title: "Answer: Why this company?", Kind: "answer"},
+		{Title: "Intermediate: Learning to cook", Kind: "builtin"}, {Title: "Topic: Deadlines", Kind: "topic", TextID: "1"},
+		{Title: "Code: Go, Unit tests", Kind: "code"}, {Title: "Answer: Why this company?", Kind: "answer", TextID: "q10"},
 	}
 	var sessions []session
 	for i := range 10 {
@@ -201,7 +201,7 @@ func seedManual(t *testing.T, xdg string) {
 			p = session{Title: "Intermediate: Weekly check", Kind: "check"}
 		}
 		sessions = append(sessions, session{
-			Date: at(12 - i), Title: p.Title, Kind: p.Kind, Level: "intermediate", Stage: "full", Layout: "us",
+			Date: at(12 - i), Title: p.Title, Kind: p.Kind, TextID: p.TextID, Level: "intermediate", Stage: "full", Layout: "us",
 			WPM: 41 + float64(i)*1.3 + float64(i%3)*1.5, Accuracy: floor1(92.4 + float64(i%4)*0.9 + float64(i)*0.35), Seconds: 95 + float64(i%4)*12,
 			Keys: map[string]int{"p": 1 + i%3, "x": i % 2, "b": 1, "e": 1}, Words: map[string]int{"because": 1 + i%2, "through": i % 2},
 			KeyStats: map[string]keyStat{
@@ -216,7 +216,7 @@ func seedManual(t *testing.T, xdg string) {
 		Stage: "full", Layout: "us", WPM: 33, Accuracy: 91.2, Seconds: 70})
 	// A recall with a prediction, so that Progress can say how far off it was.
 	guess := 14
-	sessions = append(sessions, session{Date: at(2), Title: "Answer: Why this company?", Kind: "answer",
+	sessions = append(sessions, session{Date: at(2), Title: "Answer: What is a good test?", TextID: "q8", Kind: "answer",
 		Level: "intermediate", Stage: "gaps", Layout: "us", Asked: 15, Recalled: 12, Predicted: &guess, Seconds: 84})
 	texts := []any{
 		saved("1", "topic", "Topic: Deadlines", "beginner", "A client meeting",
