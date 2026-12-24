@@ -60,6 +60,15 @@ export const describe = ({ kind, level, context = '' }) => (
 export const details = ({ level, context = '', created }) => (
   [LEVELS[level], preview(context, 60), created && formatDate(created)].filter(Boolean).join(' · '));
 
+// Says whether a library text was ever practised to the end. Sessions of older versions
+// did not save which text it was: they match by title, unless older than the text.
+export function practisedBy(sessions) {
+  const ids = new Set(sessions.map((session) => session.textId));
+  const old = sessions.filter((session) => !session.stage);
+  return ({ id, title, created }) => ids.has(id)
+    || old.some((session) => session.title === title && !(Date.parse(session.date) < Date.parse(created)));
+}
+
 const GROUPS = {
   answer: 'Interview answers', code: 'Code', topic: 'Topic passages', level: 'Free passages', drill: 'Drills', own: 'Own texts',
 };

@@ -1,6 +1,7 @@
 // DOM code of the Progress screen. Titles and words are only inserted with textContent.
 import { round1 } from './engine.js';
 import { predictionText } from './goal.js';
+import { initPager } from './pager.js';
 import {
   RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, latestScope,
   nearestIndex, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
@@ -33,6 +34,8 @@ export function initProgress(api) {
   const tooltip = byId('chart-tooltip');
   const status = byId('progress-status');
   const filter = byId('progress-level');
+  const pager = initPager('session', drawSessions);
+  let sessions = []; // all of them, newest first
   let scope = ''; // what is drawn: a level, 'code' or '' for all prose
   let chosen = null; // the scope the user picked since opening the screen
   let recent = []; // the sessions in the chart, oldest first
@@ -104,6 +107,10 @@ export function initProgress(api) {
     hide();
   }
 
+  function drawSessions() {
+    fillRows('session-rows', pager.show(sessions).map(sessionRow));
+  }
+
   function renderSummary(stats) {
     byId('stats-wpm').textContent = stats.counted ? stats.avgWpm : '-';
     byId('stats-best').textContent = stats.counted ? stats.bestWpm : '-';
@@ -140,7 +147,8 @@ export function initProgress(api) {
     byId('progress-drilled').hidden = stats.drilled.length === 0;
     showLines(byId('drilled-keys'), stats.drilled.map(drilledText));
     fillRows('check-rows', checks.map(checkRow));
-    fillRows('session-rows', all.toReversed().map(sessionRow));
+    sessions = all.toReversed();
+    drawSessions();
     draw();
   }
 
@@ -163,7 +171,10 @@ export function initProgress(api) {
   new ResizeObserver(draw).observe(chart);
 
   async function refresh(opened = false) {
-    if (opened) chosen = null;
+    if (opened) {
+      chosen = null;
+      pager.first(); // the newest sessions
+    }
     const request = ++latest;
     try {
       const all = byDate((await api.getData()).sessions ?? []);

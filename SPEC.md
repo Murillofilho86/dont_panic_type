@@ -410,7 +410,7 @@ Each library text has a button that adds it to the plan or removes it, and says 
 
 Review has the key points of the text, and a button that asks the LLM to suggest them; it says that this sends the text to the provider.
 
-The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page.
+The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page. Each text is in a box. A text that no session was saved for has the box in `--accent` and says "Not practiced yet"; sessions of older versions match it by title.
 
 **Practice** (based on the reference screenshot)
 ```
@@ -434,7 +434,7 @@ In Key points and Question only, the typing area, the keyboard and the typing nu
 
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button. In a recall stage it has the words recalled, the time, the words that had to be shown and a button to repeat them.
 
-**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
+**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A table with more than 10 sessions is shown in pages of 10, 25 or 50; the size is remembered, and the screen opens on the newest. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.

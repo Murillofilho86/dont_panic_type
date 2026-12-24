@@ -114,8 +114,9 @@ export function initToday(api, { startReview, startPractice, startDrill, addPoin
       const [report, data] = await Promise.all([api.getToday(), api.getData()]);
       const targets = report.drill ? drillTargets(await api.getStats()) : [];
       if (request !== latest) return null;
-      draw(report, { texts: data.texts ?? [], sessions: data.sessions ?? [] }, targets);
-      return report;
+      const sessions = data.sessions ?? [];
+      draw(report, { texts: data.texts ?? [], sessions }, targets);
+      return { ...report, sessions };
     } catch (error) {
       if (request === latest) showStatus(status, error.message, true);
       return null;
