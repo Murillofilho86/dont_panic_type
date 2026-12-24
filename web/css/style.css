@@ -104,6 +104,9 @@ body[data-page="texts"] main { max-width: 1320px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
 .columns .panel { padding: 24px 20px; }
+/* Two panels in one column; the last one fills it. */
+.stacked { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.stacked .panel:last-child { flex: 1; }
 .columns h2 { text-align: center; }
 
 /* Panel: chamfered gold border (::after) with a fainter offset outer line (::before). */
@@ -281,6 +284,9 @@ body[data-page="practice"] main { padding-block: 8px; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Smaller than prose, to show more lines of code in about the same height. */
+.practice-text.code { max-height: calc(5 * 1.5em + 16px); font-size: 18px; line-height: 1.5; }
+.practice-text .line-end.cursor::before { content: "Enter"; padding: 0 6px; font: 0.8em var(--font-ui); }
 .practice-text .correct { color: var(--green-ink); }
 .practice-text .corrected { color: var(--yellow-ink); text-decoration: underline dotted; }
 .practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent-ink); }
@@ -306,6 +312,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 
 @media (min-height: 860px) {
   .practice-text { max-height: calc(5 * 1.9em + 16px); }
+  .practice-text.code { max-height: calc(12 * 1.5em + 16px); }
 }
 .below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
 .below-text p { margin: 0; }

@@ -25,6 +25,7 @@
   <main>
     <section id="page-texts" aria-label="Texts">
       <div class="columns">
+        <div class="stacked">
         <section class="panel" aria-labelledby="builtin-heading">
           <h2 id="builtin-heading">Levels &amp; Topics</h2>
           <label for="level">Level</label>
@@ -54,6 +55,50 @@
           <p id="level-reason" class="reason"></p>
           <p class="running"><span id="level-status" class="status" role="status"></span> <span id="level-clock" class="clock" aria-hidden="true"></span></p>
         </section>
+
+        <section class="panel" aria-labelledby="code-heading">
+          <h2 id="code-heading">Code</h2>
+          <form id="code-form" novalidate>
+            <label for="code-language">Language</label>
+            <input id="code-language" type="text" autocomplete="off" list="code-languages" placeholder="Go">
+            <datalist id="code-languages">
+              <option value="Go"></option>
+              <option value="Python"></option>
+              <option value="JavaScript"></option>
+              <option value="TypeScript"></option>
+              <option value="Java"></option>
+              <option value="C#"></option>
+              <option value="C++"></option>
+              <option value="Rust"></option>
+              <option value="SQL"></option>
+              <option value="Bash"></option>
+            </datalist>
+            <label for="code-context">Context (optional)</label>
+            <input id="code-context" type="text" maxlength="4000" autocomplete="off" list="code-contexts" placeholder="LeetCode: two sum">
+            <datalist id="code-contexts">
+              <option value="LeetCode: arrays and hash maps"></option>
+              <option value="LeetCode: two pointers"></option>
+              <option value="LeetCode: trees and graphs"></option>
+              <option value="LeetCode: dynamic programming"></option>
+              <option value="Live coding interview"></option>
+              <option value="REST API handler"></option>
+              <option value="Unit tests"></option>
+            </datalist>
+            <label for="code-level">Code level</label>
+            <select id="code-level">
+              <option value="beginner">Beginner (about 8 lines)</option>
+              <option value="intermediate">Intermediate (about 15 lines)</option>
+              <option value="advanced">Advanced (about 30 lines)</option>
+            </select>
+            <p id="code-note" class="note">Press Enter at the end of each line. The indentation is typed for you.</p>
+            <div class="stack">
+              <button type="submit" id="code-generate" class="button-llm" aria-describedby="code-note code-reason" disabled>Generate code</button>
+            </div>
+          </form>
+          <p id="code-reason" class="reason"></p>
+          <p class="running"><span id="code-status" class="status" role="status"></span> <span id="code-clock" class="clock" aria-hidden="true"></span></p>
+        </section>
+        </div>
 
         <section class="panel" aria-labelledby="interview-heading">
           <h2 id="interview-heading">Interview</h2>

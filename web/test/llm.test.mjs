@@ -7,6 +7,7 @@ import {
 test('inputs are required and limited to 4,000 characters', () => {
   assert.equal(inputError('level', ''), '');
   assert.equal(inputError('topic', ' '), 'Enter a topic.');
+  assert.equal(inputError('code', ''), 'Enter a programming language.');
   assert.equal(inputError('questions', ''), 'Enter the target role.');
   assert.match(inputError('answer', '\n'), /question/);
   assert.equal(inputError('topic', ` ${'😀'.repeat(INPUT_LIMIT)} `), '');

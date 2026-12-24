@@ -122,6 +122,9 @@ func TestGeneratePracticeTexts(t *testing.T) {
 		{"answer with a context", `{"kind":"answer","level":"intermediate","input":"Why Go?","context":" HR interview "}`,
 			store.Text{Title: "Answer: Why Go?", Kind: "answer", Level: "intermediate", Input: "Why Go?", Context: "HR interview"},
 			"", []string{"<context>\nHR interview\n</context>"}, true},
+		{"code", `{"kind":"code","level":"beginner","input":"Go","context":"LeetCode: two sum"}`,
+			store.Text{Title: "Code: Go, LeetCode: two sum", Kind: "code", Level: "beginner", Input: "Go", Context: "LeetCode: two sum"},
+			"", []string{"<language>\nGo\n</language>", "two sum", "About 8 lines"}, false},
 		{"level with a context", `{"kind":"level","level":"beginner","context":"A client meeting"}`,
 			store.Text{Title: "Free passage (beginner)", Kind: "level", Level: "beginner", Context: "A client meeting"},
 			"", []string{"<context>\nA client meeting\n</context>"}, false},
@@ -192,6 +195,33 @@ func TestGenerateNotSaved(t *testing.T) {
 	}
 }
 
+func TestCodeOnly(t *testing.T) {
+	code := "func f() {\n\treturn\n}"
+	tests := []struct{ name, text, want string }{
+		{"plain", code, code},
+		{"fenced", "```go\n" + code + "\n```", code},
+		{"with an introduction", "Here it is:\n\n```go\r\n" + code + "\n```\nIt returns.\n```\nother\n```", code},
+		{"indentation of the first line", "```\n  a\n  b\n```", "  a\n  b"},
+		{"empty block", "```\n\n```", "```\n\n```"},
+		{"backquotes inside", "const q = `a`", "const q = `a`"},
+	}
+	for _, tt := range tests {
+		if got := codeOnly(tt.text); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+
+	// Code needs no résumé, and is saved without the fences.
+	req, st := newGenHandler(t, &fakeGen{text: "```go\n" + code + "\n```"}, "")
+	status, out := req("POST", "/api/generate", `{"kind":"code","level":"beginner","input":"Go"}`)
+	if status != 200 || out["text"] != code {
+		t.Fatalf("got %d %v", status, out)
+	}
+	if texts := data(t, st).Texts; len(texts) != 1 || texts[0].Body != code || texts[0].Title != "Code: Go" {
+		t.Errorf("stored = %#v", texts)
+	}
+}
+
 func TestGenerateRejects(t *testing.T) {
 	tests := []struct {
 		name, cv, body string
@@ -202,6 +232,7 @@ func TestGenerateRejects(t *testing.T) {
 		{"level without level", "cv", `{"kind":"level"}`},
 		{"unknown level", "cv", `{"kind":"topic","level":"expert","input":"x"}`},
 		{"topic without input", "cv", `{"kind":"topic","level":"beginner","input":"  "}`},
+		{"code without a language", "cv", `{"kind":"code","level":"beginner","input":" "}`},
 		{"answer without input", "cv", `{"kind":"answer","level":"beginner"}`},
 		{"input too long", "cv", `{"kind":"topic","level":"beginner","input":"` + strings.Repeat("a", 4001) + `"}`},
 		{"context too long", "cv", `{"kind":"level","level":"beginner","context":"` + strings.Repeat("a", 4001) + `"}`},

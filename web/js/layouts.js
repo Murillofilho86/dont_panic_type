@@ -80,6 +80,7 @@ export const HOME_KEYS = {
 // How to type a character: {code, finger, shift: null | {code, finger}, dead}, or null.
 export function keysFor(layout, char) {
   if (char.length !== 1) return null;
+  if (char === '\n') return { code: 'Enter', finger: 'rp', shift: null, dead: false };
   for (const [code, chars] of LAYOUTS[layout].rows.flat()) {
     const at = chars.indexOf(char);
     if (at < 0) continue;

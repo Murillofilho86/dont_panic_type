@@ -29,7 +29,7 @@ test('every printable ASCII character has a key, Shift and finger in the three l
 });
 
 test('characters outside printable ASCII have no key', () => {
-  for (const char of ['', 'ab', '\n', 'é', 'ç']) assert.equal(keysFor('us', char), null, char);
+  for (const char of ['', 'ab', 'é', 'ç']) assert.equal(keysFor('us', char), null, char);
 });
 
 // character: [code, needs Shift, finger], as printed on the keyboards.
@@ -82,5 +82,11 @@ test('rows are 15 units wide, except where ISO Enter takes two', () => {
     const codes = rowsOf(layout).flat().map((key) => key.code);
     assert.equal(new Set(codes).size, codes.length, `${layout}: repeated key`);
     for (const code of Object.values(HOME_KEYS)) assert.ok(codes.includes(code), `${layout} ${code}`);
+  }
+});
+
+test('Enter is typed with the right little finger on every layout', () => {
+  for (const layout of ['us', 'us-intl', 'abnt2']) {
+    assert.deepEqual(keysFor(layout, '\n'), { code: 'Enter', finger: 'rp', shift: null, dead: false });
   }
 });

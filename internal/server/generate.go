@@ -14,12 +14,15 @@ import (
 )
 
 const (
-	maxInput = 4000 // characters of a topic, question or role, and of a context
+	maxInput = 4000 // characters of a topic, question, role or language, and of a context
 	maxTitle = 40   // characters of the input repeated in a title
 )
 
 // listMarker matches "1.", "2)", "-" and "*" at the start of a line.
 var listMarker = regexp.MustCompile(`^(\d{1,2}[.)]|[-*])\s+`)
+
+// fence matches a markdown code block, which models add even when told not to.
+var fence = regexp.MustCompile("(?s)(?:^|\n)[ \t]*```[^\n]*\n(.*?)\n[ \t]*```")
 
 type generateRequest struct {
 	Kind    string `json:"kind"`
@@ -68,6 +71,9 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if in.Kind == "code" {
+		text = codeOnly(text)
+	}
 	switch in.Kind {
 	case "questions":
 		writeJSON(w, http.StatusOK, map[string]string{"text": questionLines(text)})
@@ -97,7 +103,7 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		return prompt, errors.New("model is not a valid id for the configured LLM provider")
 	}
 	switch in.Kind {
-	case "level", "topic", "answer", "drill":
+	case "level", "topic", "answer", "code", "drill":
 		if !llm.ValidLevel(in.Level) {
 			return prompt, errors.New("level must be beginner, intermediate or advanced")
 		}
@@ -109,7 +115,7 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		}
 		return llm.FeedbackPrompt(m), nil
 	default:
-		return prompt, errors.New("kind must be level, topic, answer, drill, questions or feedback")
+		return prompt, errors.New("kind must be level, topic, answer, code, drill, questions or feedback")
 	}
 
 	if in.Kind == "level" {
@@ -125,12 +131,14 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 	if in.Input == "" && in.Kind != "questions" {
 		return prompt, errors.New("input is required")
 	}
-	if strings.TrimSpace(cv) == "" && in.Kind != "topic" {
+	if strings.TrimSpace(cv) == "" && (in.Kind == "answer" || in.Kind == "questions") {
 		return prompt, errors.New("save your résumé first")
 	}
 	switch in.Kind {
 	case "topic":
 		return llm.TopicPrompt(in.Level, in.Input), nil
+	case "code":
+		return llm.CodePrompt(in.Level, in.Input), nil
 	case "answer":
 		return llm.AnswerPrompt(in.Level, in.Input, cv), nil
 	}
@@ -194,7 +202,11 @@ func weakMap(w []stats.Weak) map[string]int {
 
 // title names a generated practice text in the library.
 func title(in generateRequest) string {
-	name := []rune(strings.Join(strings.Fields(in.Input), " "))
+	about := in.Input
+	if in.Kind == "code" && in.Context != "" { // the language alone would name every text alike
+		about += ", " + in.Context
+	}
+	name := []rune(strings.Join(strings.Fields(about), " "))
 	if len(name) > maxTitle {
 		name = append(name[:maxTitle], '.', '.', '.')
 	}
@@ -203,10 +215,21 @@ func title(in generateRequest) string {
 		return "Topic: " + string(name)
 	case "answer":
 		return "Answer: " + string(name)
+	case "code":
+		return "Code: " + string(name)
 	case "drill":
 		return "Drill: " + string(name)
 	}
 	return "Free passage (" + in.Level + ")"
+}
+
+// codeOnly returns the first code block of text, or all of it if there is none.
+func codeOnly(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if m := fence.FindStringSubmatch(text); m != nil && strings.TrimSpace(m[1]) != "" {
+		text = m[1]
+	}
+	return strings.Trim(text, "\n")
 }
 
 // questionLines keeps one question per line, without blank lines, numbers or bullets.

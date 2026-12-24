@@ -5,12 +5,13 @@ package e2e_test
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 )
 
-const llmButtons = `['free-generate','topic-generate','drill-generate','questions-generate','answer-generate']`
+const llmButtons = `['free-generate','topic-generate','drill-generate','code-generate','questions-generate','answer-generate']`
 
 // openEnv starts the app with env and loads it once the LLM status is known.
 func openEnv(t *testing.T, b *browser, xdg string, env []string) *app {
@@ -58,7 +59,7 @@ func TestBrowserWithoutClaude(t *testing.T) {
 	a := openEnv(t, b, xdg, []string{"ANTHROPIC_BASE_URL=" + f.url})
 
 	b.disabled(true)
-	for _, id := range []string{"level-reason", "interview-reason"} {
+	for _, id := range []string{"level-reason", "code-reason", "interview-reason"} {
 		b.has(id, f.host()+" is not available with the model "+defaultModel)
 		b.check(`document.getElementById('`+id+`').checkVisibility()`, "the reason is shown")
 	}
@@ -171,6 +172,95 @@ func TestBrowserContext(t *testing.T) {
 	sent(long)
 	b.check(`!document.querySelector('#library b')`, "the context is inert")
 	b.checkWidth("Texts with a long context")
+	b.noErrors()
+	a.private(t)
+}
+
+func TestBrowserCode(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	f := newClaude(t)
+	a := openEnv(t, b, xdg, f.signedIn())
+
+	// A language is required, a résumé is not.
+	b.click("#code-generate")
+	b.has("code-status", "Error: Enter a programming language.")
+	b.fill("code-language", "Go")
+	b.fill("code-context", "LeetCode: two sum")
+	source := "// <b>Sum</b> of *all* values\nfunc sum(v []int) int {\n\ttotal := 0\n\n\tfor _, n := range v {\n\t\ttotal += n\n\t}\n\treturn total\n}"
+	f.answer(text("```go\n" + source + "\n```"))
+	b.click("#code-generate")
+	b.status("code-status", "Saved to the library and opened in Review.")
+	b.has("review-state", "Code · Beginner · LeetCode: two sum. Saved in the library.")
+	if got := a.texts(t); len(got) != 1 || got[0].Title != "Code: Go, LeetCode: two sum" || got[0].Kind != "code" ||
+		got[0].Body != source || got[0].Input != "Go" {
+		t.Errorf("library = %+v", got)
+	}
+	r := f.last(t)
+	if !strings.Contains(r.user(), "<language>\nGo\n</language>") || strings.Contains(r.user(), "<resume>") {
+		t.Errorf("user message = %s", r.user())
+	}
+
+	// Lines, symbols and indentation are shown as they are.
+	b.click("#text-practice")
+	b.practising("Code: Go, LeetCode: two sum")
+	shown := strings.ReplaceAll(source, "\t", "    ")
+	if got := b.text("#practice-text"); got != shown {
+		t.Errorf("practice text = %q, want %q", got, shown)
+	}
+	b.check(`!document.querySelector('#practice-text b')`, "the code is inert")
+
+	// Each line ends with a real Enter, and the indentation is passed.
+	enter := func() { b.t.Helper(); b.press("Enter", "\r", 13, 0) }
+	b.clock()
+	b.eval(`window.fakeNow += 1000`, nil)
+	lines := strings.Split(source, "\n")
+	b.typeText(lines[0])
+	const next = `[...document.querySelectorAll('#keys .next')].map((k) => k.dataset.code).join()`
+	for layout, want := range map[string]string{"us": "Enter", "abnt2": "Enter,EnterLower"} {
+		b.chooseLayout(layout)
+		if got := b.value(next); got != want {
+			t.Errorf("%s: next key = %q, want %q", layout, got, want)
+		}
+	}
+	b.check(`getComputedStyle(document.querySelector('#practice-text .cursor'), '::before').content.includes('Enter')`,
+		"the end of the line asks for Enter")
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	b.typeText("x") // wrong: Enter is expected
+	keys := len(lines[0]) + 1
+	for _, line := range lines[1:] {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue // blank lines are passed too
+		}
+		b.eval(fmt.Sprintf(`window.fakeNow += %d`, 200*len(line)), nil)
+		enter()
+		b.check(`document.querySelector('#practice-text .cursor').textContent.trim() !== ''`, "the cursor is on code")
+		b.typeText(line)
+		keys += len(line)
+	}
+	b.saved()
+	got := sessions(t, xdg)
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Keys, map[string]int{"\n": 1}) || len(got[0].Words) != 0 {
+		t.Fatalf("sessions = %+v", got)
+	}
+	typed := keys - 1 + 7 // seven Enters, and none of the blanks after them
+	if want := floor1(float64(typed) / float64(typed+1) * 100); got[0].Accuracy != want {
+		t.Errorf("accuracy = %v, want %v", got[0].Accuracy, want)
+	}
+	b.has("result-keys", "Enter: 1 error")
+
+	// In prose Enter still does nothing.
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.ownText("Prose", "two\nlines")
+	b.practising("Prose")
+	enter()
+	b.typeText("two")
+	enter()
+	b.check(`document.getElementById('metric-errors').textContent === '0'`, "Enter is ignored in prose")
+	b.check(`document.getElementById('practice-text').textContent === 'two lines' &&
+		!document.getElementById('practice-text').classList.contains('code')`, "prose looks as before")
 	b.noErrors()
 	a.private(t)
 }

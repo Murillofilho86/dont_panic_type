@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
-  weakest, wordAt,
+  nameAt, weakest, wordAt,
 } from '../js/engine.js';
 
 // Types each character of input, one every step milliseconds.
@@ -48,6 +48,27 @@ test('words that are also object properties are counted', () => {
   const state = run('constructor __proto__', 'xconstructor x__proto__');
   const { words } = sessionResult('T', state, new Date(0));
   assert.equal(JSON.stringify(words), '{"constructor":1,"__proto__":1}');
+});
+
+test('in code, Enter is typed and passes the indentation and blank lines', () => {
+  const text = 'if a {\n    b()\n\n}';
+  let state = run(text, 'if a {', 1000, createEngine(text, true));
+  state = typeChar(state, ' ', 6000); // not Enter
+  assert.deepEqual([state.pos, state.errors, state.keys.get('\n')], [6, 1, 1]);
+  state = typeChar(state, '\n', 7000);
+  assert.equal(state.text[state.pos], 'b');
+  state = run(text, 'b()\n}', 1000, state, 8000);
+  assert.ok(isDone(state));
+  assert.equal(state.correct, 'if a {'.length + 1 + 'b()'.length + 1 + 1, 'skipped blanks are not typed characters');
+});
+
+test('in code, weak words are names, and symbols count only as keys', () => {
+  assert.equal(nameAt('x := twoSum(nums)', 7), 'twoSum');
+  assert.equal(nameAt('twoSum(nums)', 6), '');
+  const text = 'twoSum(a)';
+  const state = run(text, 'xtwoSumy(a)', 1000, createEngine(text, true));
+  assert.deepEqual(Object.fromEntries(state.words), { twoSum: 1 });
+  assert.deepEqual(Object.fromEntries(state.keys), { t: 1, '(': 1 });
 });
 
 test('active time starts at the first key and caps each pause at 5 s', () => {
@@ -115,6 +136,7 @@ test('weakest sorts by count and limits', () => {
   assert.deepEqual(weakest({}), []);
   assert.equal(keyLabel(' '), 'Space');
   assert.equal(keyLabel('p'), 'p');
+  assert.equal(keyLabel('\n'), 'Enter');
 });
 
 test('formatTime is minutes and seconds', () => {

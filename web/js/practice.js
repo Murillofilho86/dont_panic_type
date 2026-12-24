@@ -11,11 +11,10 @@ import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
 import { questionOf } from './review.js';
 import { showRunning, showStatus } from './status.js';
-import { normalizeText } from './text.js';
+import { normalizeCode, normalizeText } from './text.js';
 import { showWeak } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
-const LINE_HEIGHT_PX = 22 * 1.9; // as in the style sheet
 const HANDS_PREFERENCE = 'dpt-hands';
 
 // availability resolves to the reason why the LLM actions are off, or ''.
@@ -32,6 +31,7 @@ export function initPractice(api, availability, onSessionSaved) {
   let asking = null; // stops the clock of the comment being written
   let title = '';
   let text = '';
+  let code = false; // the text is source code
   let spans = [];
   let state = null;
   let session = null; // the finished session, kept in order to retry saving it
@@ -85,17 +85,21 @@ export function initPractice(api, availability, onSessionSaved) {
   }
 
   const paint = (i) => {
-    if (spans[i]) spans[i].className = charClass(state, i);
+    if (!spans[i]) return;
+    spans[i].className = charClass(state, i);
+    spans[i].classList.toggle('line-end', text[i] === '\n');
   };
 
   // Keeps the cursor on the second visible line.
   function scrollToCursor() {
     const cursor = spans[state.pos];
-    if (cursor) view.scrollTop = cursor.offsetTop - spans[0].offsetTop - LINE_HEIGHT_PX;
+    const lineHeight = parseFloat(getComputedStyle(view).lineHeight);
+    if (cursor) view.scrollTop = cursor.offsetTop - spans[0].offsetTop - lineHeight;
   }
 
   function onChar(char) {
     if (!state || isDone(state)) return;
+    if (char === '\n' && !code) return; // Enter is only part of code
     const previous = state.pos;
     state = typeChar(state, char, performance.now());
     paint(previous);
@@ -155,7 +159,7 @@ export function initPractice(api, availability, onSessionSaved) {
   function restart() {
     stopTimer();
     typing.reset();
-    state = createEngine(text);
+    state = createEngine(text, code);
     session = null;
     resetComment();
     field.disabled = false;
@@ -222,10 +226,13 @@ export function initPractice(api, availability, onSessionSaved) {
   return {
     // Prepares a text. Returns an error message, or '' on success.
     load(item) {
-      const normalized = normalizeText(item.body);
+      const isCode = item.kind === 'code';
+      const normalized = isCode ? normalizeCode(item.body) : normalizeText(item.body);
       if (!normalized) return 'There is nothing to type in this text once unsupported characters are removed.';
       title = item.title;
       text = normalized;
+      code = isCode;
+      view.classList.toggle('code', code);
       spans = [...text].map((char) => {
         const span = document.createElement('span');
         span.textContent = char;

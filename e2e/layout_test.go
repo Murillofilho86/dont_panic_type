@@ -424,6 +424,13 @@ func TestLayoutViewport(t *testing.T) {
 			}
 			b.eval(`(window.scrollTo(0, 0), true)`, nil)
 			b.checkWidth(what)
+			if size.w == 1366 { // code shows more lines, and has to fit too
+				b.check(`(() => { const view = document.getElementById('practice-text');
+					view.classList.add('code');
+					const fits = document.getElementById('keyboard').getBoundingClientRect().bottom <= innerHeight;
+					view.classList.remove('code');
+					return fits; })()`, what+": code fits")
+			}
 			if size.w == 1366 {
 				var bottom float64
 				b.eval(`document.getElementById('keyboard').getBoundingClientRect().bottom`, &bottom)

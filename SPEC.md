@@ -31,6 +31,7 @@ Improve English typing speed and accuracy while rehearsing material that matters
 | Built-in passages, by level | Level | No |
 | Free passage | Level | Yes |
 | Topic passage | Level + topic | Yes |
+| Code | Level + programming language + context (such as LeetCode or live coding) | Yes |
 | Interview answer | Résumé + question + level | Yes |
 | Own text | Pasted by the user | No |
 
@@ -38,7 +39,7 @@ The LLM can also suggest interview questions from the résumé and a target role
 
 Everything the LLM writes, except the instructor comment, accepts an optional **context**: what the practice is for, such as "HR interview", "Technical interview" or "a meeting with a client". It guides subject, kind of questions, vocabulary and tone.
 
-**Every LLM-generated practice text** (free passage, topic passage, interview answer) is saved to the library as soon as it is generated, so it can be practised again without calling the LLM. Suggested questions and instructor comments are not practice texts and are not saved.
+**Every LLM-generated practice text** (free passage, topic passage, code, interview answer) is saved to the library as soon as it is generated, so it can be practised again without calling the LLM. Suggested questions and instructor comments are not practice texts and are not saved.
 
 ### 1.4 Levels
 
@@ -47,6 +48,8 @@ Everything the LLM writes, except the instructor comment, accepts an optional **
 | Beginner | ~60 words | Short sentences, common words, little punctuation |
 | Intermediate | ~110 words | Natural sentences, commas and periods |
 | Advanced | ~180 words | Varied vocabulary, numbers, quotes, parentheses, semicolons |
+
+For code the levels are about 8, 15 and 30 lines.
 
 ### 1.5 Main flow (interview)
 1. The user pastes or loads a résumé (`.txt` or `.md`).
@@ -133,7 +136,7 @@ dont_panic_type/
 | `POST /api/sessions` | Save a session result |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
-`kind` is one of `level`, `topic`, `answer`, `questions`, `feedback`. Errors return `{"error": "..."}` with a suitable status code.
+`kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `feedback`. For `code`, `input` is the programming language. Errors return `{"error": "..."}` with a suitable status code.
 
 ### 2.6 Data model
 
@@ -193,11 +196,14 @@ The `feedback` prompt receives metrics only (never the résumé or text) and rep
 ### 3.1 Text normalization
 Convert curly quotes, dashes and ellipses to ASCII; remove accents, markdown markers and unsupported characters; collapse whitespace.
 
+Code keeps its symbols, line breaks and indentation. Only code fences, unsupported characters, trailing spaces and repeated blank lines are removed, and a tab becomes four spaces.
+
 ### 3.2 Input rules
 - Capture through a hidden `textarea` using `input` and composition events, so **dead keys** work.
 - The cursor advances only on the correct character. Backspace is not needed.
 - A wrong key counts one error and marks the position.
 - Pasting is disabled.
+- In code, Enter ends each line and is typed like any other key. The indentation and blank lines after it are passed automatically and do not count as typed. In other texts Enter is ignored.
 
 ### 3.3 Metrics
 
@@ -207,7 +213,7 @@ Convert curly quotes, dashes and ellipses to ASCII; remove accents, markdown mar
 | Accuracy | correct / (correct + errors) × 100 |
 | Active time | Starts at the first key; each pause counts at most 5 s |
 | Weak keys | Errors counted by expected character |
-| Weak words | Errors counted by the word being typed |
+| Weak words | Errors counted by the word being typed; in code, by the name or keyword |
 
 ### 3.4 Keyboard layouts
 Supported: **US**, **US International**, **ABNT2**.
@@ -279,6 +285,8 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 | level                 | résumé               | title                |
 | built-in / free text  | role, suggestions    | editable text        |
 | topic                 | question, generate   | practice / save      |
+| code: language,       |                      |                      |
+|   context, level      |                      |                      |
 +-----------------------+----------------------+----------------------+
 | Library                                                           |
 +-------------------------------------------------------------------+

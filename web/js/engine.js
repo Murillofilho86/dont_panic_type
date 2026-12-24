@@ -2,9 +2,11 @@
 
 export const PAUSE_LIMIT_MS = 5000;
 
-export function createEngine(text) {
+// code: the text is source code, with line breaks and indentation.
+export function createEngine(text, code = false) {
   return {
     text,
+    code,
     pos: 0,
     correct: 0,
     errors: 0,
@@ -35,6 +37,20 @@ export function wordAt(text, pos) {
   return (word.replace(/^["'([{]+|["')\]}.,;:!?]+$/g, '') || word).toLowerCase();
 }
 
+// In code only names and keywords count as words, as they are written; '' for a symbol.
+export function nameAt(text, pos) {
+  const [before] = text.slice(0, pos).match(/\w*$/);
+  const [after] = text.slice(pos).match(/^\w*/);
+  return after && before + after;
+}
+
+// Enter also passes the blank lines and the indentation after it, as in an editor.
+function following(text, pos) {
+  let next = pos + 1;
+  if (text[pos] === '\n') while (/\s/.test(text[next] ?? '')) next += 1;
+  return next;
+}
+
 const increment = (counts, key) => new Map(counts).set(key, (counts.get(key) ?? 0) + 1);
 
 // Returns the state after one typed character. The cursor advances only on the correct one.
@@ -43,15 +59,16 @@ export function typeChar(state, char, now) {
   const next = { ...state, activeMs: activeTime(state, now), lastKeyAt: now };
   const expected = state.text[state.pos];
   if (char === expected) {
-    return { ...next, pos: state.pos + 1, correct: state.correct + 1, wrong: false };
+    return { ...next, pos: following(state.text, state.pos), correct: state.correct + 1, wrong: false };
   }
+  const word = (state.code ? nameAt : wordAt)(state.text, state.pos);
   return {
     ...next,
     errors: state.errors + 1,
     wrong: true,
     missed: new Set(state.missed).add(state.pos),
     keys: increment(state.keys, expected),
-    words: increment(state.words, wordAt(state.text, state.pos)),
+    words: word ? increment(state.words, word) : state.words,
   };
 }
 
@@ -97,7 +114,7 @@ export function weakest(counts, limit = 10) {
   return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, limit);
 }
 
-export const keyLabel = (key) => (key === ' ' ? 'Space' : key);
+export const keyLabel = (key) => ({ ' ': 'Space', '\n': 'Enter' }[key] ?? key);
 
 export function formatTime(seconds) {
   const total = Math.round(seconds);
