@@ -23,17 +23,23 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
 
   return {
     getData: () => request('GET', '/api/data'),
-    getStats: () => request('GET', '/api/stats'),
+    getStats: (level = '') => request('GET', `/api/stats${level && `?level=${level}`}`),
     getLayout: () => request('GET', '/api/layout'),
     getTheme: () => request('GET', '/api/theme'),
     saveCv: (cv) => request('PUT', '/api/cv', { cv }),
-    saveText: (title, body) => request('POST', '/api/texts', { title, kind: 'own', body }),
-    updateText: (id, title, body) => request('PUT', `/api/texts/${encodeURIComponent(id)}`, { title, body }),
+    saveText: (title, body, kind, points) => request('POST', '/api/texts', { title, kind, body, points }),
+    updateText: (id, title, body, kind, points) => (
+      request('PUT', `/api/texts/${encodeURIComponent(id)}`, { title, body, kind, points })),
     getStatus: () => request('GET', '/api/status'),
     // The server ignores the level for feedback, but always gets a valid one.
     generate: (kind, input, level = 'intermediate', context = '') => (
       request('POST', '/api/generate', { kind, input, context, level, model: '' })),
     saveSession: (session) => request('POST', '/api/sessions', session),
     deleteText: (id) => request('DELETE', `/api/texts/${encodeURIComponent(id)}`),
+    saveSpoken: (spoken) => request('PUT', '/api/sessions/spoken', spoken),
+    getToday: () => request('GET', '/api/today'),
+    saveInterview: (interviewDate) => request('PUT', '/api/interview', { interviewDate }),
+    setPlan: (id, on) => request('PUT', `/api/texts/${encodeURIComponent(id)}/plan`, { on }),
+    setCameUp: (id, cameUp) => request('PUT', `/api/texts/${encodeURIComponent(id)}/came-up`, { cameUp }),
   };
 }

@@ -52,6 +52,9 @@ func TestOpenAIGenerate(t *testing.T) {
 		{"request model", "glm-4.6", ok, 200, "Practice text.", "glm-4.6", "", nil},
 		{"refused", "", `{"choices":[{"finish_reason":"stop","message":{"refusal":"no"}}]}`, 200, "", "kimi-k2", "refused", nil},
 		{"content filter", "", `{"choices":[{"finish_reason":"content_filter","message":{"content":"x"}}]}`, 200, "", "kimi-k2", "refused", nil},
+		{"failed halfway", "", `{"choices":[{"finish_reason":"error","message":{"content":"PRIVATE-RESUME"}}]}`, 200, "", "kimi-k2", "failed before", nil},
+		{"no credits", "", `{"error":"PRIVATE-RESUME"}`, 402, "", "kimi-k2", "402: the account has no credits", nil},
+		{"rate limit", "", `{"error":"PRIVATE-RESUME"}`, 429, "", "kimi-k2", "429: too many requests", nil},
 		{"cut off", "", `{"choices":[{"finish_reason":"length","message":{"content":"half"}}]}`, 200, "", "kimi-k2", "cut off", nil},
 		{"no choices", "", `{"choices":[]}`, 200, "", "kimi-k2", "no text", nil},
 		{"blank", "", `{"choices":[{"finish_reason":"stop","message":{"content":" "}}]}`, 200, "", "kimi-k2", "no text", nil},
@@ -78,6 +81,9 @@ func TestOpenAIGenerate(t *testing.T) {
 			}
 			if got[0].body["model"] != tt.wantModel {
 				t.Errorf("model = %v, want %s", got[0].body["model"], tt.wantModel)
+			}
+			if len(got[0].body) != 3 || got[0].body["max_tokens"] == nil { // no tools, and nothing else either
+				t.Errorf("request = %v, want model, messages and max_tokens only", got[0].body)
 			}
 			msgs, _ := got[0].body["messages"].([]any)
 			if len(msgs) != 2 || msgs[0].(map[string]any)["role"] != "system" ||
@@ -182,10 +188,61 @@ func TestOpenAIStatus(t *testing.T) {
 	}
 }
 
+// The list of models of OpenRouter is public: it says nothing about the key.
+func TestOpenRouterStatus(t *testing.T) {
+	const listed = "vendor/model:free"
+	tests := []struct {
+		name, model string
+		keyStatus   int
+		want        bool
+		paths       string
+	}{
+		{"good key and model", listed, 200, true, "/v1/key /v1/models"},
+		{"rejected key", listed, 401, false, "/v1/key"},
+		{"unknown model", "vendor/gone", 200, false, "/v1/key /v1/models"},
+		{"default model", "", 200, true, "/v1/key"},
+		{"default model, rejected key", "", 401, false, "/v1/key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			requests := fakeServer(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/v1/key" {
+					w.WriteHeader(tt.keyStatus)
+					_, _ = io.WriteString(w, `{"data":{"usage":0}}`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"data":[{"id":"`+listed+`"}]}`)
+			})
+			g, err := OpenRouter.New(llm.Config{APIKey: "sk-or-v1-fake", BaseURL: serverURL(t), Model: tt.model})
+			if err != nil {
+				t.Fatal(err)
+			}
+			st := g.Status(context.Background())
+			wantModel := firstNonEmpty(tt.model, "openrouter/free")
+			if st.Available != tt.want || st.Model != wantModel || !g.ValidModel(st.Model) {
+				t.Errorf("status = %+v, want available %v with %s", st, tt.want, wantModel)
+			}
+			var paths []string
+			for _, r := range requests() {
+				paths = append(paths, r.path)
+				if r.method != "GET" || r.header.Get("Authorization") != "Bearer sk-or-v1-fake" {
+					t.Errorf("request = %+v", r)
+				}
+			}
+			if got := strings.Join(paths, " "); got != tt.paths {
+				t.Errorf("paths = %q, want %q", got, tt.paths)
+			}
+		})
+	}
+}
+
 func TestOpenAIStatusRecipient(t *testing.T) {
 	tests := []struct{ name, baseURL, want string }{
 		{"OpenCode", OpenCodeBaseURL, "OpenCode"},
 		{"OpenAI-compatible", OpenCodeBaseURL, "OpenCode"},
+		{"OpenRouter", OpenRouterBaseURL, "OpenRouter"},
+		{"OpenAI-compatible", OpenRouterBaseURL, "OpenRouter"},
+		{"OpenRouter", "https://openrouter.ai.example/api/v1", "openrouter.ai.example"},
 		{"OpenCode", "https://proxy.example/v1", "proxy.example"},
 		{"OpenAI-compatible", "http://user:secret@localhost:11434/v1", "localhost:11434"},
 	}

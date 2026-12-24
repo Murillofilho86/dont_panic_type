@@ -24,8 +24,8 @@ test('each inserted character is reported once and the field is emptied', () => 
   const { field, typed, insert } = fakeField();
   insert('a');
   insert('bc');
-  insert('\n');
-  assert.deepEqual(typed, ['a', 'b', 'c']);
+  insert('\r\n');
+  assert.deepEqual(typed, ['a', 'b', 'c', '\n']);
   assert.equal(field.value, '');
 });
 

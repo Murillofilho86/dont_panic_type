@@ -43,6 +43,6 @@ export function preview(body, max = 140) {
   return chars.length > max ? `${chars.slice(0, max).join('').trimEnd()}...` : line;
 }
 
-const KINDS = { own: 'Own text', level: 'Free passage', topic: 'Topic passage', answer: 'Interview answer', drill: 'Drill' };
+const KINDS = { own: 'Own text', level: 'Free passage', topic: 'Topic passage', answer: 'Interview answer', drill: 'Drill', code: 'Code' };
 
 export const kindLabel = (kind) => KINDS[kind] ?? kind;

@@ -29,12 +29,24 @@ const MARKDOWN = [
 
 const apply = (rules, text) => rules.reduce((result, [from, to]) => result.replace(from, to), text);
 
+const toAscii = (text) => apply(REPLACEMENTS, apply(REPLACEMENTS, text).normalize('NFKD').replace(/\p{M}/gu, ''));
+
 // Returns one line of printable ASCII with single spaces, possibly empty.
 export function normalizeText(text) {
-  const ascii = apply(REPLACEMENTS, text).normalize('NFKD').replace(/\p{M}/gu, '');
-  return apply(MARKDOWN, apply(REPLACEMENTS, ascii))
+  return apply(MARKDOWN, toAscii(text))
     .replace(/\s+/g, ' ')
     .replace(/[^ -~]/g, '')
     .replace(/ {2,}/g, ' ')
     .trim();
+}
+
+// Returns lines of printable ASCII, possibly none. Everything that means something in
+// code stays: symbols, line breaks and indentation, with a tab as four spaces.
+export function normalizeCode(text) {
+  const lines = toAscii(text.replace(/\r\n?/g, '\n')).replace(/\t/g, '    ').split('\n')
+    .map((line) => line.replace(/[^ -~]/g, '').trimEnd())
+    .filter((line) => !/^\s*(```|~~~)/.test(line));
+  const indents = lines.filter(Boolean).map((line) => line.search(/\S/));
+  const common = Math.min(...indents);
+  return lines.map((line) => line.slice(common)).join('\n').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\n+$/g, '');
 }

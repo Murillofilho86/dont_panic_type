@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axis, byDate, chartModel, formatDate, formatDuration, nearestIndex, niceStep, sessionRow, stepIndex, totals, trendText,
+  axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
+  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
 } from '../js/progress.js';
 
 const session = (over = {}) => ({
@@ -15,14 +16,12 @@ test('sessions are sorted by date without changing the list', () => {
   assert.equal(list[0].title, 'b');
 });
 
-test('errors are added up, also for odd names and missing maps', () => {
-  const list = [
-    session({ keys: { p: 2, ' ': 1 }, words: JSON.parse('{"__proto__": 1}') }),
-    session({ keys: { p: 3 }, words: JSON.parse('{"__proto__": 2}') }),
-    session({ keys: null, words: undefined }),
-  ];
-  assert.deepEqual(totals(list, 'keys'), { p: 5, ' ': 1 });
-  assert.deepEqual(Object.entries(totals(list, 'words')), [['__proto__', 3]]);
+test('weak and slow keys say what they were compared with', () => {
+  assert.equal(weakKeyText({ name: 'p', typed: 134, missed: 12, score: 0.08 }), 'p: missed 9% (12 of 134)');
+  assert.equal(weakKeyText({ name: ' ', typed: 900, missed: 2 }), 'Space: missed <1% (2 of 900)');
+  assert.equal(slowKeyText({ name: 'q', ms: 540 }, 310), 'q: 540 ms, your average is 310 ms');
+  assert.equal(errorsText('the', 1), 'the: 1 error');
+  assert.equal(errorsText('the', 2), 'the: 2 errors');
 });
 
 test('axes use clean steps', () => {
@@ -87,8 +86,55 @@ test('the trend says which way it goes, and nothing without two weeks', () => {
 });
 
 test('a table row is readable, also with unknown values', () => {
-  assert.deepEqual(sessionRow(session()).slice(1), ['T', 'ABNT2', '40', '96%', '1:15']);
-  assert.equal(sessionRow(session({ layout: '' }))[2], '-');
+  assert.deepEqual(sessionRow(session()).slice(1), ['T', 'Full text', 'ABNT2', '40', '96%', '1:15']);
+  assert.equal(sessionRow(session({ layout: '', stage: 'full' }))[3], '-');
+  assert.equal(sessionRow(session({ stage: 'later' }))[2], 'later');
+  assert.deepEqual(sessionRow(session({ stage: 'letters', asked: 22, recalled: 18 })).slice(1),
+    ['T', 'First letters: 18 of 22 words', 'ABNT2', '-', '-', '1:15']);
+  assert.equal(sessionRow(session({ stage: 'gaps', asked: 3 }))[2], 'Gaps: 0 of 3 words'); // the server leaves zeros out
   assert.match(formatDate('2026-03-04T12:00:00Z'), /Mar 4, 2026/);
   assert.equal(formatDate('nonsense'), '-');
+});
+
+test('prose, code and drills are not compared', () => {
+  const list = [
+    session({ title: 'old' }),
+    session({ title: 'topic', kind: 'topic', level: 'beginner', stage: 'full' }),
+    session({ title: 'advanced', kind: 'builtin', level: 'advanced' }),
+    session({ title: 'code', kind: 'code', level: 'beginner' }),
+    session({ title: 'pasted code', kind: 'code', level: '' }),
+    session({ title: 'drill', kind: 'drill', level: 'beginner' }),
+    session({ title: 'recalled', kind: 'answer', level: 'beginner', stage: 'question' }),
+  ];
+  const titles = (scope) => counted(list, scope).map((s) => s.title);
+  assert.deepEqual(titles(''), ['old', 'topic', 'advanced']);
+  assert.deepEqual(titles('beginner'), ['topic']);
+  assert.deepEqual(titles('intermediate'), []);
+  assert.deepEqual(titles('code'), ['code', 'pasted code']);
+});
+
+test('Progress opens on the level of the latest counted session', () => {
+  const scopes = (...list) => latestScope(list.map((s) => session(s)));
+  assert.equal(scopes(), '');
+  assert.equal(scopes({}), '');
+  assert.equal(scopes({ level: 'beginner' }, { kind: 'own', level: '' }), '');
+  assert.equal(scopes({ level: 'beginner' }, { kind: 'drill', level: 'advanced' }), 'beginner');
+  assert.equal(scopes({ level: 'beginner' }, { kind: 'code', level: 'advanced' }), 'code');
+  assert.equal(scopes({ level: 'toString' }), '');
+});
+
+test('a check comes back on the same weekday, level by level', () => {
+  const at = (month, day, hour) => new Date(2026, month - 1, day, hour);
+  const list = [
+    session({ kind: 'check', level: 'beginner', date: at(12, 1, 9).toISOString() }),
+    session({ kind: 'check', level: 'beginner', date: at(12, 24, 22).toISOString(), wpm: 41 }),
+    session({ kind: 'topic', level: 'advanced', date: at(12, 26, 9).toISOString() }),
+  ];
+  assert.deepEqual(nextCheck(list, 'beginner', at(12, 24, 23)), at(12, 31, 0));
+  assert.deepEqual(nextCheck(list, 'beginner', at(12, 30, 23)), at(12, 31, 0));
+  assert.equal(nextCheck(list, 'beginner', at(12, 31, 0)), null);
+  assert.equal(nextCheck(list, 'advanced', at(12, 26, 10)), null, 'only checks count');
+  assert.equal(nextCheck([], 'beginner', at(12, 26, 10)), null);
+  assert.deepEqual(checksOf(list).map((s) => s.wpm), [41, 40]);
+  assert.deepEqual(checkRow(list[1]).slice(1), ['Beginner', '41', '96%']);
 });

@@ -70,12 +70,13 @@ func TestNewGenerator(t *testing.T) {
 		{"bad LLM_MODEL", "", map[string]string{"LLM_MODEL": "gpt-4"}, "LLM_MODEL"},
 		{"-model wins over LLM_MODEL", "claude-haiku-5-5", map[string]string{"LLM_MODEL": "gpt-4"}, ""},
 		{"model of another provider", "gpt-4", map[string]string{"LLM_PROVIDER": "opencode"}, ""},
+		{"OpenRouter model", "", map[string]string{"LLM_API_KEY": "sk-or-v1-fake", "LLM_MODEL": "vendor/model:free"}, ""},
 		{"unknown provider", "", map[string]string{"LLM_PROVIDER": "nope"}, "unknown LLM_PROVIDER"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, name := range []string{"LLM_API_KEY", "LLM_PROVIDER", "LLM_MODEL", "LLM_BASE_URL",
-				"ANTHROPIC_API_KEY", "OPENCODE_API_KEY"} {
+				"ANTHROPIC_API_KEY", "OPENCODE_API_KEY", "OPENROUTER_API_KEY"} {
 				t.Setenv(name, tt.env[name])
 			}
 			gen, err := newGenerator(tt.model)

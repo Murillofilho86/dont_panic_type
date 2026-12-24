@@ -2,34 +2,91 @@
 // User text is only inserted with textContent or value.
 import { initGenerate } from './generate-panel.js';
 import { resumeError } from './llm.js';
-import { cvCounter, cvError, isResumeFile, preview } from './logic.js';
+import { initLibrary } from './library-panel.js';
+import { cvCounter, cvError, isResumeFile } from './logic.js';
 import { LEVELS, pickPassage } from './passages.js';
+import { initToday } from './today-panel.js';
+import { planText } from './today.js';
 import { initReview } from './review-panel.js';
-import { describe, generatedEntry, upsert } from './review.js';
+import { generatedEntry, upsert } from './review.js';
 import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
 
 // startPractice opens the Practice screen with a text, of which only title and body
-// are required; it returns an error message or ''.
-export async function initTexts(api, availability, startPractice) {
+// are required, and startReview with a planned one; both return an error message or
+// ''. Returns refreshPlan(), which reads the interview plan again.
+export function initTexts(api, availability, { startPractice, startReview }) {
   const cv = byId('cv');
   const cvFields = byId('cv-fields');
   const cvStatus = byId('cv-status');
-  const library = byId('library');
   const libraryStatus = byId('library-status');
   let texts = [];
   let savedCv = null; // unknown until loaded
   let loaded = false;
   let lastPassage = '';
+  let report = { due: [], later: [], addPoints: [], daysLeft: null }; // the plan, as last read
+
+  const today = initToday(api, {
+    startReview,
+    startPractice,
+    addPoints({ id }) {
+      const text = texts.find((other) => other.id === id);
+      if (!text) return 'This text is no longer in the library.';
+      if (review.open(text)) review.focusPoints();
+      return '';
+    },
+    onChange: refreshPlan,
+    onText(saved) {
+      texts = upsert(texts, saved);
+      library.render(texts);
+    },
+  });
 
   const review = initReview(api, {
+    availability,
     startPractice,
     onSaved(saved) {
       texts = upsert(texts, saved);
-      renderLibrary();
+      renderLibrary('', saved);
+      refreshPlan(); // its title may be in Today
     },
   });
+
+  const library = initLibrary({
+    onDelete: deleteText,
+    onReview(text) {
+      if (review.open(text)) byId('review-heading').focus();
+    },
+    onPractice(text) {
+      const error = startPractice(text);
+      if (error) showStatus(libraryStatus, error, true);
+    },
+    onPlan: togglePlan,
+    planLine: (text) => planText(text.id, report),
+  });
+
+  async function refreshPlan() {
+    const next = await today();
+    if (!next) return; // it failed, and said so; what was shown stays
+    report = next;
+    library.render(texts);
+  }
+
+  async function togglePlan(text, button) {
+    button.disabled = true;
+    try {
+      texts = upsert(texts, await api.setPlan(text.id, !text.plan?.on));
+    } catch (error) {
+      button.disabled = false;
+      button.focus();
+      showStatus(libraryStatus, error.message, true);
+      return;
+    }
+    showStatus(libraryStatus, '');
+    await refreshPlan();
+    library.focusPlan(text.id);
+  }
 
   // Adds a generated text, already saved by the server, and opens it in Review.
   async function deliver(generated) {
@@ -39,9 +96,9 @@ export async function initTexts(api, availability, startPractice) {
     } catch {
       // the text itself is here, so it can still be reviewed
     }
-    saved ??= generatedEntry(generated);
+    saved ??= generatedEntry({ ...generated, created: new Date().toISOString() });
     texts = upsert(texts, saved);
-    renderLibrary();
+    renderLibrary('', saved);
     return review.receive(saved)
       ? 'Saved to the library and opened in Review.'
       : 'Saved to the library. Review has unsaved changes, so it was not replaced.';
@@ -55,44 +112,8 @@ export async function initTexts(api, availability, startPractice) {
     byId('cv-count').classList.toggle('over', over);
   }
 
-  function itemButton(label, name, onClick) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.setAttribute('aria-label', name);
-    button.addEventListener('click', () => onClick(button));
-    return button;
-  }
-
-  function libraryItem(text) {
-    const item = document.createElement('li');
-    const info = document.createElement('div');
-    info.className = 'library-text';
-    const title = document.createElement('h3');
-    title.textContent = text.title;
-    const kind = document.createElement('span');
-    kind.className = 'kind';
-    kind.textContent = describe(text);
-    const body = document.createElement('p');
-    body.textContent = preview(text.body);
-    info.append(title, kind, body);
-
-    item.append(
-      info,
-      itemButton('Delete', `Delete ${text.title}`, (button) => deleteText(text, button)),
-      itemButton('Review', `Review ${text.title}`, () => {
-        if (review.open(text)) byId('review-heading').focus();
-      }),
-      itemButton('Practice', `Practice ${text.title}`, () => {
-        const error = startPractice(text);
-        if (error) showStatus(libraryStatus, error, true);
-      }),
-    );
-    return item;
-  }
-
-  function renderLibrary(message = '') {
-    library.replaceChildren(...texts.map(libraryItem));
+  function renderLibrary(message = '', saved = null) {
+    library.render(texts, saved);
     // Before the first load the list is incomplete, so do not call it empty.
     const empty = loaded && texts.length === 0 ? 'Your library is empty.' : '';
     showStatus(libraryStatus, [message, empty].filter(Boolean).join(' '));
@@ -113,6 +134,7 @@ export async function initTexts(api, availability, startPractice) {
     review.forget(text.id);
     renderLibrary('Text deleted.');
     byId('library-heading').focus();
+    refreshPlan();
   }
 
   cv.addEventListener('input', () => {
@@ -165,23 +187,29 @@ export async function initTexts(api, availability, startPractice) {
     const level = byId('level').value;
     const passage = pickPassage(level, lastPassage);
     lastPassage = passage.title;
-    startPractice({ title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
+    startPractice({ kind: 'builtin', level, title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
   });
 
-  updateCount();
-  try {
-    const data = await api.getData();
-    // A text saved while loading may already be in the response.
-    const known = new Set((data.texts ?? []).map((text) => text.id));
-    texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
-    cv.value = data.cv ?? '';
-    savedCv = cv.value; // as the field holds it, with "\n" line breaks
-    loaded = true;
-    cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
-    updateCount();
-    renderLibrary();
-  } catch (error) {
-    showStatus(libraryStatus, `${error.message} Reload the page to try again.`, true);
-    showStatus(cvStatus, 'The saved résumé could not be loaded.', true);
+  async function load() {
+    try {
+      const data = await api.getData();
+      // A text saved while loading may already be in the response.
+      const known = new Set((data.texts ?? []).map((text) => text.id));
+      texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
+      cv.value = data.cv ?? '';
+      savedCv = cv.value; // as the field holds it, with "\n" line breaks
+      loaded = true;
+      cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
+      updateCount();
+      renderLibrary();
+      refreshPlan();
+    } catch (error) {
+      showStatus(libraryStatus, `${error.message} Reload the page to try again.`, true);
+      showStatus(cvStatus, 'The saved résumé could not be loaded.', true);
+    }
   }
+
+  updateCount();
+  load();
+  return refreshPlan;
 }

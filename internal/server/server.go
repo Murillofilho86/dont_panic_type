@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"dont-panic-type/internal/llm"
+	"dont-panic-type/internal/plan"
 	"dont-panic-type/internal/store"
 	"dont-panic-type/internal/system"
 )
@@ -57,6 +58,11 @@ func New(st *store.Store, static fs.FS, port int, layout func(context.Context) s
 	route("PUT", "/api/texts/{id}", a.putText)
 	route("DELETE", "/api/texts/{id}", a.deleteText)
 	route("POST", "/api/sessions", a.postSession)
+	route("PUT", "/api/sessions/spoken", a.putSpoken)
+	route("GET", "/api/today", a.getToday)
+	route("PUT", "/api/interview", a.putInterview)
+	route("PUT", "/api/texts/{id}/plan", a.putPlan)
+	route("PUT", "/api/texts/{id}/came-up", a.putCameUp)
 	route("GET", "/api/stats", a.getStats)
 	route("GET", "/api/status", a.getStatus)
 	route("POST", "/api/generate", a.generate)
@@ -138,9 +144,10 @@ func (a *api) postText(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) {
 		return
 	}
-	if !hasTitleAndBody(w, in) {
+	if !hasTitleAndBody(w, in) || !hasShortPoints(w, in.Points) {
 		return
 	}
+	in.Points = listLines(in.Points)
 	saved, err := a.store.AddText(in)
 	if err != nil {
 		storeError(w, r, err)
@@ -150,11 +157,20 @@ func (a *api) postText(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *api) putText(w http.ResponseWriter, r *http.Request) {
-	var in store.Text
-	if !readJSON(w, r, &in) || !hasTitleAndBody(w, in) {
+	var in struct {
+		store.Text
+		Points *string `json:"points"` // a pointer, so a missing field does not erase them
+	}
+	if !readJSON(w, r, &in) || !hasTitleAndBody(w, in.Text) {
 		return
 	}
-	saved, err := a.store.UpdateText(r.PathValue("id"), in.Title, in.Body)
+	if in.Points != nil {
+		if !hasShortPoints(w, *in.Points) {
+			return
+		}
+		*in.Points = listLines(*in.Points)
+	}
+	saved, err := a.store.UpdateText(r.PathValue("id"), in.Title, in.Body, in.Kind, in.Points)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
@@ -168,6 +184,14 @@ func (a *api) putText(w http.ResponseWriter, r *http.Request) {
 func hasTitleAndBody(w http.ResponseWriter, t store.Text) bool {
 	if strings.TrimSpace(t.Title) == "" || strings.TrimSpace(t.Body) == "" {
 		writeError(w, http.StatusBadRequest, "title and body are required")
+		return false
+	}
+	return true
+}
+
+func hasShortPoints(w http.ResponseWriter, points string) bool {
+	if utf8.RuneCountInString(points) > maxInput {
+		writeError(w, http.StatusBadRequest, "points are longer than 4000 characters")
 		return false
 	}
 	return true
@@ -196,12 +220,37 @@ func (a *api) postSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "date must be RFC3339")
 		return
 	}
-	saved, err := a.store.AddSession(in)
+	var review string
+	saved, err := a.store.AddSession(in, func(d *store.Data) { review = plan.Apply(d, in) })
 	if err != nil {
 		storeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, saved)
+	writeJSON(w, http.StatusCreated, struct {
+		store.Session
+		Review string `json:"review,omitempty"` // "passed" or "failed", if it was a review of the plan
+	}{saved, review})
+}
+
+// putSpoken adds to a session that its answer was then said aloud.
+func (a *api) putSpoken(w http.ResponseWriter, r *http.Request) {
+	var in store.Session
+	if !readJSON(w, r, &in) {
+		return
+	}
+	if in.Spoken < 1 || in.Spoken > 3600 || in.Natural < 0 || in.Natural > 5 {
+		writeError(w, http.StatusBadRequest, "spoken must be 1 to 3600 seconds, and natural 1 to 5")
+		return
+	}
+	err := a.store.Speak(in.Date, in.TextID, in.Spoken, in.Natural)
+	switch {
+	case errors.Is(err, store.ErrNoSession):
+		writeError(w, http.StatusNotFound, err.Error())
+	case err != nil:
+		storeError(w, r, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // readJSON decodes the request body into v, answering with an error if it cannot.

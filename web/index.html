@@ -24,7 +24,20 @@
 
   <main>
     <section id="page-texts" aria-label="Texts">
+      <section id="today" class="panel" aria-labelledby="today-heading" hidden>
+        <h2 id="today-heading">Today</h2>
+        <p id="today-summary"></p>
+        <ul id="today-due" class="library"></ul>
+        <ul id="today-points" class="library"></ul>
+        <fieldset id="came-up" hidden>
+          <legend>Which of these came up in the interview?</legend>
+          <div id="came-up-list"></div>
+        </fieldset>
+        <p id="today-status" class="status" role="status"></p>
+      </section>
+
       <div class="columns">
+        <div class="stacked">
         <section class="panel" aria-labelledby="builtin-heading">
           <h2 id="builtin-heading">Levels &amp; Topics</h2>
           <label for="level">Level</label>
@@ -37,6 +50,11 @@
             <button type="button" id="builtin-practice">Practice built-in passage</button>
           </div>
           <div class="stack">
+            <p id="check-note" class="note">The weekly check is always the same text, so its results show your progress.</p>
+            <button type="button" id="check-practice" aria-describedby="check-note check-next" disabled>Weekly check</button>
+            <p id="check-next" class="reason"></p>
+          </div>
+          <div class="stack">
             <label for="level-context">Context for generated texts (optional)</label>
             <input id="level-context" type="text" maxlength="4000" autocomplete="off" placeholder="A client meeting">
             <button type="button" id="free-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate free passage</button>
@@ -47,13 +65,59 @@
             <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
           </form>
           <div class="stack">
-            <p id="drill-note" class="note">A drill trains the keys and words with most errors in your last 20 sessions.
+            <p id="drill-note" class="note">A drill trains the keys and words you missed most in your last 20 sessions,
+              without code and drills.
               Only those are sent, never the texts you typed.</p>
             <button type="button" id="drill-generate" class="button-llm" aria-describedby="drill-note level-reason" disabled>Generate drill</button>
           </div>
           <p id="level-reason" class="reason"></p>
           <p class="running"><span id="level-status" class="status" role="status"></span> <span id="level-clock" class="clock" aria-hidden="true"></span></p>
         </section>
+
+        <section class="panel" aria-labelledby="code-heading">
+          <h2 id="code-heading">Code</h2>
+          <form id="code-form" novalidate>
+            <label for="code-language">Language</label>
+            <input id="code-language" type="text" autocomplete="off" list="code-languages" placeholder="Go">
+            <datalist id="code-languages">
+              <option value="Go"></option>
+              <option value="Python"></option>
+              <option value="JavaScript"></option>
+              <option value="TypeScript"></option>
+              <option value="Java"></option>
+              <option value="C#"></option>
+              <option value="C++"></option>
+              <option value="Rust"></option>
+              <option value="SQL"></option>
+              <option value="Bash"></option>
+            </datalist>
+            <label for="code-context">Context (optional)</label>
+            <input id="code-context" type="text" maxlength="4000" autocomplete="off" list="code-contexts" placeholder="LeetCode: two sum">
+            <datalist id="code-contexts">
+              <option value="LeetCode: arrays and hash maps"></option>
+              <option value="LeetCode: two pointers"></option>
+              <option value="LeetCode: trees and graphs"></option>
+              <option value="LeetCode: dynamic programming"></option>
+              <option value="Live coding interview"></option>
+              <option value="REST API handler"></option>
+              <option value="Unit tests"></option>
+            </datalist>
+            <label for="code-level">Code level</label>
+            <select id="code-level">
+              <option value="beginner">Beginner (about 8 lines)</option>
+              <option value="intermediate">Intermediate (about 15 lines)</option>
+              <option value="advanced">Advanced (about 30 lines)</option>
+            </select>
+            <p id="code-note" class="note">Press Enter at the end of each line. The indentation is typed for you.
+              To type a solution of your own, paste it in Review and tick Code.</p>
+            <div class="stack">
+              <button type="submit" id="code-generate" class="button-llm" aria-describedby="code-note code-reason" disabled>Generate code</button>
+            </div>
+          </form>
+          <p id="code-reason" class="reason"></p>
+          <p class="running"><span id="code-status" class="status" role="status"></span> <span id="code-clock" class="clock" aria-hidden="true"></span></p>
+        </section>
+        </div>
 
         <section class="panel" aria-labelledby="interview-heading">
           <h2 id="interview-heading">Interview</h2>
@@ -101,6 +165,13 @@
           </form>
           <p id="interview-reason" class="reason"></p>
           <p class="running"><span id="interview-status" class="status" role="status"></span> <span id="interview-clock" class="clock" aria-hidden="true"></span></p>
+          <form id="interview-form" class="stack" novalidate>
+            <label for="interview-date">Interview date (optional)</label>
+            <input id="interview-date" type="date" aria-describedby="interview-note">
+            <button type="submit">Save date</button>
+            <p id="interview-note" class="reason"></p>
+            <p id="interview-date-status" class="status" role="status"></p>
+          </form>
         </section>
 
         <form id="text-form" class="panel" aria-labelledby="review-heading" novalidate>
@@ -115,6 +186,15 @@
             <input id="text-title" type="text" autocomplete="off">
             <label for="text-body">Text</label>
             <textarea id="text-body" rows="10"></textarea>
+            <div id="points-row" class="stack">
+              <label for="text-points">Key points, one per line (optional)</label>
+              <textarea id="text-points" rows="5" aria-describedby="points-note"></textarea>
+              <button type="button" id="points-suggest" class="button-llm" aria-describedby="points-note points-reason" disabled>Suggest key points</button>
+              <p id="points-note" class="note">Suggesting sends the text to <span id="points-recipient">the configured LLM provider</span>.</p>
+              <p id="points-reason" class="reason"></p>
+              <p class="running"><span id="points-status" class="status" role="status"></span> <span id="points-clock" class="clock" aria-hidden="true"></span></p>
+            </div>
+            <label id="text-code-row" class="check"><input id="text-code" type="checkbox"> Code: keep the lines and the indentation</label>
             <div class="actions">
               <button type="button" id="text-practice">Practice</button>
               <button type="submit">Save</button>
@@ -128,7 +208,19 @@
       <section class="panel" aria-labelledby="library-heading">
         <h2 id="library-heading" tabindex="-1">Library</h2>
         <p id="library-status" class="status" role="status">Loading...</p>
-        <ul id="library" class="library"></ul>
+        <div id="library-tabs" class="tabs" role="tablist" aria-labelledby="library-heading" hidden></div>
+        <div id="library-pager" class="pager" hidden>
+          <label for="library-size">Texts per page</label>
+          <select id="library-size">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+          <span id="library-range" role="status"></span>
+          <button type="button" id="library-previous">Previous</button>
+          <button type="button" id="library-next">Next</button>
+        </div>
+        <div id="library" role="tabpanel" hidden><ul class="library"></ul></div>
       </section>
     </section>
 
@@ -144,24 +236,53 @@
         <h3 id="practice-title"></h3>
         <div class="toolbar">
           <dl class="metrics">
-            <div class="primary"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
-            <div><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
+            <div class="primary recall-only"><dt>Words recalled</dt><dd id="metric-recall"></dd></div>
+            <div class="primary typing-only"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
+            <div class="typing-only"><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
+            <div class="free-only"><dt>Time</dt><dd id="metric-time"></dd></div>
             <div><dt>Progress</dt><dd id="metric-progress"></dd></div>
             <div><dt>Errors</dt><dd id="metric-errors"></dd></div>
           </dl>
           <div class="settings">
-            <label for="layout">Layout</label>
-            <select id="layout" aria-describedby="layout-status">
+            <label for="stage">Text</label>
+            <select id="stage">
+              <option value="full">Full text</option>
+              <option value="gaps">Gaps</option>
+              <option value="letters">First letters</option>
+              <option value="points">Key points</option>
+              <option value="question">Question only</option>
+            </select>
+            <label for="layout" class="keys-only">Layout</label>
+            <select id="layout" class="keys-only" aria-describedby="layout-status">
               <option value="auto">Automatic</option>
               <option value="us">US</option>
               <option value="us-intl">US International</option>
               <option value="abnt2">ABNT2</option>
             </select>
-            <label class="check"><input id="hands-toggle" type="checkbox"> Hands</label>
+            <label class="check keys-only"><input id="hands-toggle" type="checkbox"> Hands</label>
           </div>
         </div>
 
         <p id="practice-question" class="practice-question" hidden></p>
+        <div id="free" hidden>
+          <ul id="free-points" aria-label="Key points"></ul>
+          <label for="free-input">Say it in your own words</label>
+          <textarea id="free-input" rows="9" aria-describedby="free-note" autocomplete="off" spellcheck="false"></textarea>
+          <p id="free-note" class="note">What you type here is not saved or sent anywhere.</p>
+          <button type="button" id="free-done">Done</button>
+          <p id="free-status" class="status" role="status"></p>
+        </div>
+
+        <section id="compare" class="panel" aria-labelledby="compare-heading" hidden>
+          <h2 id="compare-heading" tabindex="-1">Compare</h2>
+          <div class="compare">
+            <div><h3>You typed</h3><p id="compare-typed" class="comment"></p></div>
+            <div><h3>Saved answer</h3><p id="compare-answer" class="comment"></p></div>
+            <fieldset><legend>Tick the points you covered</legend><div id="compare-points"></div></fieldset>
+          </div>
+          <button type="button" id="compare-save">Save result</button>
+        </section>
+
         <div id="typing-area" class="typing-area blurred">
           <textarea id="typing-input" class="typing-input" aria-label="Type the practice text"
             aria-describedby="practice-question practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
@@ -188,11 +309,19 @@
         <section id="result" class="panel result" aria-labelledby="result-heading" hidden>
           <h2 id="result-heading" tabindex="-1">Result</h2>
           <dl class="metrics">
-            <div class="primary"><dt>WPM</dt><dd id="result-wpm"></dd></div>
-            <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
+            <div class="primary recall-only"><dt id="result-recall-label">Words recalled</dt><dd id="result-recall"></dd></div>
+            <div class="primary typing-only"><dt>WPM</dt><dd id="result-wpm"></dd></div>
+            <div class="typing-only"><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
             <div><dt>Time</dt><dd id="result-time"></dd></div>
           </dl>
-          <div class="weak">
+          <div id="result-recall-lists" class="weak recall-only">
+            <div>
+              <h3 id="result-missed-heading">Words that had to be shown</h3>
+              <ul id="result-missed"></ul>
+              <button type="button" id="repeat" hidden></button>
+            </div>
+          </div>
+          <div class="weak typing-only">
             <div>
               <h3>Weak keys</h3>
               <ul id="result-keys"></ul>
@@ -203,8 +332,26 @@
             </div>
           </div>
           <p id="result-status" class="status" role="status"></p>
+          <p id="result-plan" class="status" role="status"></p>
+          <button type="button" id="result-next" hidden></button>
           <button type="button" id="result-retry" hidden>Retry saving</button>
-          <div class="feedback">
+          <div id="speak" class="speak" hidden>
+            <h3>Now say it out loud</h3>
+            <p id="speak-guide"></p>
+            <p id="speak-clock" class="speak-clock"></p>
+            <button type="button" id="speak-start">Start speaking</button>
+            <p class="note">Nothing is recorded. Only the time and your rating are saved.</p>
+            <fieldset id="speak-rating" hidden>
+              <legend>How natural did it sound? 1 is recited, 5 is natural.</legend>
+              <label class="check"><input type="radio" name="natural" value="1"> 1</label>
+              <label class="check"><input type="radio" name="natural" value="2"> 2</label>
+              <label class="check"><input type="radio" name="natural" value="3"> 3</label>
+              <label class="check"><input type="radio" name="natural" value="4"> 4</label>
+              <label class="check"><input type="radio" name="natural" value="5"> 5</label>
+            </fieldset>
+            <p id="speak-status" class="status" role="status"></p>
+          </div>
+          <div class="feedback typing-only">
             <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>
             <p id="feedback-reason" class="reason"></p>
             <p class="running"><span id="feedback-status" class="status" role="status"></span> <span id="feedback-clock" class="clock" aria-hidden="true"></span></p>
@@ -221,16 +368,28 @@
         the end: your speed, accuracy and weak spots will show up here.</p>
 
       <div id="progress-content" hidden>
-        <h3>All sessions</h3>
+        <p class="filter">
+          <label for="progress-level">Show</label>
+          <select id="progress-level" aria-describedby="progress-level-note">
+            <option value="">All levels</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+            <option value="code">Code</option>
+          </select>
+          <span id="progress-level-note">“All levels” does not include code. Drills never count.</span>
+        </p>
         <dl class="metrics summary">
           <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
           <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>
           <div><dt>Average accuracy</dt><dd id="stats-accuracy"></dd></div>
-          <div><dt>Sessions</dt><dd id="stats-sessions"></dd></div>
-          <div><dt>Time typing</dt><dd id="stats-time"></dd></div>
+          <div><dt>All sessions</dt><dd id="stats-sessions"></dd></div>
+          <div><dt>Total time</dt><dd id="stats-time"></dd></div>
         </dl>
         <p id="stats-trend" class="trend" hidden></p>
 
+        <p id="progress-none" class="progress-empty" hidden>No sessions to compare here yet.</p>
+        <div id="progress-counted">
         <h3 id="chart-heading">WPM and accuracy, last 30 sessions</h3>
         <div id="chart" class="chart" tabindex="0" role="group" aria-labelledby="chart-heading" aria-describedby="chart-help">
           <svg id="chart-svg" width="100%" focusable="false" aria-hidden="true"></svg>
@@ -245,11 +404,29 @@
             <ul id="progress-keys"></ul>
           </div>
           <div>
+            <h3>Slow keys</h3>
+            <ul id="progress-slow"></ul>
+          </div>
+          <div>
             <h3>Weak words</h3>
             <ul id="progress-words"></ul>
           </div>
         </div>
-        <p class="weak-note">Errors added up over the last 30 sessions. To train them, <a href="#texts">generate a drill</a>.</p>
+        <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">generate a drill</a>.</p>
+        </div>
+
+        <table id="progress-checks" class="sessions checks" hidden>
+          <caption>Weekly checks, newest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Level</th>
+              <th scope="col">WPM</th>
+              <th scope="col">Accuracy</th>
+            </tr>
+          </thead>
+          <tbody id="check-rows"></tbody>
+        </table>
 
         <table class="sessions">
           <caption>All sessions, newest first</caption>
@@ -257,6 +434,7 @@
             <tr>
               <th scope="col">Date</th>
               <th scope="col">Text</th>
+              <th scope="col">Stage</th>
               <th scope="col">Layout</th>
               <th scope="col">WPM</th>
               <th scope="col">Accuracy</th>

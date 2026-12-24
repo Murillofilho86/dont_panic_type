@@ -104,6 +104,9 @@ body[data-page="texts"] main { max-width: 1320px; }
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
 .columns .panel { padding: 24px 20px; }
+/* Two panels in one column; the last one fills it. */
+.stacked { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.stacked .panel:last-child { flex: 1; }
 .columns h2 { text-align: center; }
 
 /* Panel: chamfered gold border (::after) with a fainter offset outer line (::before). */
@@ -128,7 +131,7 @@ body[data-page="texts"] main { max-width: 1320px; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 label { display: block; margin: 12px 0 4px; color: var(--bright-foreground); }
 
-input[type="text"], textarea, select {
+input[type="text"], input[type="date"], textarea, select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--muted);
@@ -171,6 +174,21 @@ button[type="submit"] { margin-top: 16px; }
 .status:empty { margin: 0; }
 .status.error { color: var(--red-ink); }
 
+.tabs { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 12px; border-bottom: 3px double var(--gold); }
+.tabs button {
+  margin: 0;
+  padding: 6px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--bright-foreground);
+}
+.tabs button:hover:enabled { background: none; color: var(--gold-ink); }
+.tabs button[aria-selected="true"] { border-bottom-color: var(--gold); color: var(--gold-ink); }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+.pager label, .pager select, .pager button { margin: 0; }
+.pager select { width: auto; padding-block: 4px; }
+.pager span { margin-left: auto; font-family: var(--font-mono); font-size: 0.9rem; }
 .library { margin: 0; padding: 0; list-style: none; }
 .library li {
   display: flex;
@@ -181,13 +199,20 @@ button[type="submit"] { margin-top: 16px; }
 }
 .library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .library-text p { margin: 4px 0 0; }
-.kind { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
+.library-text .plan { display: block; } /* its own line, when there is a plan */
+.details { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
 
 /* LLM actions, their progress and why they are off. */
 .stack { display: flex; flex-direction: column; margin-top: 12px; }
 .stack button { margin-top: 8px; }
 .columns select { width: 100%; margin: 0; }
 .columns button { padding-inline: 12px; }
+#today { margin-bottom: 24px; }
+#today h2 { text-align: center; }
+#today-summary { text-align: center; }
+#came-up legend { color: var(--bright-foreground); }
+#came-up .check { margin: 8px 0 0; }
+#interview-form { margin-top: 24px; padding-top: 8px; border-top: 3px double var(--muted); }
 #cv-form { margin-bottom: 8px; padding-bottom: 16px; border-bottom: 3px double var(--muted); }
 .reason { margin: 12px 0 0; color: var(--yellow-ink); font-size: 0.9rem; }
 .reason:empty, .comment:empty { margin: 0; }
@@ -222,6 +247,7 @@ button[type="submit"] { margin-top: 16px; }
 .pending { margin-top: 12px; padding: 12px; border: 1px solid var(--yellow); overflow-wrap: anywhere; }
 .pending p { margin: 0 0 8px; color: var(--yellow-ink); }
 #text-form .actions { margin-top: 16px; }
+#text-body.code { white-space: pre; overflow-x: auto; }
 #text-form button[type="submit"] { margin-top: 0; }
 .feedback { margin-top: 20px; text-align: center; }
 .comment { max-width: 70ch; margin: 12px auto 0; color: var(--bright-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -239,12 +265,35 @@ body[data-page="practice"] .nav { flex-basis: 100%; margin-top: 0; padding: 0; }
 }
 body[data-page="practice"] main { padding-block: 8px; }
 
+.recall .typing-only, #practice-session:not(.recall) .recall-only { display: none; }
+/* A stage typed freely has a clock instead of the typing numbers and the keyboard. */
+#practice-session:not(.free) .free-only, .free .toolbar .metrics > div:not(.free-only),
+.free .keys-only, .free .below-text { display: none; }
+#free label { display: block; margin-top: 12px; }
+#free textarea { width: 100%; }
+#free-points { margin: 0; color: var(--gold-ink); }
+#free-done, #compare-save { display: block; margin: 12px auto 0; }
+.compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 12px; }
+@media (max-width: 899px) {
+  .compare { grid-template-columns: minmax(0, 1fr); }
+}
+.compare fieldset { min-width: 0; }
+.compare h3, .compare legend { margin: 0; color: var(--bright-foreground); font-size: 1rem; font-weight: 700; }
+.compare .check { margin-top: 12px; overflow-wrap: anywhere; }
+.compare .check input { flex: none; }
+.speak { margin-top: 20px; text-align: center; }
+.speak p { margin: 8px 0 0; }
+.speak-clock { color: var(--gold-ink); font: 1.7rem/1.25 var(--font-display); }
+.speak button { margin-top: 8px; }
+.speak fieldset { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 12px; }
+.speak legend { margin: 0 auto 8px; }
+.concealed { visibility: hidden; }
 #practice-title { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; margin-bottom: 6px; }
 .settings { display: flex; align-items: center; gap: 10px; }
 .settings label { margin: 0; }
 .settings select { margin-right: 10px; padding-block: 4px; }
-.settings .check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 32px; margin: 0; text-align: center; }
 .metrics dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
@@ -281,6 +330,10 @@ body[data-page="practice"] main { padding-block: 8px; }
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Smaller than prose, to show more lines of code in about the same height. */
+.practice-text.code { max-height: calc(5 * 1.5em + 16px); font-size: 18px; line-height: 1.5; }
+.practice-text .line-end.cursor::before { content: "Enter"; padding: 0 6px; font: 0.8em var(--font-ui); }
+.practice-text .secret { color: var(--accent-ink); } /* unlike an underscore of the text */
 .practice-text .correct { color: var(--green-ink); }
 .practice-text .corrected { color: var(--yellow-ink); text-decoration: underline dotted; }
 .practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent-ink); }
@@ -306,6 +359,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 
 @media (min-height: 860px) {
   .practice-text { max-height: calc(5 * 1.9em + 16px); }
+  .practice-text.code { max-height: calc(12 * 1.5em + 16px); }
 }
 .below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
 .below-text p { margin: 0; }
@@ -369,11 +423,16 @@ body[data-page="practice"] main { padding-block: 8px; }
 .weak { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px; }
 .weak ul { margin: 8px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .result .status { text-align: center; }
-#result-retry { display: block; margin: 12px auto 0; }
+#result-retry, #result-next { display: block; margin: 12px auto 0; }
+#result-plan:empty { margin: 0; }
 
 /* Progress screen. Each plot has one series and one axis; gold marks the primary metric. */
 #progress-heading { text-align: center; }
 .progress-empty { text-align: center; }
+.filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 12px 0 20px; }
+.filter label, .filter select { margin: 0; }
+.filter select { width: auto; padding-block: 4px; }
+.filter span { font-size: 0.85rem; }
 .summary { gap: 16px 48px; margin: 12px 0 24px; }
 .trend { margin: -12px 0 24px; text-align: center; }
 .chart { position: relative; margin: 12px 0 24px; }
@@ -410,7 +469,9 @@ body[data-page="practice"] main { padding-block: 8px; }
 .sessions caption { margin-bottom: 4px; color: var(--bright-foreground); font-weight: 700; text-align: left; }
 .sessions th, .sessions td { padding: 6px 8px; border-bottom: 1px solid var(--muted); text-align: left; vertical-align: top; }
 .sessions th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }
-.sessions th:nth-child(n+4), .sessions td:nth-child(n+4) { text-align: right; }
+.sessions th:nth-child(n+5), .sessions td:nth-child(n+5) { text-align: right; }
+.checks { margin-bottom: 24px; }
+.checks th:nth-child(n+3), .checks td:nth-child(n+3) { text-align: right; }
 .sessions td { font-family: var(--font-mono); }
 .sessions td:nth-child(2) { font-family: var(--font-ui); overflow-wrap: anywhere; }
 

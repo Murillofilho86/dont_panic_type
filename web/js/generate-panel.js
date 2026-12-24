@@ -16,6 +16,13 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       context: byId('level-context'),
       buttons: [byId('free-generate'), byId('topic-generate'), byId('drill-generate')],
     },
+    code: {
+      status: byId('code-status'),
+      clock: byId('code-clock'),
+      reason: byId('code-reason'),
+      context: byId('code-context'),
+      buttons: [byId('code-generate')],
+    },
     interview: {
       status: byId('interview-status'),
       clock: byId('interview-clock'),
@@ -93,6 +100,13 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
     event.preventDefault();
     passage(columns.level, byId('topic-generate'), {
       kind: 'topic', input: byId('topic').value, level: byId('level').value, message: 'Writing a passage...',
+    });
+  });
+
+  byId('code-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    passage(columns.code, byId('code-generate'), {
+      kind: 'code', input: byId('code-language').value, level: byId('code-level').value, message: 'Writing code...',
     });
   });
 

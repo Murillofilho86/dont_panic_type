@@ -24,7 +24,8 @@ import (
 func TestMain(m *testing.M) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") || strings.HasPrefix(name, "OPENCODE_") {
+		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") || strings.HasPrefix(name, "OPENCODE_") ||
+			strings.HasPrefix(name, "OPENROUTER_") {
 			os.Unsetenv(name)
 		}
 	}
@@ -122,6 +123,9 @@ func TestGeneratePracticeTexts(t *testing.T) {
 		{"answer with a context", `{"kind":"answer","level":"intermediate","input":"Why Go?","context":" HR interview "}`,
 			store.Text{Title: "Answer: Why Go?", Kind: "answer", Level: "intermediate", Input: "Why Go?", Context: "HR interview"},
 			"", []string{"<context>\nHR interview\n</context>"}, true},
+		{"code", `{"kind":"code","level":"beginner","input":"Go","context":"LeetCode: two sum"}`,
+			store.Text{Title: "Code: Go, LeetCode: two sum", Kind: "code", Level: "beginner", Input: "Go", Context: "LeetCode: two sum"},
+			"", []string{"<language>\nGo\n</language>", "two sum", "About 8 lines"}, false},
 		{"level with a context", `{"kind":"level","level":"beginner","context":"A client meeting"}`,
 			store.Text{Title: "Free passage (beginner)", Kind: "level", Level: "beginner", Context: "A client meeting"},
 			"", []string{"<context>\nA client meeting\n</context>"}, false},
@@ -135,7 +139,12 @@ func TestGeneratePracticeTexts(t *testing.T) {
 				t.Fatalf("got %d %v", status, out)
 			}
 			tt.want.ID, tt.want.Body = out["id"], "Generated text."
-			if texts := data(t, st).Texts; len(texts) != 1 || texts[0] != tt.want {
+			texts := data(t, st).Texts
+			if len(texts) != 1 {
+				t.Fatalf("stored = %#v", texts)
+			}
+			tt.want.Created = texts[0].Created // checked in the store tests
+			if texts[0] != tt.want {
 				t.Errorf("stored = %#v, want %#v", texts, tt.want)
 			}
 			if gen.model != tt.model {
@@ -164,6 +173,9 @@ func TestGenerateNotSaved(t *testing.T) {
 	}{
 		{"questions", `{"kind":"questions","input":"SRE"}`, "1. Why Go?\n\n 2) Why us?\n- Why now?\n* Why?\n3 years: what changed?",
 			"Why Go?\nWhy us?\nWhy now?\nWhy?\n3 years: what changed?", "MY-RESUME", ""},
+		{"points", `{"kind":"points","input":"I led the team.","context":"HR interview"}`, "- Led the team\n\n2. Shipped on time",
+			"Led the team\nShipped on time", "<text>\nI led the team.\n</text>", "HR interview"},
+		{"points never get the résumé", `{"kind":"points","input":"I led."}`, "Led", "Led", "Use only what the text says", "MY-RESUME"},
 		{"questions without role", `{"kind":"questions"}`, "Q?", "Q?", "best fits", "<context>"},
 		{"questions with a context", `{"kind":"questions","context":"HR interview"}`, "Q?", "Q?", "<context>\nHR interview\n</context>", ""},
 		{"feedback ignores a context", `{"kind":"feedback","input":"{}","context":"HR interview"}`, "Ok.", "Ok.", "typing instructor", "HR interview"},
@@ -192,6 +204,33 @@ func TestGenerateNotSaved(t *testing.T) {
 	}
 }
 
+func TestCodeOnly(t *testing.T) {
+	code := "func f() {\n\treturn\n}"
+	tests := []struct{ name, text, want string }{
+		{"plain", code, code},
+		{"fenced", "```go\n" + code + "\n```", code},
+		{"with an introduction", "Here it is:\n\n```go\r\n" + code + "\n```\nIt returns.\n```\nother\n```", code},
+		{"indentation of the first line", "```\n  a\n  b\n```", "  a\n  b"},
+		{"empty block", "```\n\n```", "```\n\n```"},
+		{"backquotes inside", "const q = `a`", "const q = `a`"},
+	}
+	for _, tt := range tests {
+		if got := codeOnly(tt.text); got != tt.want {
+			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		}
+	}
+
+	// Code needs no résumé, and is saved without the fences.
+	req, st := newGenHandler(t, &fakeGen{text: "```go\n" + code + "\n```"}, "")
+	status, out := req("POST", "/api/generate", `{"kind":"code","level":"beginner","input":"Go"}`)
+	if status != 200 || out["text"] != code {
+		t.Fatalf("got %d %v", status, out)
+	}
+	if texts := data(t, st).Texts; len(texts) != 1 || texts[0].Body != code || texts[0].Title != "Code: Go" {
+		t.Errorf("stored = %#v", texts)
+	}
+}
+
 func TestGenerateRejects(t *testing.T) {
 	tests := []struct {
 		name, cv, body string
@@ -202,7 +241,9 @@ func TestGenerateRejects(t *testing.T) {
 		{"level without level", "cv", `{"kind":"level"}`},
 		{"unknown level", "cv", `{"kind":"topic","level":"expert","input":"x"}`},
 		{"topic without input", "cv", `{"kind":"topic","level":"beginner","input":"  "}`},
+		{"code without a language", "cv", `{"kind":"code","level":"beginner","input":" "}`},
 		{"answer without input", "cv", `{"kind":"answer","level":"beginner"}`},
+		{"points without a text", "cv", `{"kind":"points","input":" "}`},
 		{"input too long", "cv", `{"kind":"topic","level":"beginner","input":"` + strings.Repeat("a", 4001) + `"}`},
 		{"context too long", "cv", `{"kind":"level","level":"beginner","context":"` + strings.Repeat("a", 4001) + `"}`},
 		{"answer without résumé", "", `{"kind":"answer","level":"beginner","input":"Why?"}`},
@@ -268,7 +309,7 @@ func TestPutText(t *testing.T) {
 		{"empty body", saved.ID, `{"title":"T","body":""}`, 400},
 		{"not JSON", saved.ID, `{`, 400},
 	}
-	want := store.Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "beginner", Input: "Why?"}
+	want := store.Text{ID: saved.ID, Title: "T2", Kind: "answer", Body: "B2", Level: "beginner", Input: "Why?", Created: saved.Created}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			status, out := req("PUT", "/api/texts/"+tt.id, tt.body)

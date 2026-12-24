@@ -1,6 +1,6 @@
 BIN := bin/dont-panic-type
 
-.PHONY: build run test e2e
+.PHONY: build run test e2e screenshots
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o $(BIN) ./cmd/dont-panic-type
@@ -16,3 +16,7 @@ test:
 
 e2e:
 	go test -tags e2e ./e2e/...
+
+# The pictures of docs/MANUAL.md, taken from the app with invented data.
+screenshots:
+	SCREENSHOTS=$(CURDIR)/docs/images go test -tags e2e -count=1 -run TestScreenshots ./e2e/

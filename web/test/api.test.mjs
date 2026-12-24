@@ -31,7 +31,7 @@ test('saveCv sends the header and accepts 204', async () => {
 test('saveText posts an own text and returns the saved object', async () => {
   const saved = { id: '1', title: 'T', kind: 'own', body: 'B' };
   const { api, calls } = fakeApi(201, saved);
-  assert.deepEqual(await api.saveText('T', 'B'), saved);
+  assert.deepEqual(await api.saveText('T', 'B', 'own'), saved);
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
   assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', kind: 'own', body: 'B' });
@@ -81,6 +81,35 @@ test('getStats reads the summary of the sessions', async () => {
   const { api, calls } = fakeApi(200, { sessions: 2, trend: null });
   assert.deepEqual(await api.getStats(), { sessions: 2, trend: null });
   assert.deepEqual(calls, [{ path: '/api/stats', method: 'GET', headers: {} }]);
+  await api.getStats('code');
+  assert.equal(calls[1].path, '/api/stats?level=code');
+});
+
+test('key points and the time said aloud are sent', async () => {
+  const { api, calls } = fakeApi(200, {});
+  await api.saveText('T', 'B', 'own', 'One');
+  await api.updateText('a', 'T', 'B', 'own', '');
+  await api.saveSpoken({ date: 'd', textId: 'a', spoken: 75, natural: 0 });
+  assert.deepEqual(calls.map(({ path, method, body }) => [method, path, JSON.parse(body)]), [
+    ['POST', '/api/texts', { title: 'T', kind: 'own', body: 'B', points: 'One' }],
+    ['PUT', '/api/texts/a', { title: 'T', body: 'B', kind: 'own', points: '' }],
+    ['PUT', '/api/sessions/spoken', { date: 'd', textId: 'a', spoken: 75, natural: 0 }],
+  ]);
+});
+
+test('the plan is read and changed', async () => {
+  const { api, calls } = fakeApi(200, {});
+  await api.getToday();
+  await api.saveInterview('2027-01-05');
+  await api.setPlan('a/b', true);
+  await api.setCameUp('a', false);
+  assert.deepEqual(calls.map(({ path, method, body }) => [method, path, body && JSON.parse(body)]), [
+    ['GET', '/api/today', undefined],
+    ['PUT', '/api/interview', { interviewDate: '2027-01-05' }],
+    ['PUT', '/api/texts/a%2Fb/plan', { on: true }],
+    ['PUT', '/api/texts/a/came-up', { cameUp: false }],
+  ]);
+  assert.ok(calls.slice(1).every((call) => call.headers['X-Dont-Panic-Type'] === '1'));
 });
 
 test('getStatus asks whether the LLM is available', async () => {
@@ -106,13 +135,13 @@ test('generate reports the server error', async () => {
   await assert.rejects(api.generate('level', '', 'advanced'), { message: 'generation timed out' });
 });
 
-test('updateText puts title and body on the same entry', async () => {
+test('updateText puts title, body and kind on the same entry', async () => {
   const { api, calls } = fakeApi(200, { id: 'a/b' });
-  await api.updateText('a/b', 'T', 'B');
+  await api.updateText('a/b', 'T', 'B', 'code');
   assert.equal(calls[0].path, '/api/texts/a%2Fb');
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
-  assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B' });
+  assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B', kind: 'code' });
 });
 
 test('getTheme reads the theme colors', async () => {

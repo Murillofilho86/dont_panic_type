@@ -12,10 +12,15 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 )
 
-// ErrNotFound is returned when no text has the requested id.
-var ErrNotFound = errors.New("text not found")
+// ErrNotFound is returned when no text has the requested id, and ErrNoSession when
+// no session matches.
+var (
+	ErrNotFound  = errors.New("text not found")
+	ErrNoSession = errors.New("session not found")
+)
 
 // Text is a practice text saved in the library.
 type Text struct {
@@ -26,25 +31,57 @@ type Text struct {
 	Level   string `json:"level,omitempty"`   // set on generated texts
 	Input   string `json:"input,omitempty"`   // topic or question of a generated text
 	Context string `json:"context,omitempty"` // what a generated text is for, if given
+	Created string `json:"created,omitempty"` // RFC3339; empty on texts older than this field
+	Points  string `json:"points,omitempty"`  // key points to say, one per line
+	CameUp  bool   `json:"cameUp,omitempty"`  // the interview asked about it
+	Plan    Plan   `json:"plan,omitzero"`
 }
 
-// Session is the result of one typing session.
+// Plan is where a text is in the interview plan (SPEC 3.6). The day it is due is
+// calculated from it, and never saved.
+type Plan struct {
+	On     bool   `json:"on,omitempty"`
+	Passed int    `json:"passed,omitempty"` // stages passed
+	Last   string `json:"last,omitempty"`   // YYYY-MM-DD of the last review
+	Retry  bool   `json:"retry,omitempty"`  // that review was not passed
+}
+
+// Session is the result of one typing session. Sessions of older versions have
+// none of TextID, Kind, Level, Stage and KeyStats.
 type Session struct {
-	Date     string         `json:"date"`
-	Title    string         `json:"title"`
-	Layout   string         `json:"layout"`
-	WPM      float64        `json:"wpm"`
-	Accuracy float64        `json:"accuracy"`
-	Seconds  float64        `json:"seconds"`
-	Keys     map[string]int `json:"keys"`
-	Words    map[string]int `json:"words"`
+	Date     string             `json:"date"`
+	Title    string             `json:"title"`
+	TextID   string             `json:"textId,omitempty"` // empty if the text is not in the library
+	Kind     string             `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
+	Level    string             `json:"level,omitempty"`
+	Stage    string             `json:"stage,omitempty"`    // how much of the text was visible; empty means "full"
+	Asked    int                `json:"asked,omitempty"`    // hidden words, or key points, to recall
+	Recalled int                `json:"recalled,omitempty"` // those recalled
+	Spoken   int                `json:"spoken,omitempty"`   // seconds the answer was then said aloud
+	Natural  int                `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
+	Layout   string             `json:"layout"`
+	WPM      float64            `json:"wpm"`
+	Accuracy float64            `json:"accuracy"`
+	Seconds  float64            `json:"seconds"`
+	Keys     map[string]int     `json:"keys"`
+	Words    map[string]int     `json:"words"`
+	KeyStats map[string]KeyStat `json:"keyStats,omitempty"`
+}
+
+// KeyStat is how one expected character went in a session (SPEC 2.6).
+type KeyStat struct {
+	Typed  int     `json:"typed"`  // times it came up
+	Missed int     `json:"missed"` // times its first try was wrong
+	MS     float64 `json:"ms"`     // total time of the timed strokes
+	Timed  int     `json:"timed"`
 }
 
 // Data is the content of the data file.
 type Data struct {
-	CV       string    `json:"cv"`
-	Texts    []Text    `json:"texts"`
-	Sessions []Session `json:"sessions"`
+	CV            string    `json:"cv"`
+	InterviewDate string    `json:"interviewDate,omitempty"` // YYYY-MM-DD
+	Texts         []Text    `json:"texts"`
+	Sessions      []Session `json:"sessions"`
 }
 
 // Store reads and writes the data file. It is safe for concurrent use.
@@ -101,6 +138,14 @@ func (s *Store) SetCV(cv string) error {
 	})
 }
 
+// SetInterviewDate sets the date of the interview, or removes it if empty.
+func (s *Store) SetInterviewDate(date string) error {
+	return s.update(func(d *Data) error {
+		d.InterviewDate = date
+		return nil
+	})
+}
+
 // AddText saves a text under a new id and returns it.
 func (s *Store) AddText(t Text) (Text, error) {
 	id := make([]byte, 8)
@@ -108,6 +153,7 @@ func (s *Store) AddText(t Text) (Text, error) {
 		return Text{}, err
 	}
 	t.ID = hex.EncodeToString(id)
+	t.Created = time.Now().Format(time.RFC3339)
 	err := s.update(func(d *Data) error {
 		d.Texts = append(d.Texts, t)
 		return nil
@@ -115,15 +161,30 @@ func (s *Store) AddText(t Text) (Text, error) {
 	return t, err
 }
 
-// UpdateText replaces the title and body of a text and returns it as stored.
-func (s *Store) UpdateText(id, title, body string) (Text, error) {
+// UpdateText replaces the title and body of a text and returns it as stored. kind
+// says whether a text of the user is prose or code. It is ignored if empty, and on
+// generated texts, which are the ones with a level. Nil points keep those saved.
+func (s *Store) UpdateText(id, title, body, kind string, points *string) (Text, error) {
+	return s.EditText(id, func(t *Text) {
+		t.Title, t.Body = title, body
+		if points != nil {
+			t.Points = *points
+		}
+		if kind != "" && t.Level == "" {
+			t.Kind = kind
+		}
+	})
+}
+
+// EditText applies change to the text with this id and returns it as stored.
+func (s *Store) EditText(id string, change func(*Text)) (Text, error) {
 	var saved Text
 	err := s.update(func(d *Data) error {
 		i := slices.IndexFunc(d.Texts, func(t Text) bool { return t.ID == id })
 		if i < 0 {
 			return ErrNotFound
 		}
-		d.Texts[i].Title, d.Texts[i].Body = title, body
+		change(&d.Texts[i])
 		saved = d.Texts[i]
 		return nil
 	})
@@ -142,8 +203,23 @@ func (s *Store) DeleteText(id string) error {
 	})
 }
 
-// AddSession appends a session result and returns it as stored.
-func (s *Store) AddSession(session Session) (Session, error) {
+// Speak records that the answer of a session was said aloud: for how long, and how
+// natural it sounded, or 0 if not rated. A session is known by its date and text.
+func (s *Store) Speak(date, textID string, seconds, natural int) error {
+	return s.update(func(d *Data) error {
+		for i := len(d.Sessions) - 1; i >= 0; i-- {
+			if d.Sessions[i].Date == date && d.Sessions[i].TextID == textID {
+				d.Sessions[i].Spoken, d.Sessions[i].Natural = seconds, natural
+				return nil
+			}
+		}
+		return ErrNoSession
+	})
+}
+
+// AddSession appends a session result and returns it as stored. also changes the
+// rest of the data in the same write.
+func (s *Store) AddSession(session Session, also ...func(*Data)) (Session, error) {
 	if session.Keys == nil {
 		session.Keys = map[string]int{}
 	}
@@ -152,6 +228,9 @@ func (s *Store) AddSession(session Session) (Session, error) {
 	}
 	err := s.update(func(d *Data) error {
 		d.Sessions = append(d.Sessions, session)
+		for _, change := range also {
+			change(d)
+		}
 		return nil
 	})
 	return session, err

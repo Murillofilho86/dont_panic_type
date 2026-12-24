@@ -107,7 +107,8 @@ func cleanEnv(environ []string) []string {
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
 		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") ||
-			strings.HasPrefix(name, "OPENCODE_") || strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
+			strings.HasPrefix(name, "OPENCODE_") || strings.HasPrefix(name, "OPENROUTER_") ||
+			strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
 			continue
 		}
 		out = append(out, kv)
@@ -281,7 +282,8 @@ func TestAPIAndPersistence(t *testing.T) {
 	a.do(t, "PUT", "/api/cv", `{"cv":"`+strings.Repeat("a", 1<<20)+`"}`, 413)
 
 	var saved, gone struct {
-		ID string `json:"id"`
+		ID      string `json:"id"`
+		Created string `json:"created"`
 	}
 	for _, v := range []any{&saved, &gone} {
 		body := a.do(t, "POST", "/api/texts", `{"title":"T","kind":"own","body":"B"}`, 201)
@@ -295,12 +297,15 @@ func TestAPIAndPersistence(t *testing.T) {
 
 	session := `{"date":"2026-01-02T03:04:05Z","title":"T","layout":"abnt2","wpm":42.5,` +
 		`"accuracy":96.1,"seconds":120,"keys":{"p":3},"words":{"example":2}}`
-	a.do(t, "POST", "/api/sessions", session, 201)
+	a.do(t, "POST", "/api/sessions", session, 201) // as an older version would
+	full := strings.Replace(session, `"layout"`, `"textId":"t1","kind":"topic","level":"beginner","stage":"gaps","asked":22,"recalled":18,"layout"`, 1)
+	full = strings.TrimSuffix(full, "}") + `,"keyStats":{"p":{"typed":9,"missed":3,"ms":1810,"timed":4}}}`
+	a.do(t, "POST", "/api/sessions", full, 201)
 	a.do(t, "POST", "/api/sessions", `{"date":"yesterday"}`, 400)
 	a.do(t, "GET", "/api/unknown", "", 404)
 
-	want := `{"cv":"` + secret + `","texts":[{"id":"` + saved.ID + `","title":"T","kind":"own","body":"B"}],` +
-		`"sessions":[` + session + `]}` + "\n"
+	want := `{"cv":"` + secret + `","texts":[{"id":"` + saved.ID + `","title":"T","kind":"own","body":"B","created":"` + saved.Created + `"}],` +
+		`"sessions":[` + session + `,` + full + `]}` + "\n"
 	if got := a.do(t, "GET", "/api/data", "", 200); got != want {
 		t.Errorf("data = %s\nwant %s", got, want)
 	}

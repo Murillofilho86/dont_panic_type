@@ -1,31 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describe, entryOf, generatedEntry, isDirty, newEntry, questionOf, savePlan, upsert } from '../js/review.js';
+import {
+  describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, pageOf, pageWith, questionOf, savePlan, tidyBody,
+  upsert,
+} from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
+const draft = (title, body, kind = 'own') => ({ title, body, kind });
 
 test('an opened text is clean until it is edited', () => {
   const entry = entryOf({ ...saved, title: 'Two\r\nlines', body: 'a\r\nb\rc' });
   assert.equal(entry.title, 'Twolines'); // what an input shows
   assert.equal(entry.body, 'a\nb\nc'); // what a textarea holds
   assert.equal(entry.id, '1');
-  assert.equal(isDirty(entry, 'Twolines', 'a\nb\nc'), false);
-  assert.equal(isDirty(entry, 'Twolines', 'a\nb'), true);
-  assert.equal(isDirty(entry, 'Other', 'a\nb\nc'), true);
-  assert.equal(isDirty(newEntry(), '', ''), false);
-  assert.equal(isDirty(newEntry(), '', 'x'), true);
+  assert.equal(isDirty(entry, draft('Twolines', 'a\nb\nc', 'topic')), false);
+  assert.equal(isDirty(entry, draft('Twolines', 'a\nb', 'topic')), true);
+  assert.equal(isDirty(entry, draft('Other', 'a\nb\nc', 'topic')), true);
+  assert.equal(isDirty(newEntry(), draft('', '')), false);
+  assert.equal(isDirty(newEntry(), draft('', 'x')), true);
 });
 
 test('saving creates a new text once and then updates the same entry', () => {
-  assert.equal(savePlan(newEntry(), 'T', 'B', false), 'create');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly high.', false), 'update');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', false), 'none');
+  assert.equal(savePlan(newEntry(), draft('T', 'B'), false), 'create');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly high.', 'topic'), false), 'update');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly.', 'topic'), false), 'none');
 });
 
 test('practising updates an edited entry and never adds one', () => {
-  assert.equal(savePlan(newEntry(), 'T', 'B', true), 'none');
-  assert.equal(savePlan(saved, 'Bees!', 'Bees fly.', true), 'update');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', true), 'none');
+  assert.equal(savePlan(newEntry(), draft('T', 'B'), true), 'none');
+  assert.equal(savePlan(saved, draft('Bees!', 'Bees fly.', 'topic'), true), 'update');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly.', 'topic'), true), 'none');
 });
 
 test('upsert replaces by id and never copies', () => {
@@ -37,8 +41,8 @@ test('upsert replaces by id and never copies', () => {
 });
 
 test('a generated text has a title even without the library', () => {
-  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', text: 'Body' }),
-    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', title: 'Bees', body: 'Body' });
+  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', created: 'now', text: 'Body' }),
+    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', created: 'now', title: 'Bees', body: 'Body' });
   assert.equal(generatedEntry({ id: '9', kind: 'level', level: 'advanced', input: '', text: 'B' }).title, 'Free passage');
 });
 
@@ -55,4 +59,50 @@ test('describe shows kind, level and context', () => {
   assert.equal(describe(saved), 'Topic passage · Beginner');
   assert.equal(describe({ kind: 'own', level: '' }), 'Own text');
   assert.equal(describe({ kind: 'own' }), 'Own text');
+});
+
+test('the library is grouped by kind, newest first, without empty groups', () => {
+  const text = (id, kind) => ({ id, kind });
+  const texts = [text('1', 'own'), text('2', 'answer'), text('3', 'code'), text('4', 'answer'), text('5', 'odd'), text('6', '')];
+  assert.deepEqual(groupTexts(texts).map((g) => [g.title, g.texts.map((t) => t.id).join()]), [
+    ['Interview answers', '4,2'], ['Code', '3'], ['Own texts', '6,1'], ['odd', '5'],
+  ]);
+  assert.equal(texts[0].id, '1', 'the list is not changed');
+  assert.deepEqual(groupTexts([]), []);
+});
+
+test('details show level, context and date, as far as they are known', () => {
+  assert.match(details({ level: 'beginner', context: 'HR interview', created: '2026-03-04T12:00:00Z' }),
+    /^Beginner · HR interview · Mar 4, 2026, /);
+  assert.equal(details({ level: 'beginner' }), 'Beginner');
+  assert.equal(details({}), '');
+});
+
+test('an own text can switch between prose and code, a generated one cannot', () => {
+  const own = entryOf({ id: '1', kind: '', title: 'T', body: 'B' }); // as in old files
+  assert.equal(own.kind, 'own');
+  assert.ok(isOwn(own) && isOwn(newEntry()) && !isOwn(saved));
+  assert.equal(savePlan(own, draft('T', 'B', 'code'), true), 'update');
+  assert.equal(savePlan(own, draft('T', 'B', 'own'), true), 'none');
+  assert.equal(isDirty(newEntry(), draft('', '', 'code')), false, 'an empty text is not worth keeping');
+});
+
+test('code is saved with the indentation of its first line', () => {
+  assert.equal(tidyBody({ kind: 'code', body: '\n  \n    if a:\n        b\n  \n' }), '    if a:\n        b');
+  assert.equal(tidyBody({ kind: 'code', body: '  a' }), '  a');
+  assert.equal(tidyBody({ kind: 'own', body: '\n  Some text. \n' }), 'Some text.');
+});
+
+test('texts are shown in pages, and a page past the end becomes the last one', () => {
+  const items = Array.from({ length: 23 }, (_, i) => ({ id: String(i) }));
+  const first = pageOf(items, 0, 10);
+  assert.deepEqual([first.items.length, first.pages, first.range], [10, 3, '1-10 of 23']);
+  const last = pageOf(items, 9, 10);
+  assert.deepEqual([last.items[0].id, last.page, last.range], ['20', 2, '21-23 of 23']);
+  assert.equal(pageOf(items, 0, 50).pages, 1);
+  assert.equal(pageOf(items.slice(0, 20), 2, 10).page, 1);
+  assert.deepEqual(pageOf([], 0, 10).items, []);
+  assert.equal(pageWith(items, '9', 10), 0);
+  assert.equal(pageWith(items, '10', 10), 1);
+  assert.equal(pageWith(items, 'gone', 10), 0);
 });

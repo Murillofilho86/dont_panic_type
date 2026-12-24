@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
@@ -14,12 +15,15 @@ import (
 )
 
 const (
-	maxInput = 4000 // characters of a topic, question or role, and of a context
+	maxInput = 4000 // characters of a topic, question, role or language, and of a context
 	maxTitle = 40   // characters of the input repeated in a title
 )
 
 // listMarker matches "1.", "2)", "-" and "*" at the start of a line.
 var listMarker = regexp.MustCompile(`^(\d{1,2}[.)]|[-*])\s+`)
+
+// fence matches a markdown code block, which models add even when told not to.
+var fence = regexp.MustCompile("(?s)(?:^|\n)[ \t]*```[^\n]*\n(.*?)\n[ \t]*```")
 
 type generateRequest struct {
 	Kind    string `json:"kind"`
@@ -51,7 +55,8 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if in.Kind != "feedback" { // the instructor gets the metrics only
+	// The instructor gets the metrics only, and key points come from the text alone.
+	if in.Kind != "feedback" && in.Kind != "points" {
 		prompt = prompt.WithContext(in.Context)
 	}
 
@@ -68,9 +73,12 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if in.Kind == "code" {
+		text = codeOnly(text)
+	}
 	switch in.Kind {
-	case "questions":
-		writeJSON(w, http.StatusOK, map[string]string{"text": questionLines(text)})
+	case "questions", "points": // shown to the user, who saves what they keep
+		writeJSON(w, http.StatusOK, map[string]string{"text": listLines(text)})
 	case "feedback":
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	default:
@@ -97,11 +105,11 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		return prompt, errors.New("model is not a valid id for the configured LLM provider")
 	}
 	switch in.Kind {
-	case "level", "topic", "answer", "drill":
+	case "level", "topic", "answer", "code", "drill":
 		if !llm.ValidLevel(in.Level) {
 			return prompt, errors.New("level must be beginner, intermediate or advanced")
 		}
-	case "questions":
+	case "questions", "points":
 	case "feedback":
 		var m llm.Metrics
 		if err := json.Unmarshal([]byte(in.Input), &m); err != nil || !m.Valid() {
@@ -109,7 +117,7 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		}
 		return llm.FeedbackPrompt(m), nil
 	default:
-		return prompt, errors.New("kind must be level, topic, answer, drill, questions or feedback")
+		return prompt, errors.New("kind must be level, topic, answer, code, drill, questions, points or feedback")
 	}
 
 	if in.Kind == "level" {
@@ -125,48 +133,56 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 	if in.Input == "" && in.Kind != "questions" {
 		return prompt, errors.New("input is required")
 	}
-	if strings.TrimSpace(cv) == "" && in.Kind != "topic" {
+	if strings.TrimSpace(cv) == "" && (in.Kind == "answer" || in.Kind == "questions") {
 		return prompt, errors.New("save your résumé first")
 	}
 	switch in.Kind {
 	case "topic":
 		return llm.TopicPrompt(in.Level, in.Input), nil
+	case "code":
+		return llm.CodePrompt(in.Level, in.Input), nil
 	case "answer":
 		return llm.AnswerPrompt(in.Level, in.Input, cv), nil
+	case "points":
+		return llm.PointsPrompt(in.Input), nil
 	}
 	return llm.QuestionsPrompt(in.Input, cv), nil
 }
 
 const (
-	drillSessions = 20 // the latest sessions say what is weak now
-	drillKeys     = 8
-	drillWords    = 5
-	maxKeyLen     = 8  // characters of a key name
-	maxWordLen    = 30 // characters of a word
+	drillKeys  = 8
+	drillWords = 5
+	maxKeyLen  = 8  // characters of a key name
+	maxWordLen = 30 // characters of a word
 )
 
-// drillPrompt aims a passage at the keys and words that cost most errors in the
-// latest sessions. The server reads them from the saved data and ignores the
-// input of the request, which has none. in.Input becomes the focus, so the
-// library can show it. Sessions are written by the client, so anything that is
-// not a plain printable name is dropped before it reaches the prompt.
+// drillPrompt aims a passage at the keys and words missed most in the latest
+// counted sessions of prose, ranked as on the Progress screen. The server reads
+// them from the saved data and ignores the input of the request, which has none.
+// in.Input becomes the focus, so the library can show it. Sessions are written by
+// the client, so anything that is not a plain printable name is dropped before it
+// reaches the prompt.
 func drillPrompt(in *generateRequest, sessions []store.Session) (llm.Prompt, error) {
-	recent := stats.Recent(sessions, drillSessions)
-	keys := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Keys }), drillKeys, func(n string) bool { return drillName(n, maxKeyLen) })
-	words := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Words }), drillWords, func(n string) bool { return drillName(n, maxWordLen) })
-	if len(keys) == 0 && len(words) == 0 {
+	recent := stats.Recent(sessions, "")
+	weakKeys := stats.WeakKeys(recent, drillKeys, func(n string) bool { return drillName(n, maxKeyLen) })
+	weakWords := stats.WeakWords(recent, drillWords, func(n string) bool { return drillName(n, maxWordLen) })
+	if len(weakKeys) == 0 && len(weakWords) == 0 {
 		return llm.Prompt{}, errors.New("no typing errors are saved yet: finish a session with mistakes first")
 	}
-	focus := keys
-	if len(focus) == 0 {
-		focus = words
+	var names []string
+	keys, words := map[string]int{}, map[string]int{}
+	for _, k := range weakKeys {
+		names = append(names, k.Name)
+		keys[k.Name] = max(1, int(math.Round(k.Score*100)))
 	}
-	names := make([]string, len(focus))
-	for i, w := range focus {
-		names[i] = w.Name
+	for _, w := range weakWords {
+		if len(weakKeys) == 0 {
+			names = append(names, w.Name)
+		}
+		words[w.Name] = w.Errors
 	}
 	in.Input = strings.Join(names, " ")
-	return llm.DrillPrompt(in.Level, weakMap(keys), weakMap(words)), nil
+	return llm.DrillPrompt(in.Level, keys, words), nil
 }
 
 // drillName accepts a key or word of printable ASCII, without spaces, of up to
@@ -184,17 +200,13 @@ func drillName(name string, maxLen int) bool {
 	return true
 }
 
-func weakMap(w []stats.Weak) map[string]int {
-	m := make(map[string]int, len(w))
-	for _, e := range w {
-		m[e.Name] = e.Errors
-	}
-	return m
-}
-
 // title names a generated practice text in the library.
 func title(in generateRequest) string {
-	name := []rune(strings.Join(strings.Fields(in.Input), " "))
+	about := in.Input
+	if in.Kind == "code" && in.Context != "" { // the language alone would name every text alike
+		about += ", " + in.Context
+	}
+	name := []rune(strings.Join(strings.Fields(about), " "))
 	if len(name) > maxTitle {
 		name = append(name[:maxTitle], '.', '.', '.')
 	}
@@ -203,14 +215,26 @@ func title(in generateRequest) string {
 		return "Topic: " + string(name)
 	case "answer":
 		return "Answer: " + string(name)
+	case "code":
+		return "Code: " + string(name)
 	case "drill":
 		return "Drill: " + string(name)
 	}
 	return "Free passage (" + in.Level + ")"
 }
 
-// questionLines keeps one question per line, without blank lines, numbers or bullets.
-func questionLines(text string) string {
+// codeOnly returns the first code block of text, or all of it if there is none.
+func codeOnly(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	if m := fence.FindStringSubmatch(text); m != nil && strings.TrimSpace(m[1]) != "" {
+		text = m[1]
+	}
+	return strings.Trim(text, "\n")
+}
+
+// listLines keeps one question or key point per line, without blank lines, numbers
+// or bullets.
+func listLines(text string) string {
 	var lines []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(listMarker.ReplaceAllString(strings.TrimSpace(line), ""))

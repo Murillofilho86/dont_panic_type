@@ -10,7 +10,7 @@ export function captureTyping(field, onChar) {
     const { value } = field;
     field.value = '';
     for (const char of value) {
-      if (char !== '\n' && char !== '\r') onChar(char); // texts have no line breaks
+      if (char !== '\r') onChar(char);
     }
   }
 

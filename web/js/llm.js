@@ -6,8 +6,10 @@ export const INPUT_LIMIT = 4000;
 
 const MISSING_INPUT = {
   topic: 'Enter a topic.',
+  code: 'Enter a programming language.',
   questions: 'Enter the target role.',
   answer: 'Type a question or pick a suggested one.',
+  points: 'Write or generate the text first.',
 };
 
 // Returns an error message, or ''. A free passage takes no input.

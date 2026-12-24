@@ -53,7 +53,8 @@ export function initKeyboard() {
 
   function highlight() {
     for (const element of keys.querySelectorAll('.next')) element.classList.remove('next');
-    for (const code of [target?.code, target?.shift?.code]) {
+    const lower = target?.code === 'Enter' ? 'EnterLower' : ''; // the other half of the ISO key
+    for (const code of [target?.code, lower, target?.shift?.code]) {
       elements.get(code)?.classList.add('next');
     }
     drawHands();

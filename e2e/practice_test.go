@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,14 +17,28 @@ import (
 )
 
 type session struct {
-	Date     string         `json:"date"`
-	Title    string         `json:"title"`
-	Layout   string         `json:"layout"`
-	WPM      float64        `json:"wpm"`
-	Accuracy float64        `json:"accuracy"`
-	Seconds  float64        `json:"seconds"`
-	Keys     map[string]int `json:"keys"`
-	Words    map[string]int `json:"words"`
+	Date     string             `json:"date"`
+	Title    string             `json:"title"`
+	TextID   string             `json:"textId,omitempty"`
+	Kind     string             `json:"kind,omitempty"`
+	Level    string             `json:"level,omitempty"`
+	Stage    string             `json:"stage,omitempty"`
+	Asked    int                `json:"asked,omitempty"`
+	Recalled int                `json:"recalled,omitempty"`
+	Layout   string             `json:"layout"`
+	WPM      float64            `json:"wpm"`
+	Accuracy float64            `json:"accuracy"`
+	Seconds  float64            `json:"seconds"`
+	Keys     map[string]int     `json:"keys"`
+	Words    map[string]int     `json:"words"`
+	KeyStats map[string]keyStat `json:"keyStats,omitempty"`
+}
+
+type keyStat struct {
+	Typed  int     `json:"typed"`
+	Missed int     `json:"missed"`
+	MS     float64 `json:"ms"`
+	Timed  int     `json:"timed"`
 }
 
 func sessions(t *testing.T, xdg string) []session {
@@ -107,17 +122,18 @@ func (b *browser) practising(title string) {
 
 // run is the expected session, computed from SPEC 3.3 independently of the UI.
 type run struct {
-	text          string
-	pos, correct  int
-	errors        int
-	ms            float64
-	started       bool
-	keys, words   map[string]int
-	missedAtStart map[int]bool
+	text         string
+	pos, correct int
+	errors       int
+	ms           float64
+	started      bool
+	keys, words  map[string]int
+	stats        map[string]keyStat
+	missed       map[int]bool // positions whose first try was wrong
 }
 
 func newRun(text string) *run {
-	return &run{text: text, keys: map[string]int{}, words: map[string]int{}, missedAtStart: map[int]bool{}}
+	return &run{text: text, keys: map[string]int{}, words: map[string]int{}, stats: map[string]keyStat{}, missed: map[int]bool{}}
 }
 
 func word(text string, pos int) string {
@@ -142,15 +158,32 @@ func (r *run) key(char byte, gap float64) {
 		r.ms += math.Min(gap, 5000)
 	}
 	r.started = true
-	if char == r.text[r.pos] {
+	name := string(r.text[r.pos])
+	stat := r.stats[name]
+	switch {
+	case char == r.text[r.pos]:
+		stat.Typed++
+		if gap <= 2000 && r.pos > 0 && !r.missed[r.pos] && !r.missed[r.pos-1] && !startsWord(r.text, r.pos) {
+			stat.Timed++
+			stat.MS += gap
+		}
 		r.pos++
 		r.correct++
-		return
+	case !r.missed[r.pos]: // more wrong keys at a position are the same mistake
+		stat.Missed++
+		r.errors++
+		r.keys[name]++
+		r.words[word(r.text, r.pos)]++
+		r.missed[r.pos] = true
 	}
-	r.errors++
-	r.keys[string(r.text[r.pos])]++
-	r.words[word(r.text, r.pos)]++
-	r.missedAtStart[r.pos] = true
+	r.stats[name] = stat
+}
+
+// startsWord says whether the character after the first one starts a word.
+func startsWord(text string, pos int) bool {
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	before := text[pos-1]
+	return before == ' ' || strings.IndexByte(letters, text[pos]) >= 0 && strings.IndexByte(letters+"'", before) < 0
 }
 
 func (r *run) wpm() float64      { return (float64(r.correct) / 5) / (r.ms / 60000) }
@@ -162,9 +195,10 @@ func num(x float64) string       { return strconv.FormatFloat(x, 'f', -1, 64) }
 func (r *run) check(t *testing.T, got session, title, layout string) {
 	t.Helper()
 	want := session{
-		Date: got.Date, Title: title, Layout: layout,
+		Date: got.Date, Title: title, Layout: layout, Stage: "full",
+		TextID: got.TextID, Kind: got.Kind, Level: got.Level, // see practised
 		WPM: round1(r.wpm()), Accuracy: floor1(r.accuracy()), Seconds: round1(r.ms / 1000),
-		Keys: r.keys, Words: r.words,
+		Keys: r.keys, Words: r.words, KeyStats: r.stats,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("session = %+v\nwant %+v", got, want)
@@ -223,6 +257,160 @@ func (b *browser) question(want string) {
 		"the title gives way to the question")
 }
 
+// tab chooses the tab of the library that starts with name.
+func (b *browser) tab(name string) {
+	b.t.Helper()
+	b.eval(fmt.Sprintf(`[...document.querySelectorAll('#library-tabs button')].find((t) => t.textContent.startsWith(%q)).click()`, name), nil)
+}
+
+const chosenTab = `document.querySelector('#library-tabs [aria-selected="true"]').textContent`
+
+func seedTexts(t *testing.T, xdg, texts string) {
+	t.Helper()
+	dir := filepath.Join(xdg, "dont-panic-type")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "data.json"), []byte(`{"texts":[`+texts+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLibraryTabs(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	const created = "2026-03-04T12:00:00Z"
+	// Oldest first, as the server saves them. The first one is from before the dates.
+	seedTexts(t, xdg, `
+		{"id":"1","title":"Old answer","kind":"answer","body":"b","level":"beginner"},
+		{"id":"2","title":"Bees","kind":"topic","body":"b","level":"advanced","created":"`+created+`"},
+		{"id":"3","title":"New answer","kind":"answer","body":"b","level":"beginner","context":"HR","created":"`+created+`"}`)
+	a := open(t, b, xdg)
+	b.libraryCount(3)
+	check := func(tabs, chosen string, items ...string) {
+		t.Helper()
+		if got := b.value(`[...document.querySelectorAll('#library-tabs button')].map((t) => t.textContent).join(', ')`); got != tabs {
+			t.Errorf("tabs = %q, want %q", got, tabs)
+		}
+		if got := b.value(chosenTab); got != chosen {
+			t.Errorf("chosen tab = %q, want %q", got, chosen)
+		}
+		got := b.list(`[...document.querySelectorAll('#library li')].map((li) =>
+			li.querySelector('h3').textContent + ' [' + li.querySelector('.details').textContent + ']')`)
+		if !slices.Equal(got, items) {
+			t.Errorf("texts = %q, want %q", got, items)
+		}
+		b.check(`document.getElementById('library').getAttribute('aria-labelledby') ===
+			document.querySelector('#library-tabs [aria-selected="true"]').id`, "the list is named by its tab")
+		b.check(`[...document.querySelectorAll('#library-tabs button')].every((t) =>
+			t.tabIndex === (t.getAttribute('aria-selected') === 'true' ? 0 : -1))`, "Tab reaches the chosen tab only")
+	}
+	date := b.value(`new Date('` + created + `').toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })`)
+	const both = "Interview answers (2), Topic passages (1)"
+	answers := []string{"New answer [Beginner · HR · " + date + "]", "Old answer [Beginner]"}
+	bees := "Bees [Advanced · " + date + "]"
+	check(both, "Interview answers (2)", answers...)
+	b.check(`document.getElementById('library-pager').hidden`, "few texts need no pages")
+	b.checkWidth("Library with tabs")
+
+	b.tab("Topic")
+	check(both, "Topic passages (1)", bees)
+	b.check(`document.activeElement.textContent === 'Topic passages (1)'`, "the tab keeps the focus")
+	b.press("ArrowLeft", "", 37, 0)
+	check(both, "Interview answers (2)", answers...)
+	b.press("End", "", 35, 0)
+	check(both, "Topic passages (1)", bees)
+
+	// The last text of a tab takes the tab with it; a new one opens its own, with a date.
+	b.click(`#library button[aria-label="Delete Bees"]`)
+	b.status("library-status", "Text deleted.")
+	check("Interview answers (2)", "Interview answers (2)", answers...)
+	b.fill("text-title", "Mine")
+	b.fill("text-body", "own words")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Saved to the library.")
+	if got := b.value(chosenTab); got != "Own texts (1)" {
+		t.Errorf("after saving, the tab is %q", got)
+	}
+	if got := b.text("#library .details"); !strings.Contains(got, strconv.Itoa(time.Now().Year())) {
+		t.Errorf("details = %q", got)
+	}
+	b.noErrors()
+	a.stop()
+}
+
+func TestLibraryPages(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	texts := `{"id":"a","title":"Answer","kind":"answer","body":"b","level":"beginner"}`
+	for i := 1; i <= 21; i++ {
+		texts += fmt.Sprintf(`,{"id":"c%d","title":"C%d","kind":"code","body":"x = %d"}`, i, i, i)
+	}
+	seedTexts(t, xdg, texts)
+	a := open(t, b, xdg)
+	b.libraryCount(22)
+	const pager = `document.getElementById('library-pager')`
+	check := func(texts, from, to string, previous, next bool) {
+		t.Helper()
+		if got := b.text("#library-range"); got != texts {
+			t.Errorf("range = %q, want %q", got, texts)
+		}
+		titles := b.list(`[...document.querySelectorAll('#library h3')].map((h) => h.textContent)`)
+		if len(titles) == 0 || titles[0] != from || titles[len(titles)-1] != to {
+			t.Errorf("texts = %q, want %s to %s", titles, from, to)
+		}
+		b.check(fmt.Sprintf(`document.getElementById('library-previous').disabled === %v &&
+			document.getElementById('library-next').disabled === %v`, !previous, !next), texts+": buttons")
+	}
+	size := func(n string) {
+		t.Helper()
+		b.eval(`{ const e = document.getElementById('library-size'); e.value = '`+n+`';
+			e.dispatchEvent(new Event('change', { bubbles: true })); }`, nil)
+	}
+
+	b.check(pager+`.hidden`, "one answer needs no pages")
+	b.tab("Code")
+	b.check(`[...document.getElementById('library-size').options].map((o) => o.value).join() === '10,25,50'`, "sizes")
+	check("1-10 of 21", "C21", "C12", false, true)
+	b.checkWidth("Library with pages")
+	b.eval(`document.getElementById('library-next').focus()`, nil)
+	b.click("#library-next")
+	check("11-20 of 21", "C11", "C2", true, true)
+
+	// Saving an edited text stays on its page.
+	b.click(`#library button[aria-label="Review C5"]`)
+	b.fill("text-title", "C5 edited")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Changes saved.")
+	check("11-20 of 21", "C11", "C2", true, true)
+
+	b.eval(`document.getElementById('library-next').focus()`, nil)
+	b.click("#library-next")
+	check("21-21 of 21", "C1", "C1", true, false)
+	b.check(`document.activeElement.id === 'library-previous'`, "the focus is not lost at the last page")
+
+	// Deleting the only text of the last page goes back one page.
+	b.click(`#library button[aria-label="Delete C1"]`)
+	b.status("library-status", "Text deleted.")
+	check("11-20 of 20", "C11", "C2", true, false)
+
+	// The size applies to every tab, and is remembered.
+	size("25")
+	check("1-20 of 20", "C21", "C2", false, false)
+	b.reload()
+	b.libraryCount(21)
+	b.tab("Code")
+	check("1-20 of 20", "C21", "C2", false, false)
+	b.check(`document.getElementById('library-size').value === '25'`, "the size is remembered")
+	size("10")
+	b.click("#library-next")
+	b.tab("Interview")
+	b.tab("Code")
+	check("1-10 of 20", "C21", "C12", false, true)
+	b.noErrors()
+	a.stop()
+}
+
 func TestPracticeQuestion(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
@@ -245,12 +433,13 @@ func TestPracticeQuestion(t *testing.T) {
 	fromLibrary := func(title string) {
 		t.Helper()
 		b.click(`a[data-page="texts"]`)
+		b.tab(map[string]string{"Answer": "Interview", "Bees": "Topic"}[title])
 		b.click(`#library button[aria-label="Practice ` + title + `"]`)
 		b.practising(title)
 	}
 
 	// From the library: the whole question, inert, and the keyboard still fits.
-	b.wait(`document.querySelectorAll('#library li').length === 2`)
+	b.libraryCount(2)
 	fromLibrary("Answer")
 	b.question("Question: " + long)
 	b.check(`!document.querySelector('#practice-question img')`, "the question is inert")
@@ -274,6 +463,7 @@ func TestPracticeQuestion(t *testing.T) {
 
 	// From Review, also with an edit that is saved first.
 	b.click(`a[data-page="texts"]`)
+	b.tab("Interview")
 	b.click(`#library button[aria-label="Review Answer"]`)
 	b.fill("text-body", "A shorter answer.")
 	b.click("#text-practice")
@@ -441,6 +631,8 @@ func TestPractice(t *testing.T) {
 		t.Fatalf("sessions = %+v", got)
 	}
 	r.check(t, got[1], title, "us")
+	own[0].practised(t, "", "own", "")
+	got[1].practised(t, "", "builtin", "advanced")
 	b.check(`document.querySelector('#practice-text span').className === 'corrected'`, "corrected error is marked")
 	b.check(`document.activeElement.id === 'result-heading'`, "the result gets the focus")
 	if got := b.text("#result-wpm"); got != num(math.Round(round1(r.wpm()))) {

@@ -5,12 +5,13 @@ package e2e_test
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 )
 
-const llmButtons = `['free-generate','topic-generate','drill-generate','questions-generate','answer-generate']`
+const llmButtons = `['free-generate','topic-generate','drill-generate','code-generate','questions-generate','answer-generate']`
 
 // openEnv starts the app with env and loads it once the LLM status is known.
 func openEnv(t *testing.T, b *browser, xdg string, env []string) *app {
@@ -36,7 +37,8 @@ func (b *browser) has(id, want string) {
 
 func (b *browser) libraryCount(n int) {
 	b.t.Helper()
-	b.wait(fmt.Sprintf(`document.querySelectorAll('#library li').length === %d`, n))
+	b.wait(fmt.Sprintf(`[...document.querySelectorAll('#library-tabs button')]
+		.reduce((sum, tab) => sum + Number(tab.textContent.match(/\((\d+)\)$/)[1]), 0) === %d`, n))
 }
 
 // expected drops the console entries of the responses a test provokes.
@@ -58,7 +60,7 @@ func TestBrowserWithoutClaude(t *testing.T) {
 	a := openEnv(t, b, xdg, []string{"ANTHROPIC_BASE_URL=" + f.url})
 
 	b.disabled(true)
-	for _, id := range []string{"level-reason", "interview-reason"} {
+	for _, id := range []string{"level-reason", "code-reason", "interview-reason"} {
 		b.has(id, f.host()+" is not available with the model "+defaultModel)
 		b.check(`document.getElementById('`+id+`').checkVisibility()`, "the reason is shown")
 	}
@@ -106,6 +108,9 @@ func TestBrowserNamesAnotherProvider(t *testing.T) {
 	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=opencode"})
 	b.has("cv-note", "is sent to OpenCode during generation")
 	b.has("interview-reason", "OpenCode is not available")
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openrouter"})
+	b.has("cv-note", "is sent to OpenRouter during generation")
+	b.has("interview-reason", "OpenRouter is not available with the model openrouter/free")
 	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openai", "LLM_MODEL=m",
 		"LLM_BASE_URL=http://a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example/v1"})
 	b.has("cv-note", "is sent to a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example during")
@@ -151,7 +156,7 @@ func TestBrowserContext(t *testing.T) {
 	b.status("interview-status", "Saved to the library and opened in Review.")
 	sent("HR interview")
 	b.has("review-state", "Interview answer · Intermediate · HR interview. Saved in the library.")
-	b.check(`document.querySelector('#library .kind').textContent === 'Interview answer · Intermediate · HR interview'`,
+	b.check(`document.querySelector('#library .details').textContent.startsWith('Intermediate · HR interview · ')`,
 		"the library tells the interviews apart")
 	if got := a.do(t, "GET", "/api/data", "", 200); !strings.Contains(got, `"context":"HR interview"`) {
 		t.Errorf("the context is not saved: %s", got)
@@ -175,6 +180,199 @@ func TestBrowserContext(t *testing.T) {
 	a.private(t)
 }
 
+func TestBrowserCode(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	f := newClaude(t)
+	a := openEnv(t, b, xdg, f.signedIn())
+
+	// A language is required, a résumé is not.
+	b.click("#code-generate")
+	b.has("code-status", "Error: Enter a programming language.")
+	b.fill("code-language", "Go")
+	b.fill("code-context", "LeetCode: two sum")
+	source := "// <b>Sum</b> of *all* values\nfunc sum(v []int) int {\n\ttotal := 0\n\n\tfor _, n := range v {\n\t\ttotal += n\n\t}\n\treturn total\n}"
+	f.answer(text("```go\n" + source + "\n```"))
+	b.click("#code-generate")
+	b.status("code-status", "Saved to the library and opened in Review.")
+	b.has("review-state", "Code · Beginner · LeetCode: two sum. Saved in the library.")
+	if got := a.texts(t); len(got) != 1 || got[0].Title != "Code: Go, LeetCode: two sum" || got[0].Kind != "code" ||
+		got[0].Body != source || got[0].Input != "Go" {
+		t.Errorf("library = %+v", got)
+	}
+	r := f.last(t)
+	if !strings.Contains(r.user(), "<language>\nGo\n</language>") || strings.Contains(r.user(), "<resume>") {
+		t.Errorf("user message = %s", r.user())
+	}
+
+	// Lines, symbols and indentation are shown as they are.
+	b.click("#text-practice")
+	b.practising("Code: Go, LeetCode: two sum")
+	shown := strings.ReplaceAll(source, "\t", "    ")
+	if got := b.text("#practice-text"); got != shown {
+		t.Errorf("practice text = %q, want %q", got, shown)
+	}
+	b.check(`!document.querySelector('#practice-text b')`, "the code is inert")
+
+	// Each line ends with a real Enter, and the indentation is passed.
+	enter := func() { b.t.Helper(); b.press("Enter", "\r", 13, 0) }
+	b.clock()
+	b.eval(`window.fakeNow += 1000`, nil)
+	lines := strings.Split(source, "\n")
+	b.typeText(lines[0])
+	const next = `[...document.querySelectorAll('#keys .next')].map((k) => k.dataset.code).join()`
+	for layout, want := range map[string]string{"us": "Enter", "abnt2": "Enter,EnterLower"} {
+		b.chooseLayout(layout)
+		if got := b.value(next); got != want {
+			t.Errorf("%s: next key = %q, want %q", layout, got, want)
+		}
+	}
+	b.check(`getComputedStyle(document.querySelector('#practice-text .cursor'), '::before').content.includes('Enter')`,
+		"the end of the line asks for Enter")
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	b.typeText("x") // wrong: Enter is expected
+	keys := len(lines[0]) + 1
+	for _, line := range lines[1:] {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue // blank lines are passed too
+		}
+		b.eval(fmt.Sprintf(`window.fakeNow += %d`, 200*len(line)), nil)
+		enter()
+		b.check(`document.querySelector('#practice-text .cursor').textContent.trim() !== ''`, "the cursor is on code")
+		b.typeText(line)
+		keys += len(line)
+	}
+	b.saved()
+	got := sessions(t, xdg)
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Keys, map[string]int{"\n": 1}) || len(got[0].Words) != 0 {
+		t.Fatalf("sessions = %+v", got)
+	}
+	typed := keys - 1 + 7 // seven Enters, and none of the blanks after them
+	if want := floor1(float64(typed) / float64(typed+1) * 100); got[0].Accuracy != want {
+		t.Errorf("accuracy = %v, want %v", got[0].Accuracy, want)
+	}
+	b.has("result-keys", "Enter: 1 error")
+
+	// In prose Enter still does nothing.
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.ownText("Prose", "two\nlines")
+	b.practising("Prose")
+	enter()
+	b.typeText("two")
+	enter()
+	b.check(`document.getElementById('metric-errors').textContent === '0'`, "Enter is ignored in prose")
+	b.check(`document.getElementById('practice-text').textContent === 'two lines' &&
+		!document.getElementById('practice-text').classList.contains('code')`, "prose looks as before")
+	b.noErrors()
+	a.private(t)
+}
+
+// A solution of the user is typed as code, without any LLM.
+func TestBrowserOwnCode(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	a := open(t, b, xdg)
+	const (
+		row    = `document.getElementById('text-code-row').checkVisibility()`
+		ticked = `document.getElementById('text-code').checked`
+	)
+	stored := func(kind, title, body string) {
+		t.Helper()
+		got := a.texts(t)
+		if len(got) != 1 || got[0].Kind != kind || got[0].Title != title || got[0].Body != body {
+			t.Fatalf("library = %+v, want one %s %q with %q", got, kind, title, body)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if got := b.text("#practice-text"); got != want {
+			t.Errorf("practice text = %q, want %q", got, want)
+		}
+	}
+
+	// Pasted with the indentation of the method, as from the body of a class.
+	const pasted = "\n    def climb(self, n):\n        a, b = 1, 1\n\n        for _ in range(n):\n            a, b = b, a + b\n        return a\n"
+	const typed = "def climb(self, n):\n    a, b = 1, 1\n\n    for _ in range(n):\n        a, b = b, a + b\n    return a"
+	b.check(row+` && !`+ticked, "a new text is prose")
+	b.fill("text-body", pasted)
+	b.click("#text-code")
+	b.check(`getComputedStyle(document.getElementById('text-body')).whiteSpace === 'pre'`, "the lines are not wrapped")
+	b.checkWidth("Review with code")
+
+	// Practising does not save it.
+	b.click("#text-practice")
+	b.practising("Own code")
+	shows(typed)
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	for i, line := range strings.Split(typed, "\n") {
+		if line = strings.TrimSpace(line); line == "" {
+			continue
+		}
+		if i > 0 {
+			b.press("Enter", "\r", 13, 0)
+		}
+		b.typeText(line)
+	}
+	b.saved()
+	if got := sessions(t, xdg); len(got) != 1 || got[0].Title != "Own code" || got[0].Accuracy != 100 {
+		t.Errorf("sessions = %+v", got)
+	}
+	if got := a.texts(t); len(got) != 0 {
+		t.Errorf("practising saved %+v", got)
+	}
+
+	// Saved, it keeps its lines and goes to the Code group.
+	b.click(`a[data-page="texts"]`)
+	b.fill("text-title", "NeetCode: climbing stairs")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Saved to the library.")
+	body := strings.TrimSuffix(strings.TrimPrefix(pasted, "\n"), "\n")
+	stored("code", "NeetCode: climbing stairs", body)
+	b.has("review-state", "Code. Saved in the library.")
+	b.reload()
+	b.wait(`document.querySelectorAll('#library li').length === 1`)
+	b.check(`document.getElementById('library-tabs').textContent === 'Code (1)'`, "grouped as code")
+	b.click(`#library button[aria-label="Practice NeetCode: climbing stairs"]`)
+	b.practising("NeetCode: climbing stairs")
+	shows(typed)
+
+	// The box alone is a change, and it works both ways: also for a solution that
+	// was saved as prose before the box existed.
+	b.click(`a[data-page="texts"]`)
+	b.click(`#library button[aria-label="Review NeetCode: climbing stairs"]`)
+	b.check(ticked, "code opens ticked")
+	b.click("#text-code")
+	b.has("review-state", "Unsaved changes")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Changes saved.")
+	stored("own", "NeetCode: climbing stairs", strings.TrimSpace(body))
+	b.click("#text-code")
+	b.click("#text-practice")
+	b.practising("NeetCode: climbing stairs")
+	b.check(`document.getElementById('practice-text').classList.contains('code')`, "typed as code")
+	stored("code", "NeetCode: climbing stairs", strings.TrimSpace(body))
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.check(row+` && !`+ticked, "the next text is prose again")
+	b.noErrors()
+	a.stop()
+
+	// The kind of a generated text is known, so there is nothing to choose.
+	f := newClaude(t)
+	g := openEnv(t, b, t.TempDir(), f.signedIn())
+	b.click("#text-code") // an empty text gives way to the generated one
+	b.click("#free-generate")
+	b.status("level-status", "Saved to the library and opened in Review.")
+	b.check(`!`+row, "no box for a generated text")
+	b.check(`!document.getElementById('text-body').classList.contains('code')`, "prose is wrapped")
+	b.click("#text-new")
+	b.check(row, "the box is back for a new text")
+	b.noErrors()
+	g.stop()
+}
+
 func TestBrowserDrill(t *testing.T) {
 	b := newPracticeBrowser(t)
 	f := newClaude(t)
@@ -190,7 +388,8 @@ func TestBrowserDrill(t *testing.T) {
 
 	xdg := t.TempDir()
 	seed(t, xdg, []session{{Date: "2026-01-01T12:00:00Z", Title: "Secret title", Layout: "us", WPM: 40, Accuracy: 95,
-		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3}}})
+		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3},
+		KeyStats: map[string]keyStat{"p": {Typed: 10, Missed: 5}, "q": {Typed: 10, Missed: 2}, "e": {Typed: 50}}}})
 	a := openEnv(t, b, xdg, f.signedIn())
 
 	// From the weak keys on the Progress screen to the drill.
@@ -208,7 +407,7 @@ func TestBrowserDrill(t *testing.T) {
 		t.Errorf("library = %+v", got)
 	}
 	r := f.last(t)
-	for _, want := range []string{`"p": 5`, `"q": 2`, `"people": 3`} {
+	for _, want := range []string{`"p": 23`, `"q": 13`, `"people": 3`} {
 		if !strings.Contains(r.user(), want) {
 			t.Errorf("user message lacks %s:\n%s", want, r.user())
 		}
@@ -423,6 +622,7 @@ func TestBrowserInterview(t *testing.T) {
 	calls := len(f.requests())
 	for _, saved := range before {
 		b.click(`a[data-page="texts"]`)
+		b.tab(map[string]string{"answer": "Interview", "level": "Free", "topic": "Topic", "own": "Own"}[saved.Kind])
 		b.click(fmt.Sprintf(`button[aria-label=%q]`, "Practice "+saved.Title))
 		b.practising(saved.Title)
 		if b.text("#practice-text") == "" {
@@ -431,6 +631,7 @@ func TestBrowserInterview(t *testing.T) {
 		b.checkWidth("Practice " + saved.Kind)
 	}
 	b.click(`a[data-page="texts"]`)
+	b.tab("Interview")
 	b.click(`button[aria-label="Practice Answer: Why Go?"]`)
 	b.practising("Answer: Why Go?")
 	b.question("Question: Why Go?")
