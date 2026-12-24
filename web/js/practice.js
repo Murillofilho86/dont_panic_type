@@ -7,6 +7,7 @@ import {
 } from './engine.js';
 import { initFree } from './free-panel.js';
 import { isFree, passes, pointLines } from './free.js';
+import { goalFor, goalResult, goalText } from './goal.js';
 import { hide, partWith } from './hide.js';
 import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
@@ -54,6 +55,12 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   let layout = null;
   let noDeadKeys = false;
   const keyboard = initKeyboard();
+  const predictForm = byId('predict');
+  const predictInput = byId('predict-count');
+  const goalLine = byId('goal');
+  let goal = null; // of this run: {goalWpm} or {goalAccuracy}
+  let predicted = null; // what the user expects to recall in this run
+  let run = 0; // counts runs, so that a late goal is not given to another
   const free = initFree(finishFree);
   const speak = initSpeak(api);
 
@@ -120,9 +127,51 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     if (cursor) view.scrollTop = cursor.offsetTop - spans[0].offsetTop - lineHeight;
   }
 
+  // The question before a recall ends: answered with value, or skipped.
+  function endPrediction(value = null) {
+    predicted = value;
+    predictForm.hidden = true;
+    byId('practice-session').classList.remove('predicting');
+  }
+
+  // asked: how many hidden words, or key points, are ahead.
+  function askPrediction(asked, one, many, verb) {
+    byId('predict-label').textContent = asked === 1
+      ? `Will you ${verb} the ${one}? Type 1 or 0.` : `How many of the ${asked} ${many} will you ${verb}?`;
+    predictInput.max = asked;
+    predictInput.value = '';
+    predictForm.hidden = false;
+    byId('practice-session').classList.add('predicting');
+  }
+
+  // The goal of a full text, from the sessions saved before it.
+  async function loadGoal(current) {
+    let next;
+    try {
+      next = goalFor((await api.getData()).sessions ?? [], practised);
+    } catch {
+      return; // the text is typed without a goal
+    }
+    if (current !== run) return;
+    goal = next;
+    goalLine.textContent = goal ? goalText(goal) : '';
+  }
+
+  const focusTyping = () => {
+    if (isFree(stage.value)) free.focus();
+    else field.focus({ preventScroll: true });
+  };
+
+  // Where the next key goes: the question, if there is one, or else the text.
+  function focus() {
+    if (predictForm.hidden) focusTyping();
+    else predictInput.focus({ preventScroll: true });
+  }
+
   function onChar(char) {
     if (!state || isDone(state)) return;
     if (char === '\n' && !code) return; // Enter is only part of code
+    if (!predictForm.hidden) endPrediction(); // typing skips the question
     const previous = state.pos;
     state = typeChar(state, char, performance.now());
     paint(previous);
@@ -182,6 +231,11 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
 
   // What any new run clears, typed or not.
   function clear() {
+    run += 1;
+    goal = null;
+    goalLine.textContent = '';
+    byId('result-goal').textContent = '';
+    endPrediction();
     stopTimer();
     typing.reset();
     free.close();
@@ -211,6 +265,9 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     spans.forEach((_, i) => paint(i));
     view.scrollTop = 0;
     updateMetrics();
+    const { asked } = recallOf(state);
+    if (stage.value === 'full') loadGoal(run);
+    else if (asked > 0) askPrediction(asked, 'hidden word', 'hidden words', 'remember');
   }
 
   // A stage typed freely: no text to follow and no keyboard.
@@ -220,7 +277,9 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     view.replaceChildren();
     area.hidden = true;
     byId('keyboard').hidden = true;
-    free.start(pointLines(item.points), item.body.trim(), stage.value === 'points');
+    const points = pointLines(item.points);
+    free.start(points, item.body.trim(), stage.value === 'points');
+    askPrediction(points.length, 'key point', 'key points', 'cover');
   }
 
   // The whole text again, with other gaps.
@@ -228,6 +287,12 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     practised = item;
     if (isFree(stage.value)) beginFree();
     else begin(whole, hide(whole, stage.value));
+  }
+
+  // What was expected, next to what was recalled.
+  function showPrediction(asked) {
+    byId('result-predicted-box').hidden = predicted === null;
+    byId('result-predicted').textContent = `${predicted} of ${asked}`;
   }
 
   // The words of the result, which are about points after a stage typed freely.
@@ -276,7 +341,11 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   }
 
   function finishFree({ asked, recalled, missed, seconds }) {
-    session = freeResult(practised, { asked, recalled, seconds }, new Date(), layout, stage.value);
+    session = {
+      ...freeResult(practised, { asked, recalled, seconds }, new Date(), layout, stage.value),
+      ...(predicted !== null && { predicted }),
+    };
+    showPrediction(asked);
     nameRecall(true);
     byId('result-recall').textContent = `${recalled} of ${asked}`;
     showLines(byId('result-missed'), missed);
@@ -290,8 +359,14 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   function finish() {
     stopTimer();
     nameRecall(false);
-    session = sessionResult({ ...practised, targets: targetsOf(practised) }, state, new Date(), layout, stage.value);
     const { asked, recalled, missed } = recallOf(state);
+    session = {
+      ...sessionResult({ ...practised, targets: targetsOf(practised) }, state, new Date(), layout, stage.value),
+      ...goal,
+      ...(predicted !== null && { predicted }),
+    };
+    showPrediction(asked);
+    byId('result-goal').textContent = goal ? goalResult(goal, session) : '';
     byId('result-recall').textContent = `${recalled} of ${asked}`;
     showLines(byId('result-missed'), [...new Set(missed.map(({ word }) => word))]);
     repeat.hidden = missed.length === 0;
@@ -319,14 +394,30 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   });
   byId('restart').addEventListener('click', () => {
     restart();
-    field.focus();
+    focus();
+  });
+  predictForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    endPrediction(predictInput.value === '' ? null : Number(predictInput.value));
+    focusTyping();
+  });
+  const skip = () => {
+    endPrediction();
+    focusTyping();
+  };
+  byId('predict-skip').addEventListener('click', skip);
+  predictInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') skip();
+  });
+  byId('free-input').addEventListener('input', () => {
+    if (!predictForm.hidden) endPrediction();
   });
   stage.addEventListener('change', restart);
   repeat.addEventListener('click', () => {
     const part = partWith(text, recallOf(state).missed, code);
     practised = { ...item, id: '', title: `${item.title} (part)` };
     begin(part.text, part.hidden);
-    field.focus();
+    focus();
   });
   nextButton.addEventListener('click', async () => {
     const problem = await startReview(nextReview);
@@ -368,9 +459,6 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       picker.detect(); // the system layout may have changed since the last text
       return '';
     },
-    focus() {
-      if (isFree(stage.value)) free.focus();
-      else field.focus({ preventScroll: true });
-    },
+    focus,
   };
 }

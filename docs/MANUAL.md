@@ -140,6 +140,12 @@ Start typing: the clock starts with your first key.
 | Progress | How much of the text is done |
 | Errors | Mistakes. If you skip a letter and type on, all the wrong keys count as one. |
 
+### One goal at a time
+
+Before a full text, a goal may appear below it, such as **Goal: 95.4% accuracy**. It comes from your last five sessions of the same level, or of code. While your accuracy is under 96%, the goal is one point higher. After that, it is two WPM faster while keeping 96%. The result says whether you reached it, and by how much.
+
+There is no goal until a level has three sessions, nor in a drill, a weekly check or prose you wrote yourself, which has no level.
+
 ### Typing code
 
 ![Code practice, with the cursor asking for Enter at the end of a line](images/code.png)
@@ -160,7 +166,9 @@ Typing a text ten times does not mean you remember it. Once you know what it say
 
 Each `_` is a hidden letter. The keyboard and the hands rest while the next letter is hidden, so they do not give it away. After two wrong keys in a hidden word, the word appears: type it and go on.
 
-At the end you see how many words you recalled, instead of your speed, and the ones that had to be shown. **Repeat the sentences with these words** starts only those sentences, or those lines of code, with only those words hidden. **Restart** goes back to the whole text.
+Before you start, the app asks how many of the hidden words you will remember. Type a number and press **Enter**, or press **Esc** to skip.
+
+At the end you see how many words you recalled, next to your guess, instead of your speed, and the ones that had to be shown. **Repeat the sentences with these words** starts only those sentences, or those lines of code, with only those words hidden. **Restart** goes back to the whole text.
 
 These sessions appear in the table of **Progress**, but they do not change your averages: remembering takes time, and that says nothing about your typing. The weekly check is always the full text.
 
@@ -173,7 +181,7 @@ An interview answer should not sound recited. A text with [key points](#review-e
 | Key points | The question and your points |
 | Question only | The question |
 
-You type freely, with a clock and no keyboard on screen, and click **Done**. Then you see what you typed beside the saved answer: tick the points you covered and click **Save result**. You pass with 80% of them.
+First you say how many of the points you will cover, or skip the question. You type freely, with a clock and no keyboard on screen, and click **Done**. Then you see what you typed beside the saved answer: tick the points you covered and click **Save result**. You pass with 80% of them.
 
 ![The comparison, with the points to tick](images/compare.png)
 
@@ -249,6 +257,8 @@ The three lists come from the last 20 sessions of what is shown:
 Sessions from older versions of the app did not save how often each key came up, so both key lists start with your next session.
 
 To work on the weak keys and words, follow **practice a drill**, below the lists. A drill uses your last 20 sessions of **All levels**.
+
+If you answer the question before a recall, **Progress** also says how well you judge your memory, such as "You expect 18% more than you remember". It averages your last ten guesses, and always covers all levels.
 
 **Drilled keys** tells you whether drilling worked: "p: 9% before, 4% after" is how often you missed the key in the five sessions before its last drill, and in the five after. Until you have typed five, it says how many are missing. It always covers all levels, and drills themselves do not count.
 

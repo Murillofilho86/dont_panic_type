@@ -72,7 +72,9 @@ func TestKeyPoints(t *testing.T) {
 	row("today-due", "Answer: Team [Key points · 6 days late]")
 	b.wait(`document.querySelectorAll('#today-points li').length === 0`)
 	b.click(`#today-due button[aria-label="Start Answer: Team"]`)
-	b.wait(`!document.getElementById('free').hidden && document.activeElement.id === 'free-input'`)
+	b.wait(`!document.getElementById('free').hidden`)
+	b.has("predict-label", "How many of the 3 key points will you cover?")
+	b.predict("3")
 	b.question("Question: Tell me about a team.")
 	shown := func(ids string, want bool) {
 		t.Helper()
@@ -124,7 +126,8 @@ func TestKeyPoints(t *testing.T) {
 	shown("speak repeat feedback-generate", false)
 	b.has("result-time", "0:42")
 	saved(`"seconds":42,`)
-	saved(`"stage":"points","asked":3,"recalled":2`)
+	saved(`"stage":"points","asked":3,"recalled":2,"predicted":3`)
+	b.has("result-predicted", "3 of 3")
 	if got := a.do(t, "GET", "/api/data", "", 200); strings.Contains(got, "zebra") {
 		t.Error("what was typed was saved")
 	}

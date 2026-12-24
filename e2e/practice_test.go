@@ -17,22 +17,23 @@ import (
 )
 
 type session struct {
-	Date     string             `json:"date"`
-	Title    string             `json:"title"`
-	TextID   string             `json:"textId,omitempty"`
-	Kind     string             `json:"kind,omitempty"`
-	Level    string             `json:"level,omitempty"`
-	Stage    string             `json:"stage,omitempty"`
-	Asked    int                `json:"asked,omitempty"`
-	Recalled int                `json:"recalled,omitempty"`
-	Layout   string             `json:"layout"`
-	WPM      float64            `json:"wpm"`
-	Accuracy float64            `json:"accuracy"`
-	Seconds  float64            `json:"seconds"`
-	Keys     map[string]int     `json:"keys"`
-	Words    map[string]int     `json:"words"`
-	KeyStats map[string]keyStat `json:"keyStats,omitempty"`
-	Targets  string             `json:"targets,omitempty"`
+	Date      string             `json:"date"`
+	Title     string             `json:"title"`
+	TextID    string             `json:"textId,omitempty"`
+	Kind      string             `json:"kind,omitempty"`
+	Level     string             `json:"level,omitempty"`
+	Stage     string             `json:"stage,omitempty"`
+	Asked     int                `json:"asked,omitempty"`
+	Recalled  int                `json:"recalled,omitempty"`
+	Layout    string             `json:"layout"`
+	WPM       float64            `json:"wpm"`
+	Accuracy  float64            `json:"accuracy"`
+	Seconds   float64            `json:"seconds"`
+	Keys      map[string]int     `json:"keys"`
+	Words     map[string]int     `json:"words"`
+	KeyStats  map[string]keyStat `json:"keyStats,omitempty"`
+	Targets   string             `json:"targets,omitempty"`
+	Predicted *int               `json:"predicted,omitempty"`
 }
 
 type keyStat struct {
