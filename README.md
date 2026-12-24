@@ -1,6 +1,11 @@
 # Don't panic type!
 
-A local typing trainer for English on Arch-based Linux, shipped as one Go binary with an embedded web UI. See [SPEC.md](SPEC.md).
+A local typing trainer for English on Arch-based Linux, shipped as one Go binary with an embedded web UI.
+
+![Typing an interview answer, with the next key and finger lit on the virtual keyboard](docs/images/practice.png)
+
+- [User manual](docs/MANUAL.md): how to use each screen, with pictures
+- [SPEC.md](SPEC.md): product, architecture and design
 
 ## Requirements
 
@@ -44,6 +49,7 @@ make build   # static binary in bin/dont-panic-type
 make run     # build, start and open the browser; reads LLM_* variables from .env, if there is one
 make test    # Go tests, go vet and JavaScript tests
 make e2e     # end-to-end tests
+make screenshots  # take the pictures of the manual again, with invented data
 ```
 
 Flags:

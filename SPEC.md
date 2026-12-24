@@ -113,6 +113,7 @@ dont_panic_type/
   internal/stats/               totals and weak spots of the saved sessions
   internal/system/              keyboard layout and theme detection
   web/                          index.html, css/, js/, fonts/  (embedded)
+  docs/                         user manual and its pictures
   Makefile
   README.md
   SPEC.md

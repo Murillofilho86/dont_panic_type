@@ -1,0 +1,159 @@
+# Don't panic type!: User manual
+
+Practise typing in English with texts that matter to you: interview answers written from your résumé, topics you choose, blocks of code, or anything you paste.
+
+The people, texts and numbers in the pictures are invented.
+
+1. [Start the app](#1-start-the-app)
+2. [Connect an LLM (optional)](#2-connect-an-llm-optional)
+3. [Choose or generate a text](#3-choose-or-generate-a-text)
+4. [Find a text again: the library](#4-find-a-text-again-the-library)
+5. [Practise](#5-practise)
+6. [Follow your progress](#6-follow-your-progress)
+7. [Your data](#7-your-data)
+8. [When something goes wrong](#8-when-something-goes-wrong)
+
+## 1. Start the app
+
+In the project directory:
+
+```sh
+make run
+```
+
+This builds the app, starts it and opens your browser. The address is also printed in the terminal, usually `http://127.0.0.1:7777`. If that port is busy, the app picks another one.
+
+Press Ctrl+C in the terminal to stop the app. Everything you saved is there the next time.
+
+**The quickest first try:** on the Texts screen, choose a level, click **Practice built-in passage** and start typing. It needs no account and no internet.
+
+## 2. Connect an LLM (optional)
+
+The buttons with a purple outline ask a language model (LLM) to write something. They need a key from a provider, such as Claude or OpenRouter. Everything else works without one.
+
+1. Create a key on the site of the provider.
+2. Create a file named `.env` in the project directory, with your key:
+
+   ```sh
+   LLM_API_KEY=your-key
+   ```
+
+3. Make the file private with `chmod 600 .env`, then stop the app and run `make run` again.
+
+The app recognises the provider by the format of the key. To choose the model, or to use another provider, see [Choosing the LLM](../README.md#choosing-the-llm).
+
+## 3. Choose or generate a text
+
+The **Texts** screen has a panel for each kind of practice. Whatever you generate is saved to the library and opens in **Review**.
+
+![The Texts screen, with an interview answer open in Review](images/texts.png)
+
+### Levels & Topics
+
+Choose a **Level** first. It sets the length and the difficulty of every text of this panel.
+
+| Button | What you get |
+|---|---|
+| Practice built-in passage | A passage that comes with the app. It opens in Practice at once. |
+| Generate free passage | A new passage on any subject |
+| Generate topic passage | A passage about the **Topic** you type |
+| Generate drill | A passage full of the keys and words you miss most. You need a few sessions with errors first. |
+
+**Context** is optional. It says what the practice is for, such as "a client meeting", and guides the subject and the vocabulary.
+
+### Code
+
+1. Type a **Language**, or pick one from the list. Any language works.
+2. If you like, add a **Context**: a problem, such as "LeetCode: two sum", or a situation, such as "Live coding interview".
+3. Choose the **Code level**: about 8, 15 or 30 lines.
+4. Click **Generate code**.
+
+### Interview
+
+1. Paste your résumé, or load a `.txt` or `.md` file, and click **Save résumé**. Take out your phone number, address and ID numbers first: the résumé is sent to the provider named in the panel.
+2. Add a **Context**, such as "Technical interview" or "HR interview".
+3. Type a **Question**. Or fill in the **Target role**, click **Suggest questions** and click the one you want.
+4. Choose the **Answer level** and click **Generate answer**.
+
+The answer is written in the first person, from your résumé. Check it in Review before you learn it: a language model can get facts wrong.
+
+### Review: edit, or bring your own text
+
+- Change the title or the text, then click **Save** to update the library, or **Practice** to type it.
+- To use your own text, click **New text**, paste it and give it a title. Click **Save** if you want to keep it.
+- If a text is generated while Review has unsaved changes, your changes stay. The new text waits behind **Open it in Review**.
+
+Your own texts are typed as one paragraph, without line breaks. Only generated code keeps its lines.
+
+## 4. Find a text again: the library
+
+The library is at the bottom of the Texts screen. Texts are grouped by kind, newest first, with their level, context and date. Texts saved by older versions of the app have no date.
+
+![The library, with texts grouped by kind](images/library.png)
+
+**Practice** opens a text for typing, **Review** opens it for editing, and **Delete** removes it after asking you. Practising a saved text again needs no LLM.
+
+## 5. Practise
+
+Start typing: the clock starts with your first key.
+
+![The Practice screen, with the question above the text and the space bar lit](images/practice.png)
+
+- **The cursor waits for the right key.** After a mistake, type the correct character. There is no need for Backspace.
+- **Colors:** green is correct, yellow is a character you missed first and then corrected, and red is the current mistake.
+- **The keyboard** lights the next key, and the hands show which finger to use. Turn them off with **Hands**.
+- **Layout** is detected from your system. If it is wrong, choose US, US International or ABNT2.
+- **Dead keys:** on a layout with accents, characters such as `'` may need the key and then Space. A hint appears when that is so.
+- **Caps Lock:** a notice appears below the text while it is on.
+- **Restart** goes back to the beginning.
+- If the text goes dim and a warning appears, click on it to go on typing.
+
+| Number | Meaning |
+|---|---|
+| WPM | Words per minute, where a word is 5 correct characters. A pause counts as 5 seconds at most. |
+| Accuracy | Correct keys, out of all the keys you typed |
+| Progress | How much of the text is done |
+| Errors | Wrong keys |
+
+### Typing code
+
+![Code practice, with the cursor asking for Enter at the end of a line](images/code.png)
+
+Press **Enter** at the end of each line, when the cursor shows it. The indentation of the next line is filled in for you, as in an editor, and does not count in your speed.
+
+### The result
+
+At the end of the text you see your speed, accuracy and time, with the keys and words you missed. The session is saved by itself.
+
+![The result of a session, with a comment from the instructor](images/result.png)
+
+**Instructor comment** asks the LLM for advice. Only the numbers and the keys and words you missed are sent, never the text or your résumé.
+
+## 6. Follow your progress
+
+The **Progress** screen shows your averages, how the last 7 days compare with the 7 days before, a chart of your last 30 sessions, your weak spots, and every session. Point at the chart to read one session, or click it and use the left and right arrow keys.
+
+![The Progress screen, with the averages, the chart, the weak keys and the list of sessions](images/progress.png)
+
+To work on the weak keys and words, follow **generate a drill**, below the lists.
+
+## 7. Your data
+
+Your résumé, library and sessions are in one file on your computer: `~/.local/share/dont-panic-type/data.json`, or under `$XDG_DATA_HOME` if you set it. Only your user can read it.
+
+- **Back up:** stop the app and copy the file.
+- **Start over:** stop the app and move the file somewhere else.
+
+Text leaves your computer only when you click a button with a purple outline. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
+
+## 8. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| The purple buttons are off, with a message below them | The provider could not be reached, or it rejected the key or the model. Check your connection, `LLM_API_KEY` and `LLM_MODEL`, then restart the app. |
+| "too many requests" (429) | The provider limits how often you can ask, above all with free models. Wait and try again. |
+| "the account has no credits" (402) | Add credits on the site of the provider, or choose a free model with `LLM_MODEL`. |
+| "timed out" | The model took more than 3 minutes. Try again, or choose a faster model. |
+| "No supported layout detected" | Choose your keyboard in **Layout**. |
+| The session was not saved | Check that the app is still running in the terminal, then click **Retry saving**. |
+| The app stops and says that the data file is corrupt | The file was left as it was. Restore your backup, or move the file away to start over. |
