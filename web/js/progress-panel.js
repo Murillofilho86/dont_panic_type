@@ -3,9 +3,10 @@ import { round1 } from './engine.js';
 import { predictionText } from './goal.js';
 import { initPager } from './pager.js';
 import {
-  RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, latestScope,
-  nearestIndex, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
+  RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, isFull,
+  latestScope, nearestIndex, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
 } from './progress.js';
+import { practisedTexts } from './review.js';
 import { showStatus } from './status.js';
 import { showLines } from './weak-list.js';
 
@@ -36,7 +37,7 @@ export function initProgress(api) {
   const filter = byId('progress-level');
   const pager = initPager('session', drawSessions);
   let sessions = []; // all of them, newest first
-  let scope = ''; // what is drawn: a level, 'code' or '' for all prose
+  let scope = ''; // what is drawn: a level, 'code', '' for all prose or 'text:' and an id
   let chosen = null; // the scope the user picked since opening the screen
   let recent = []; // the sessions in the chart, oldest first
   let model = null;
@@ -131,23 +132,45 @@ export function initProgress(api) {
     showLines(byId('progress-words'), stats.weakWords.map(({ name, errors }) => errorsText(name, errors)));
   }
 
-  // all: every session, oldest first.
-  function render(all, stats) {
-    recent = counted(all, scope).slice(-RECENT);
+  // The texts that can be chosen, below the levels.
+  function listTexts(texts) {
+    filter.querySelector('optgroup')?.remove();
+    if (texts.length === 0) return;
+    const group = document.createElement('optgroup');
+    group.label = 'One text';
+    group.append(...texts.map(({ id, label }) => new Option(label, `text:${id}`)));
+    filter.append(group);
+  }
+
+  // all: every session, oldest first. text: the one chosen, of practisedTexts, if any.
+  // stats: of the level, or summaryOf the text.
+  function render(all, stats, text) {
+    const shown = text ? text.sessions : all;
+    recent = (text ? shown.filter(isFull) : counted(all, scope)).slice(-RECENT);
     const checks = checksOf(all);
+    const predictions = predictionText(all);
     byId('progress-empty').hidden = all.length > 0;
     byId('progress-content').hidden = all.length === 0;
-    byId('progress-none').hidden = recent.length > 0;
     byId('progress-counted').hidden = recent.length === 0;
-    byId('progress-checks').hidden = checks.length === 0;
-    renderWeak(stats);
-    const predictions = predictionText(all);
-    byId('predictions').textContent = predictions;
-    byId('predictions').hidden = !predictions;
-    byId('progress-drilled').hidden = stats.drilled.length === 0;
-    showLines(byId('drilled-keys'), stats.drilled.map(drilledText));
-    fillRows('check-rows', checks.map(checkRow));
-    sessions = all.toReversed();
+    // Of one text, only its own numbers are shown.
+    byId('stats-sessions-label').textContent = text ? 'Sessions' : 'All sessions';
+    byId('progress-level-note').hidden = Boolean(text);
+    byId('text-progress').hidden = !text;
+    byId('progress-none').hidden = Boolean(text) || recent.length > 0;
+    byId('progress-weak').hidden = Boolean(text);
+    byId('progress-checks').hidden = Boolean(text) || checks.length === 0;
+    byId('predictions').hidden = Boolean(text) || !predictions;
+    byId('progress-drilled').hidden = Boolean(text) || stats.drilled.length === 0;
+    if (text) {
+      showLines(byId('text-progress'), textLines(shown));
+    } else {
+      renderWeak(stats);
+      byId('predictions').textContent = predictions;
+      showLines(byId('drilled-keys'), stats.drilled.map(drilledText));
+      fillRows('check-rows', checks.map(checkRow));
+    }
+    byId('sessions-caption').textContent = `${text ? 'Sessions of this text' : 'All sessions'}, newest first`;
+    sessions = shown.toReversed();
     drawSessions();
     draw();
   }
@@ -177,14 +200,19 @@ export function initProgress(api) {
     }
     const request = ++latest;
     try {
-      const all = byDate((await api.getData()).sessions ?? []);
-      const next = chosen ?? latestScope(all);
-      const stats = await api.getStats(next);
+      const data = await api.getData();
+      const all = byDate(data.sessions ?? []);
+      const texts = practisedTexts(data.texts ?? [], all);
+      let next = chosen ?? latestScope(all);
+      const text = texts.find(({ id }) => next === `text:${id}`);
+      if (next.startsWith('text:') && !text) next = latestScope(all); // it was deleted
+      const stats = text ? summaryOf(text.sessions) : await api.getStats(next);
       if (request !== latest) return;
       scope = next;
       showStatus(status, '');
+      listTexts(texts);
       renderSummary(stats);
-      render(all, stats);
+      render(all, stats, text);
     } catch (error) {
       if (request !== latest) return;
       showStatus(status, error.message, true); // what was drawn stays
@@ -194,6 +222,7 @@ export function initProgress(api) {
 
   filter.addEventListener('change', () => {
     chosen = filter.value;
+    pager.first(); // the table may have other sessions now
     refresh();
   });
   return refresh;

@@ -17,6 +17,8 @@ const isCounted = ({ kind, stage }) => kind !== 'drill' && (!stage || stage === 
 export const counted = (sessions, scope) => sessions.filter((session) => isCounted(session)
   && (session.kind === 'code' ? scope === 'code' : scope === '' || session.level === scope));
 
+export const isFull = ({ stage }) => !stage || stage === 'full';
+
 // The scope of the latest counted session. sessions: oldest first.
 export function latestScope(sessions) {
   const last = sessions.findLast(isCounted);
@@ -76,6 +78,42 @@ function stageText({ stage, asked, recalled = 0, spoken, natural }) {
   const recall = asked ? `: ${recalled} of ${asked} ${isFree(stage) ? 'points' : 'words'}` : '';
   const aloud = spoken ? ` · said aloud ${formatTime(spoken)}${natural ? `, natural ${natural}/5` : ''}` : '';
   return (STAGES[stage || 'full'] ?? stage) + recall + aloud;
+}
+
+// How one text went from its first session to its latest: a line for each stage, and one
+// for saying it aloud. sessions: of that text, oldest first.
+export function textLines(sessions) {
+  const line = (name, list, value, noun) => {
+    const count = `${list.length} ${noun}${list.length === 1 ? '' : 's'}`;
+    const first = value(list[0]);
+    return `${name} (${count}): ${list.length === 1 ? first : `from ${first} to ${value(list.at(-1))}`}.`;
+  };
+  const result = ({ stage, wpm, accuracy, asked, recalled = 0 }) => (asked
+    ? `${recalled} of ${asked} ${isFree(stage) ? 'points' : 'words'}`
+    : `${round1(wpm)} WPM at ${accuracy}%`);
+  const aloud = ({ spoken, natural }) => `${formatTime(spoken)}${natural ? `, natural ${natural}/5` : ''}`;
+  const lines = Object.entries(STAGES)
+    .map(([stage, name]) => [name, sessions.filter((session) => (session.stage || 'full') === stage)])
+    .filter(([, list]) => list.length > 0)
+    .map(([name, list]) => line(name, list, result, 'session'));
+  const said = sessions.filter((session) => session.spoken);
+  return said.length > 0 ? [...lines, line('Said aloud', said, aloud, 'time')] : lines;
+}
+
+// The numbers at the top for one text, in the shape of /api/stats. Every full session of
+// a text compares with the others, even if the text is a drill.
+export function summaryOf(sessions) {
+  const full = sessions.filter(isFull);
+  const mean = (key) => round1(full.reduce((sum, session) => sum + session[key], 0) / full.length);
+  return {
+    sessions: sessions.length,
+    seconds: sessions.reduce((sum, session) => sum + session.seconds, 0),
+    counted: full.length,
+    avgWpm: mean('wpm'), // only shown if something was counted
+    bestWpm: round1(Math.max(0, ...full.map((session) => session.wpm))),
+    avgAccuracy: mean('accuracy'),
+    trend: null,
+  };
 }
 
 // A drilled key, before its last drill and after it, from /api/stats.

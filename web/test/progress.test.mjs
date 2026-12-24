@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
-  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, trendText, weakKeyText,
+  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
 } from '../js/progress.js';
 
 const session = (over = {}) => ({
@@ -137,4 +137,35 @@ test('a check comes back on the same weekday, level by level', () => {
   assert.equal(nextCheck([], 'beginner', at(12, 26, 10)), null);
   assert.deepEqual(checksOf(list).map((s) => s.wpm), [41, 40]);
   assert.deepEqual(checkRow(list[1]).slice(1), ['Beginner', '41', '96%']);
+});
+
+test('each stage of a text is compared from its first session to its latest', () => {
+  const full = (wpm, accuracy) => ({ stage: 'full', wpm, accuracy, seconds: 60 });
+  assert.deepEqual(textLines([]), []);
+  assert.deepEqual(textLines([full(40.25, 92)]), ['Full text (1 session): 40.3 WPM at 92%.']);
+  const sessions = [
+    { wpm: 40, accuracy: 92, seconds: 60 }, // an older version saved no stage
+    { stage: 'question', asked: 3, seconds: 80, spoken: 130 },
+    { stage: 'letters', asked: 20, recalled: 12, seconds: 90, wpm: 0, accuracy: 0 },
+    { stage: 'question', asked: 3, recalled: 3, seconds: 70, spoken: 65, natural: 4 },
+    full(55, 98),
+  ];
+  assert.deepEqual(textLines(sessions), [
+    'Full text (2 sessions): from 40 WPM at 92% to 55 WPM at 98%.',
+    'First letters (1 session): 12 of 20 words.',
+    'Question only (2 sessions): from 0 of 3 points to 3 of 3 points.',
+    'Said aloud (2 times): from 2:10 to 1:05, natural 4/5.',
+  ]);
+});
+
+test('the numbers of one text come from its full sessions', () => {
+  const sessions = [
+    { kind: 'drill', stage: 'full', wpm: 30, accuracy: 90, seconds: 60 }, // a text that is a drill
+    { stage: 'full', wpm: 41, accuracy: 95, seconds: 50 },
+    { stage: 'gaps', wpm: 99, accuracy: 100, seconds: 40 },
+  ];
+  assert.deepEqual(summaryOf(sessions), {
+    sessions: 3, seconds: 150, counted: 2, avgWpm: 35.5, bestWpm: 41, avgAccuracy: 92.5, trend: null,
+  });
+  assert.equal(summaryOf([sessions[2]]).counted, 0);
 });

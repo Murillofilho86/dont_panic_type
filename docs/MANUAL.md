@@ -246,6 +246,8 @@ The list of sessions shows the newest first. With more than 10, it is split into
 
 Drills are never compared: they are made of your most difficult keys. **All sessions**, **Total time** and the two tables always cover everything.
 
+To see how one answer went, choose it under **One text**, at the end of the same list. The averages, the chart and the table then cover only its sessions, and a line for each stage compares the first one with the latest, such as "Full text (3 sessions): from 41 WPM at 92.4% to 57 WPM at 99%".
+
 The **weekly checks** are the best sign of progress, because you always type the same text. Sessions from older versions of the app have no level, so they appear only under **All levels**.
 
 ![The Progress screen, with the averages, the chart, the weak keys and the list of sessions](images/progress.png)

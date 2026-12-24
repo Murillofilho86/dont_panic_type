@@ -2,7 +2,7 @@
 // An entry is what Review was opened with: a library text, or a new one without an id.
 import { kindLabel, preview } from './logic.js';
 import { LEVELS } from './passages.js';
-import { formatDate } from './progress.js';
+import { formatDate, formatDay } from './progress.js';
 
 export const newEntry = () => ({ id: '', kind: 'own', level: '', title: '', body: '', points: '' });
 
@@ -60,13 +60,27 @@ export const describe = ({ kind, level, context = '' }) => (
 export const details = ({ level, context = '', created }) => (
   [LEVELS[level], preview(context, 60), created && formatDate(created)].filter(Boolean).join(' · '));
 
-// Says whether a library text was ever practised to the end. Sessions of older versions
-// did not save which text it was: they match by title, unless older than the text.
-export function practisedBy(sessions) {
-  const ids = new Set(sessions.map((session) => session.textId));
-  const old = sessions.filter((session) => !session.stage);
-  return ({ id, title, created }) => ids.has(id)
-    || old.some((session) => session.title === title && !(Date.parse(session.date) < Date.parse(created)));
+// Says whether a session was of this library text. Sessions of older versions did not
+// save which text it was: they match by title, unless older than the text.
+export const sessionOf = ({ id, title, created }) => (session) => session.textId === id
+  || (!session.stage && session.title === title && !(Date.parse(session.date) < Date.parse(created)));
+
+// Says whether a library text was ever practised to the end.
+export const practisedBy = (sessions) => (text) => sessions.some(sessionOf(text));
+
+// The library texts that have sessions, the one practised last first, each with its
+// sessions. sessions: oldest first. A title used twice also says when its text was made.
+export function practisedTexts(texts, sessions) {
+  const repeated = (title) => texts.filter((text) => text.title === title).length > 1;
+  const latest = (entry) => Date.parse(entry.sessions.at(-1).date) || 0;
+  return texts
+    .map((text) => ({
+      id: text.id,
+      label: repeated(text.title) && text.created ? `${text.title} (${formatDay(text.created)})` : text.title,
+      sessions: sessions.filter(sessionOf(text)),
+    }))
+    .filter((entry) => entry.sessions.length > 0)
+    .sort((a, b) => latest(b) - latest(a));
 }
 
 const GROUPS = {

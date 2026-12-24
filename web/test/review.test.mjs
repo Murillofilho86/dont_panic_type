@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, pageOf, pageWith, questionOf, savePlan, tidyBody,
-  upsert, practisedBy,
+  upsert, practisedBy, practisedTexts,
 } from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
@@ -117,4 +117,16 @@ test('a text is practised once a session of it is saved', () => {
   assert.equal(practised(session('2026-03-03T10:00:00Z')), true, 'an older version saved only the title');
   assert.equal(practised(session('2026-03-02T12:00:00Z')), false, 'before the text existed');
   assert.equal(practisedBy([session('2020-01-01T10:00:00Z')])({ id: 't3', title: 'Why here?' }), true, 'a text without a date');
+});
+
+test('the texts with sessions come with them, the last practised first', () => {
+  const texts = [
+    { id: 'a', title: 'Why?', created: '2026-03-01T10:00:00Z' }, { id: 'b', title: 'Why?', created: '2026-03-02T10:00:00Z' },
+    { id: 'c', title: 'Bees' }, { id: 'd', title: 'Never' },
+  ];
+  const session = (day, textId) => ({ date: `2026-03-0${day}T12:00:00Z`, textId, stage: 'full' });
+  const sessions = [session(3, 'a'), session(4, 'c'), session(5, 'b'), session(6, 'a')];
+  const got = practisedTexts(texts, sessions);
+  assert.deepEqual(got.map(({ id, label }) => [id, label]), [['a', 'Why? (Mar 1)'], ['b', 'Why? (Mar 2)'], ['c', 'Bees']]);
+  assert.deepEqual(got[0].sessions, [sessions[0], sessions[3]]);
 });

@@ -395,10 +395,11 @@
           <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
           <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>
           <div><dt>Average accuracy</dt><dd id="stats-accuracy"></dd></div>
-          <div><dt>All sessions</dt><dd id="stats-sessions"></dd></div>
+          <div><dt id="stats-sessions-label">All sessions</dt><dd id="stats-sessions"></dd></div>
           <div><dt>Total time</dt><dd id="stats-time"></dd></div>
         </dl>
         <p id="stats-trend" class="trend" hidden></p>
+        <ul id="text-progress" class="text-progress" aria-label="From the first session to the latest" hidden></ul>
 
         <p id="progress-none" class="progress-empty" hidden>No sessions to compare here yet.</p>
         <div id="progress-counted">
@@ -410,6 +411,7 @@
         <p id="chart-help" class="visually-hidden">Use the left and right arrow keys to read each session. The values are
           also in the table below.</p>
 
+        <div id="progress-weak">
         <div class="weak">
           <div>
             <h3>Weak keys</h3>
@@ -425,6 +427,7 @@
           </div>
         </div>
         <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">practice a drill</a>.</p>
+        </div>
         </div>
 
         <p id="predictions" class="trend" hidden></p>
@@ -461,7 +464,7 @@
           <button type="button" id="session-next">Next</button>
         </div>
         <table class="sessions">
-          <caption>All sessions, newest first</caption>
+          <caption id="sessions-caption">All sessions, newest first</caption>
           <thead>
             <tr>
               <th scope="col">Date</th>

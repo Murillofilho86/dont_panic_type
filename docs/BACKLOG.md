@@ -1,6 +1,6 @@
 # Don't panic type!: Backlog
 
-What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epics. Written against commit `0111c19`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
+What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 11 epics. Written against commit `0111c19`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
 
 ## TL;DR
 
@@ -51,6 +51,9 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | Done |
 | E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | Done |
 | E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | Done |
+| E8. Progress of one text | Show how the user got better at one answer | E1 | S | Done |
+| E9. Keep your own version | Save what was typed in one's own words as the answer | E5 | S | To do |
+| E10. Several interviews | Prepare more than one interview, each with its date and answers | E4 | L | To do |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
 
@@ -459,6 +462,21 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 
 **It worked if:** between half and four fifths of the goals are reached, and the difference in E7.2 shrinks. Outside that range, change the step.
 
+### E8. Progress of one text
+
+**Objective:** Show how the user got better at one answer.
+
+**Description:** Progress compares levels, so one answer is lost among the other texts. This epic lets the user look at a single text of the library.
+
+#### E8.1 Choose a text `frontend`
+- [x] **Show** in Progress lists the library texts that have sessions, the last practised first. Sessions of older versions match by title.
+- [x] With a text chosen, the averages, the chart and the table are of its sessions only. Weak keys, predictions, drills and weekly checks are hidden.
+- [x] A line for each stage compares its first session with the latest, and one does the same for saying the answer aloud.
+
+**SPEC:** 4.5.
+
+E9 and E10 get their criteria when they start.
+
 ---
 
 ## 5. Not doing
@@ -480,9 +498,7 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 | Totals per pair of letters | E6.3 shows that drills do not help |
 | Which wrong key was pressed | The same |
 | When a key or an answer counts as mastered, and how often it slips back | E6 is in use |
-| Progress of one text, or of one kind of text | E1 has some weeks of data |
-| Several interviews, each with its own answers | One date is not enough in real use |
-| Replace the saved answer with the version typed in E5.2 | E5 is in use |
+| Progress of one kind of text (one text is E8) | E1 has some weeks of data |
 | Other versions of an answer, written by the LLM | Answers still sound recited after E5 |
 | Export answers as Anki cloze cards | Someone asks for it |
 | PDF résumé import, native window | From SPEC 5.4 |

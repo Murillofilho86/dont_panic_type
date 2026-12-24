@@ -436,6 +436,8 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 
 **Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, how far off the last ten predictions were as a share of what was asked ("You expect 18% more than you remember"), weekly checks, session table. A table with more than 10 sessions is shown in pages of 10, 25 or 50; the size is remembered, and the screen opens on the newest. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
+The filter also lists the library texts that have sessions, the last practised first; sessions of older versions match a text by title. With one chosen, the averages, the chart and the table are of its sessions only, with a line for each stage that compares its first session with the latest, and one for saying it aloud. The rest of the screen is hidden.
+
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.
 - Shape close to the reference screenshot (natural hand silhouettes), styled with thin gold contour lines.
