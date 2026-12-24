@@ -1,15 +1,16 @@
 // DOM code of the Today panel and of the interview date (SPEC 4.5). Titles are only
 // inserted with textContent.
+import { drillTargets } from './drill.js';
 import { LEVELS, checkItem } from './passages.js';
 import { showStatus } from './status.js';
 import { checksDue, countdown, dateNote, itemDetails, nothingDue } from './today.js';
 
 const byId = (id) => document.getElementById(id);
 
-// startReview(item), startPractice(item) and addPoints(item) return an error message
-// or ''. onChange is called after the date is saved, and onText with a text that was
-// changed here.
-export function initToday(api, { startReview, startPractice, addPoints, onChange, onText }) {
+// startReview(item), startPractice(item), startDrill() and addPoints(item) return an
+// error message or ''. onChange is called after the date is saved, and onText with a
+// text that was changed here.
+export function initToday(api, { startReview, startPractice, startDrill, addPoints, onChange, onText }) {
   const status = byId('today-status');
   const date = byId('interview-date');
   const dateStatus = byId('interview-date-status');
@@ -61,10 +62,11 @@ export function initToday(api, { startReview, startPractice, addPoints, onChange
     return label;
   }
 
-  function draw(report, { texts, sessions }) {
+  // targets: the keys of the drill that is offered, or none.
+  function draw(report, { texts, sessions }, targets) {
     const checks = checksDue(sessions, new Date());
     const planned = report.due.length + report.later.length;
-    byId('today').hidden = report.daysLeft === null && planned === 0 && checks.length === 0;
+    byId('today').hidden = report.daysLeft === null && planned === 0 && checks.length === 0 && targets.length === 0;
     const passed = report.daysLeft < 0;
     byId('today-summary').textContent = [countdown(report.daysLeft), report.due.length === 0 && !passed && nothingDue(report.later)]
       .filter(Boolean).join(' ');
@@ -73,6 +75,11 @@ export function initToday(api, { startReview, startPractice, addPoints, onChange
       ...checks.map((level) => row(`${LEVELS[level]}: Weekly check`, 'Once a week', () => (
         startPractice({ ...checkItem(level), fromToday: true })))),
     );
+    // After the reviews.
+    const drill = `Drill: ${targets.join(' ')}`;
+    byId('today-drill').replaceChildren(...(targets.length === 0 ? [] : [
+      row(drill, 'Keys you miss or type slowly', startDrill, ['Start', `Start ${drill}`]),
+    ]));
     byId('today-points').replaceChildren(...report.addPoints.map((item) => (
       row(item.title, 'Passed three stages. Key points lead to two more.', () => addPoints(item),
         ['Add key points', `Add key points to ${item.title}`]))));
@@ -105,8 +112,9 @@ export function initToday(api, { startReview, startPractice, addPoints, onChange
     const request = ++latest;
     try {
       const [report, data] = await Promise.all([api.getToday(), api.getData()]);
+      const targets = report.drill ? drillTargets(await api.getStats()) : [];
       if (request !== latest) return null;
-      draw(report, { texts: data.texts ?? [], sessions: data.sessions ?? [] });
+      draw(report, { texts: data.texts ?? [], sessions: data.sessions ?? [] }, targets);
       return report;
     } catch (error) {
       if (request === latest) showStatus(status, error.message, true);

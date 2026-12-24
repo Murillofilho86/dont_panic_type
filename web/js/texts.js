@@ -1,5 +1,6 @@
 // DOM code of the Texts screen: the résumé, the library and the built-in passages.
 // User text is only inserted with textContent or value.
+import { drillItem } from './drill.js';
 import { initGenerate } from './generate-panel.js';
 import { resumeError } from './llm.js';
 import { initLibrary } from './library-panel.js';
@@ -27,7 +28,25 @@ export function initTexts(api, availability, { startPractice, startReview }) {
   let lastPassage = '';
   let report = { due: [], later: [], addPoints: [], daysLeft: null }; // the plan, as last read
 
+  // Opens a drill built here from the saved sessions and texts, without the LLM.
+  async function startDrill(fromToday) {
+    try {
+      const [stats, data] = await Promise.all([api.getStats(), api.getData()]);
+      const item = drillItem(stats, data.texts ?? []);
+      return item ? startPractice({ ...item, fromToday })
+        : 'No key stands out yet: finish a session with mistakes first.';
+    } catch (error) {
+      return error.message;
+    }
+  }
+
+  byId('drill-practice').addEventListener('click', async () => {
+    const problem = await startDrill(false);
+    showStatus(byId('drill-status'), problem, Boolean(problem));
+  });
+
   const today = initToday(api, {
+    startDrill: () => startDrill(true),
     startReview,
     startPractice,
     addPoints({ id }) {

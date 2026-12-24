@@ -22,6 +22,7 @@ const (
 	weight         = 20 // strokes at the average rate added to each key; docs/BACKLOG.md, ADR-4
 	minTimed       = 20 // timed strokes before the speed of a key means something
 	maxSlow        = 5
+	drillWindow    = 5 // counted sessions compared before and after a drill
 )
 
 // WeakKey is a key with how often it came up and how often its first try was
@@ -61,8 +62,17 @@ type Trend struct {
 	Accuracy float64 `json:"accuracy"`
 }
 
+// Drilled is a key that a drill trained, with the percent of times its first try
+// was wrong before the last such drill and after it.
+type Drilled struct {
+	Name    string   `json:"name"`
+	Before  *float64 `json:"before"`  // null if the key did not come up
+	After   *float64 `json:"after"`   // null until there are five sessions, or if it did not come up
+	Missing int      `json:"missing"` // sessions still to type until there are five
+}
+
 // Report is what GET /api/stats answers. Sessions and Seconds cover every
-// session, and the rest only the counted ones.
+// session, Drilled all prose, and the rest only the counted ones.
 type Report struct {
 	Sessions    int        `json:"sessions"`
 	Seconds     float64    `json:"seconds"`
@@ -76,6 +86,7 @@ type Report struct {
 	SlowKeys    []SlowKey  `json:"slowKeys"`
 	AvgKeyMS    float64    `json:"avgKeyMs"` // average time of a key, to compare the slow ones with
 	WeakWords   []WeakWord `json:"weakWords"`
+	Drilled     []Drilled  `json:"drilled"` // the key drilled last first
 }
 
 // Options chooses what a report covers.
@@ -163,6 +174,8 @@ func Build(sessions []store.Session, o Options) Report {
 	r.WeakKeys = WeakKeys(recent, o.Top, nil)
 	r.SlowKeys, r.AvgKeyMS = slowKeys(recent)
 	r.WeakWords = WeakWords(recent, o.Top, nil)
+	r.Drilled = drills(sessions)
+	r.Drilled = r.Drilled[:min(len(r.Drilled), o.Top)]
 	return r
 }
 
@@ -214,12 +227,83 @@ func average(sessions []store.Session) (a struct{ WPM, Accuracy float64 }) {
 // more about the present than the whole history does.
 func Recent(sessions []store.Session, level string) []store.Session {
 	list := counted(sessions, level)
+	slices.SortStableFunc(list, byDate)
+	return list[max(0, len(list)-recentSessions):]
+}
+
+func byDate(a, b store.Session) int {
 	at := func(s store.Session) time.Time {
 		t, _ := time.Parse(time.RFC3339, s.Date) // an unreadable date counts as the oldest
 		return t
 	}
-	slices.SortStableFunc(list, func(a, b store.Session) int { return at(a).Compare(at(b)) })
-	return list[max(0, len(list)-recentSessions):]
+	return at(a).Compare(at(b))
+}
+
+// drills compares each drilled key over the five counted sessions of prose before
+// its last drill and the five after it. Sessions without KeyStats say nothing.
+func drills(sessions []store.Session) []Drilled {
+	sessions = slices.Clone(sessions)
+	slices.SortStableFunc(sessions, byDate)
+	var compared []store.Session // counted, oldest first
+	at := map[string]int{}       // how many of them came before the last drill of a key
+	var order []string           // the keys, the one drilled last first
+	for _, s := range sessions {
+		if s.Kind == "drill" {
+			targets := strings.Fields(s.Targets)
+			order = append(targets, slices.DeleteFunc(order, func(key string) bool { return slices.Contains(targets, key) })...)
+			for _, key := range targets {
+				at[key] = len(compared)
+			}
+		} else if len(s.KeyStats) > 0 && len(counted([]store.Session{s}, "")) > 0 {
+			compared = append(compared, s)
+		}
+	}
+	out := []Drilled{}
+	for _, key := range order {
+		i := at[key]
+		after := compared[i:min(i+drillWindow, len(compared))]
+		d := Drilled{Name: key, Before: missPercent(compared[max(0, i-drillWindow):i], key), Missing: drillWindow - len(after)}
+		if d.Missing == 0 {
+			d.After = missPercent(after, key)
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// missPercent is nil if the key did not come up.
+func missPercent(sessions []store.Session, key string) *float64 {
+	k := keyTotals(sessions)[key]
+	if k.Typed == 0 {
+		return nil
+	}
+	percent := round1(100 * float64(k.Missed) / float64(k.Typed))
+	return &percent
+}
+
+// DrillDue reports whether a drill is worth offering today: none was typed yet,
+// and a key other than Space is missed more often than the average of all keys.
+func DrillDue(sessions []store.Session, now time.Time) bool {
+	today := now.Format(time.DateOnly)
+	if slices.ContainsFunc(sessions, func(s store.Session) bool {
+		t, err := time.Parse(time.RFC3339, s.Date)
+		return err == nil && s.Kind == "drill" && t.Format(time.DateOnly) == today
+	}) {
+		return false
+	}
+	total := keyTotals(Recent(sessions, ""))
+	var typed, missed int
+	for _, k := range total {
+		typed += k.Typed
+		missed += k.Missed
+	}
+	for name, k := range total {
+		// missed/typed of the key above that of all keys, without dividing
+		if len(name) == 1 && name > " " && name <= "~" && k.Missed*typed > missed*k.Typed {
+			return true
+		}
+	}
+	return false
 }
 
 func keyTotals(sessions []store.Session) map[string]store.KeyStat {

@@ -1,5 +1,6 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
 import { watchCapsLock } from './caps-lock.js';
+import { targetsOf } from './drill.js';
 import {
   charClass, createEngine, floor1, freeResult, round1, formatTime, isDone, isSecret, keyLabel, metrics, recallOf,
   sessionResult, typeChar,
@@ -289,7 +290,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   function finish() {
     stopTimer();
     nameRecall(false);
-    session = sessionResult(practised, state, new Date(), layout, stage.value);
+    session = sessionResult({ ...practised, targets: targetsOf(practised) }, state, new Date(), layout, stage.value);
     const { asked, recalled, missed } = recallOf(state);
     byId('result-recall').textContent = `${recalled} of ${asked}`;
     showLines(byId('result-missed'), [...new Set(missed.map(({ word }) => word))]);

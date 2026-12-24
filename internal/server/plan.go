@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"dont-panic-type/internal/plan"
+	"dont-panic-type/internal/stats"
 	"dont-panic-type/internal/store"
 )
 
@@ -15,7 +16,11 @@ func (a *api) getToday(w http.ResponseWriter, r *http.Request) {
 		storeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, plan.Today(d, time.Now()))
+	now := time.Now()
+	writeJSON(w, http.StatusOK, struct {
+		plan.Report
+		Drill bool `json:"drill"` // a drill is offered today
+	}{plan.Today(d, now), stats.DrillDue(d.Sessions, now)})
 }
 
 func (a *api) putInterview(w http.ResponseWriter, r *http.Request) {

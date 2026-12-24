@@ -35,8 +35,11 @@ Improve English typing speed and accuracy while rehearsing material that matters
 | Topic passage | Level + topic | Yes |
 | Code | Level + programming language + context (such as LeetCode or live coding) | Yes |
 | Interview answer | Résumé + question + level | Yes |
-| Drill | Level + the keys and words missed most in the last 20 counted sessions of prose (2.5), never the texts | Yes |
+| Drill, generated | Level + the keys and words missed most in the last 20 counted sessions of prose (2.5), never the texts | Yes |
+| Drill, built on the page | The keys missed most or typed slowly, in those sessions | No |
 | Own text or code | Pasted by the user, who says whether it is code | No |
+
+The **drill built on the page** targets the two keys missed most and the slowest one besides them (3.3); Space is left out, because every drill has it. It has about 20 common words that contain the targets, in mixed order, from a list written for this project with at least 15 words for each letter, then the two sentences that use the targets most, from the library (without code) or the built-in passages, never from a weekly check. A capital is practised at the start of a word, and digits and punctuation in the sentences only. Its title names the targets. It is not saved to the library.
 
 The **weekly check** is one fixed text per level. It measures progress, so it can be typed once a week, from the same weekday on, and is never used for training.
 
@@ -152,16 +155,18 @@ dont_panic_type/
 | `DELETE /api/texts/{id}` | Delete a text |
 | `POST /api/sessions` | Save a session result; `review` is `passed` or `failed` if it moved the plan |
 | `PUT /api/sessions/spoken` | `{date, textId, spoken, natural}` adds to a session how long its answer was then said aloud, and the rating |
-| `GET /api/today` | The days left and the planned texts: those due, the rest with their next day, and those that need key points |
+| `GET /api/today` | The days left and the planned texts: those due, the rest with their next day, and those that need key points; `drill` says whether one is offered |
 | `PUT /api/interview` | `{interviewDate}` saves the date of the interview, or removes it if empty |
 | `PUT /api/texts/{id}/plan` | `{on}` adds a text to the plan or removes it |
 | `PUT /api/texts/{id}/came-up` | `{cameUp}` marks a question that the interview asked |
-| `GET /api/stats` | Totals, daily averages, trend, weak keys, slow keys and weak words; `?days=N` limits the period, `?level=` the sessions compared, `?top=N` the lists |
+| `GET /api/stats` | Totals, daily averages, trend, weak keys, slow keys, weak words and drilled keys; `?days=N` limits the period, `?level=` the sessions compared, `?top=N` the lists |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
 `kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `points`, `feedback`. For `points`, `input` is the text, and nothing is saved. For `code`, `input` is the programming language. For `drill`, the server fills it with the weakest keys and words. Errors return `{"error": "..."}` with a suitable status code.
 
 In `/api/stats` the number of sessions and the time cover every session. Everything else uses **counted sessions** only: full texts that are not drills. `level` is `beginner`, `intermediate`, `advanced` or `code`. Prose and code are never mixed: a level covers its prose, `code` covers all code, and without `level` the answer covers all prose. The trend needs a `level`, because texts of different levels do not compare. Weak keys, slow keys and weak words (3.3) come from the last 20 counted sessions, because they say what is weak now.
+
+`drilled` covers all prose, whatever the filters. For each key that a drill targeted it has the percent of first tries that were wrong in the five counted sessions before its last drill (`before`) and in the five after (`after`), the key drilled last first. `after` is null until there are five sessions after, and `missing` says how many are still to type. Either percent is null if the key did not come up. Sessions without `keyStats` are not counted here.
 
 ### 2.6 Data model
 
@@ -178,7 +183,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
   "sessions": [{
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "textId": "string", "kind": "string", "level": "string", "stage": "full",
-    "asked": 22, "recalled": 18, "spoken": 75, "natural": 4,
+    "asked": 22, "recalled": 18, "spoken": 75, "natural": 4, "targets": "p x ,",
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
     "keys": { "p": 3 }, "words": { "example": 2 },
     "keyStats": { "p": { "typed": 12, "missed": 3, "ms": 1960, "timed": 7 } }
@@ -188,7 +193,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 
 Generated texts keep their `kind`, `level`, `input` (topic or question) and `context` so they can be found and reused. The server saves them during `/api/generate`; editing one updates the same entry instead of adding a copy.
 
-A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps`, `letters`, `points` or `question` (3.5). In `gaps` and `letters`, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. In `points` and `question`, `asked` is the number of key points and `recalled` how many the user ticked; `wpm` and `accuracy` are 0, and what was typed is not saved. `keys` and `keyStats` are empty in all four, because something forgotten is not a weak key. `spoken` is the number of seconds the answer was then said aloud, and `natural` the rating from 1 to 5. `date` is the local time with its offset, so a session counts on the day the user saw.
+A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps`, `letters`, `points` or `question` (3.5). In `gaps` and `letters`, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. In `points` and `question`, `asked` is the number of key points and `recalled` how many the user ticked; `wpm` and `accuracy` are 0, and what was typed is not saved. `keys` and `keyStats` are empty in all four, because something forgotten is not a weak key. `spoken` is the number of seconds the answer was then said aloud, and `natural` the rating from 1 to 5. `targets` has the keys a drill trained, separated by spaces. `date` is the local time with its offset, so a session counts on the day the user saw.
 
 `keyStats` has, for each expected character, how often it came up (`typed`), how often its first try was wrong (`missed`), and the total time in milliseconds (`ms`) of its timed strokes (`timed`). A stroke is timed if it and the one before it were right at the first try, it does not start a word, and it took 2 seconds or less. The first letter of a word is slower for a reason that has nothing to do with the key.
 
@@ -383,7 +388,7 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 
 **Texts**
 
-At the top, the **Today** panel: the days until the interview, what is due (the latest first) with a button that starts it, or the day of the next review. After the date it asks which questions came up. It is hidden while there is nothing to say. After a text started there, the result offers the next one.
+At the top, the **Today** panel: the days until the interview, what is due (the latest first) with a button that starts it, or the day of the next review. After the date it asks which questions came up. It is hidden while there is nothing to say. After a text started there, the result offers the next one. After the reviews it offers one drill a day, built on the page, while a key other than Space is missed more often than the average of all keys.
 
 ```
 +--- Levels & Topics ---+--- Interview --------+--- Review -----------+
@@ -397,6 +402,8 @@ At the top, the **Today** panel: the days until the interview, what is due (the 
 | Library                                                           |
 +-------------------------------------------------------------------+
 ```
+
+Levels & Topics has two drill buttons: one builds it on the page (1.3), one asks the LLM.
 
 Each library text has a button that adds it to the plan or removes it, and says its stage and next day. The Interview panel has the date of the interview, with a note in its last week.
 
@@ -422,7 +429,7 @@ In Key points and Question only, the typing area, the keyboard and the typing nu
 
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button. In a recall stage it has the words recalled, the time, the words that had to be shown and a button to repeat them.
 
-**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
+**Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, the drilled keys before and after, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
 ### 4.6 Hands overlay
 - Original inline SVG, semi-transparent, aligned from the real key positions.

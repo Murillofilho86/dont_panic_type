@@ -465,6 +465,8 @@ body[data-page="practice"] main { padding-block: 8px; }
 }
 .tooltip strong { color: var(--bright-foreground); }
 .weak-note { margin: 8px 0 24px; font-size: 0.85rem; text-align: center; }
+.drilled { text-align: center; }
+.drilled ul { margin: 8px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); }
 .sessions { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .sessions caption { margin-bottom: 4px; color: var(--bright-foreground); font-weight: 700; text-align: left; }
 .sessions th, .sessions td { padding: 6px 8px; border-bottom: 1px solid var(--muted); text-align: left; vertical-align: top; }

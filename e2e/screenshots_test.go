@@ -211,6 +211,9 @@ func seedManual(t *testing.T, xdg string) {
 			},
 		})
 	}
+	// A drill, so that Progress can compare its keys before and after.
+	sessions = append(sessions, session{Date: at(7), Title: "Drill: p x b", Kind: "drill", Targets: "p x b",
+		Stage: "full", Layout: "us", WPM: 33, Accuracy: 91.2, Seconds: 70})
 	texts := []any{
 		saved("1", "topic", "Topic: Deadlines", "beginner", "A client meeting",
 			"The team met the client on Monday to agree on a new date for the release.", 6),

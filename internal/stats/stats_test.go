@@ -212,3 +212,72 @@ func TestBuildComparesLikeWithLike(t *testing.T) {
 		}
 	}
 }
+
+// typed is a counted session, some days ago, that typed x ten times.
+func typed(daysAgo, missed int) store.Session {
+	s := session(daysAgo, 40, 90, nil, nil)
+	s.KeyStats = map[string]store.KeyStat{"x": {Typed: 10, Missed: missed}}
+	return s
+}
+
+func drilled(daysAgo int, targets string) store.Session {
+	s := session(daysAgo, 40, 90, nil, nil)
+	s.Kind, s.Targets = "drill", targets
+	s.KeyStats = map[string]store.KeyStat{"x": {Typed: 10, Missed: 10}} // drills are not compared
+	return s
+}
+
+func TestDrilled(t *testing.T) {
+	old := session(40, 40, 90, nil, nil) // without KeyStats it says nothing
+	recall := typed(21, 10)
+	recall.Stage = "gaps"
+	// One session too many before the drill, and only four after it.
+	sessions := []store.Session{old, typed(30, 10), typed(29, 4), typed(28, 4), typed(27, 4), typed(26, 4), typed(25, 4),
+		drilled(22, "x z"), recall, typed(20, 1), typed(19, 1), typed(18, 1), typed(17, 1)}
+	p := func(v float64) *float64 { return &v }
+	got := Build(sessions, Options{Now: now, Level: "advanced", Days: 1}).Drilled
+	want := []Drilled{{Name: "x", Before: p(40), Missing: 1}, {Name: "z", Missing: 1}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("drilled = %+v", got)
+	}
+	// The fifth completes it; a sixth changes nothing. Sessions may come in any order.
+	sessions = append([]store.Session{typed(15, 10), typed(16, 1)}, sessions...)
+	got = Build(sessions, Options{Now: now}).Drilled
+	if len(got) != 2 || *got[0].Before != 40 || got[0].Missing != 0 || *got[0].After != 10 || got[1].After != nil {
+		t.Errorf("drilled = %+v", got)
+	}
+	// Drilling a key again starts its comparison over, and puts it first.
+	sessions = append(sessions, drilled(14, "z"))
+	got = Build(sessions, Options{Now: now}).Drilled
+	if len(got) != 2 || got[0].Name != "z" || got[0].Missing != 5 || got[1].Name != "x" || got[1].Missing != 0 {
+		t.Errorf("drilled again = %+v", got)
+	}
+	if got := Build(sessions, Options{Now: now, Top: 1}).Drilled; len(got) != 1 {
+		t.Errorf("top 1 = %+v", got)
+	}
+}
+
+func TestDrillDue(t *testing.T) {
+	keys := func(daysAgo int, stats map[string]store.KeyStat) store.Session {
+		s := session(daysAgo, 40, 90, nil, nil)
+		s.KeyStats = stats
+		return s
+	}
+	uneven := keys(1, map[string]store.KeyStat{"e": {Typed: 90, Missed: 1}, "x": {Typed: 10, Missed: 3}})
+	for name, tt := range map[string]struct {
+		sessions []store.Session
+		want     bool
+	}{
+		"no sessions":         {nil, false},
+		"a key above average": {[]store.Session{uneven}, true},
+		"every key alike":     {[]store.Session{keys(1, map[string]store.KeyStat{"a": {Typed: 10, Missed: 1}, "b": {Typed: 20, Missed: 2}})}, false},
+		"no errors":           {[]store.Session{keys(1, map[string]store.KeyStat{"a": {Typed: 10}})}, false},
+		"only Space":          {[]store.Session{keys(1, map[string]store.KeyStat{" ": {Typed: 10, Missed: 5}, "a": {Typed: 90}})}, false},
+		"drilled today":       {[]store.Session{uneven, drilled(0, "x")}, false},
+		"drilled another day": {[]store.Session{uneven, drilled(1, "x")}, true},
+	} {
+		if got := DrillDue(tt.sessions, now); got != tt.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

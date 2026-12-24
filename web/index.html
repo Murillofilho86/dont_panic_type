@@ -28,6 +28,7 @@
         <h2 id="today-heading">Today</h2>
         <p id="today-summary"></p>
         <ul id="today-due" class="library"></ul>
+        <ul id="today-drill" class="library"></ul>
         <ul id="today-points" class="library"></ul>
         <fieldset id="came-up" hidden>
           <legend>Which of these came up in the interview?</legend>
@@ -65,9 +66,11 @@
             <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
           </form>
           <div class="stack">
-            <p id="drill-note" class="note">A drill trains the keys and words you missed most in your last 20 sessions,
-              without code and drills.
-              Only those are sent, never the texts you typed.</p>
+            <p id="drill-note" class="note">A drill trains what you missed most in your last 20 sessions, without code
+              and drills. Practice drill builds one here, from common words and your sentences. Generate drill asks the
+              LLM, and sends only the keys and words, never the texts you typed.</p>
+            <button type="button" id="drill-practice" aria-describedby="drill-note">Practice drill</button>
+            <p id="drill-status" class="status" role="status"></p>
             <button type="button" id="drill-generate" class="button-llm" aria-describedby="drill-note level-reason" disabled>Generate drill</button>
           </div>
           <p id="level-reason" class="reason"></p>
@@ -412,7 +415,14 @@
             <ul id="progress-words"></ul>
           </div>
         </div>
-        <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">generate a drill</a>.</p>
+        <p class="weak-note">From the last 20 sessions shown here. To train the ones of “All levels”, <a href="#texts">practice a drill</a>.</p>
+        </div>
+
+        <div id="progress-drilled" class="drilled" hidden>
+          <h3>Drilled keys</h3>
+          <ul id="drilled-keys"></ul>
+          <p class="weak-note">How often each key was missed in the five sessions before its last drill, and the five after,
+            in all levels of prose.</p>
         </div>
 
         <table id="progress-checks" class="sessions checks" hidden>

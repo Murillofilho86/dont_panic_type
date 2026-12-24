@@ -78,6 +78,17 @@ function stageText({ stage, asked, recalled = 0, spoken, natural }) {
   return (STAGES[stage || 'full'] ?? stage) + recall + aloud;
 }
 
+// A drilled key, before its last drill and after it, from /api/stats.
+export function drilledText({ name, before, after, missing }) {
+  const rate = (percent) => {
+    if (percent === null) return 'not typed';
+    return `${percent > 0 && percent < 1 ? '<1' : Math.round(percent)}%`;
+  };
+  const start = `${keyLabel(name)}: ${rate(before)} before`;
+  if (missing === 0) return `${start}, ${rate(after)} after`;
+  return `${start}, ${missing} more ${missing === 1 ? 'session' : 'sessions'} to compare`;
+}
+
 // The cells of one row of the session table. Speed means nothing while remembering.
 export const sessionRow = (s) => [
   formatDate(s.date),
