@@ -1,5 +1,5 @@
 // DOM code of the weekly check in the Levels & Topics panel (SPEC 1.3).
-import { CHECKS, LEVELS } from './passages.js';
+import { LEVELS, checkItem } from './passages.js';
 import { formatDay, nextCheck } from './progress.js';
 
 const byId = (id) => document.getElementById(id);
@@ -22,9 +22,7 @@ export function initCheck(api, startPractice) {
 
   level.addEventListener('change', update);
   button.addEventListener('click', () => {
-    startPractice({
-      kind: 'check', level: level.value, title: `${LEVELS[level.value]}: Weekly check`, body: CHECKS[level.value],
-    });
+    startPractice(checkItem(level.value));
   });
 
   return async function refresh() {

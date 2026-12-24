@@ -47,7 +47,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E1. Sessions that can be compared | Know what each session practised, so progress compares like with like | ADR-1 | M | Done |
 | E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | Done |
 | E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | Done |
-| E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | To do |
+| E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | Done |
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | To do |
 | E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | To do |
 | E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | To do |
@@ -124,7 +124,7 @@ E2 comes before recall because its statistics need about 20 sessions of data bef
 
 ### ADR-6. One ladder decides what is hidden and when it returns
 
-**Status:** Proposed
+**Status:** Accepted on 24 December 2026
 
 **Context:** A review needs a stage and a date. Schedulers such as FSRS are made for large card collections with a long history. Here there are a handful of answers and one deadline.
 
@@ -171,7 +171,7 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 
 ### ADR-7. One interview date for the whole app
 
-**Status:** Proposed
+**Status:** Accepted on 24 December 2026
 
 **Context:** The app has one résumé and one library.
 
@@ -330,29 +330,29 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** Library texts come back only when the user picks them. This epic adds an interview date and a plan. Each planned text climbs one stage at a time (ADR-6), and the app says every day what is due.
 
 #### E4.1 Interview date `backend` `frontend`
-- [ ] The Interview panel has a date field, saved as `interviewDate` (`YYYY-MM-DD`) with `PUT /api/interview`. An empty value removes it.
-- [ ] Once the date has passed, nothing is due and the panel asks for a new date.
-- [ ] With less than seven days left, the panel says that reviews will be close together, and suggests one or two sessions of 15 minutes a day.
-- [ ] After the date, the user can mark the questions that came up in the interview.
+- [x] The Interview panel has a date field, saved as `interviewDate` (`YYYY-MM-DD`) with `PUT /api/interview`. An empty value removes it.
+- [x] Once the date has passed, nothing is due and the panel asks for a new date.
+- [x] With less than seven days left, the panel says that reviews will be close together, and suggests one or two sessions of 15 minutes a day.
+- [x] After the date, the user can mark the questions that came up in the interview.
 
 #### E4.2 Put a text in the plan `backend` `frontend`
-- [ ] Each library text has a button that adds it to the plan or removes it (`PUT /api/texts/{id}/plan`).
-- [ ] `store.Text` gains `plan`: `on`, `passed` (stages passed), `last` (date of the last review) and `retry` (the last review failed). It is a plain struct with `omitzero`, so `Text` can still be compared with `==`.
-- [ ] The library shows the stage and the next date of a planned text.
-- [ ] Editing a text keeps its place in the plan.
+- [x] Each library text has a button that adds it to the plan or removes it (`PUT /api/texts/{id}/plan`).
+- [x] `store.Text` gains `plan`: `on`, `passed` (stages passed), `last` (date of the last review) and `retry` (the last review failed). It is a plain struct with `omitzero`, so `Text` can still be compared with `==`.
+- [x] The library shows the stage and the next date of a planned text.
+- [x] Editing a text keeps its place in the plan.
 
 #### E4.3 The rule `backend`
-- [ ] A new package, `internal/plan`, holds the rule of ADR-6 as pure functions. The current date is a parameter, as in `stats.Options`.
-- [ ] Table-driven tests cover the rows of ADR-6, a failed review, a late review, a changed date, a past date and no date.
-- [ ] Saving the session and moving the plan is one write.
-- [ ] A session moves the plan only if the text is due and the stage is the one the plan asks for. Extra or early practice is saved, but does not move it.
-- [ ] A late review counts from the day it was done.
+- [x] A new package, `internal/plan`, holds the rule of ADR-6 as pure functions. The current date is a parameter, as in `stats.Options`.
+- [x] Table-driven tests cover the rows of ADR-6, a failed review, a late review, a changed date, a past date and no date.
+- [x] Saving the session and moving the plan is one write.
+- [x] A session moves the plan only if the text is due and the stage is the one the plan asks for. Extra or early practice is saved, but does not move it.
+- [x] A late review counts from the day it was done.
 
 #### E4.4 Today `backend` `frontend`
-- [ ] `GET /api/today` returns the texts that are due, with stage and days late. The rule is not written again in JavaScript.
-- [ ] The Texts screen opens with a Today panel: days until the interview, and what is due, late ones first. With nothing due, it names the date of the next review.
-- [ ] Start opens a text in its stage. After saving, the result offers the next one.
-- [ ] The weekly check appears in Today when seven days have passed.
+- [x] `GET /api/today` returns the texts that are due, with stage and days late. The rule is not written again in JavaScript.
+- [x] The Texts screen opens with a Today panel: days until the interview, and what is due, late ones first. With nothing due, it names the date of the next review.
+- [x] Start opens a text in its stage. After saving, the result offers the next one.
+- [x] The weekly check appears in Today when seven days have passed, for the levels checked before.
 
 **Touches:** `internal/plan` (new), `internal/store/store.go`, `internal/server/server.go`, `web/js/api.js`, `web/js/texts.js`, `web/js/practice.js`, `web/js/app.js`, `web/index.html`.
 

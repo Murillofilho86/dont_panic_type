@@ -5,6 +5,8 @@ import { resumeError } from './llm.js';
 import { initLibrary } from './library-panel.js';
 import { cvCounter, cvError, isResumeFile } from './logic.js';
 import { LEVELS, pickPassage } from './passages.js';
+import { initToday } from './today-panel.js';
+import { planText } from './today.js';
 import { initReview } from './review-panel.js';
 import { generatedEntry, upsert } from './review.js';
 import { showStatus } from './status.js';
@@ -12,8 +14,9 @@ import { showStatus } from './status.js';
 const byId = (id) => document.getElementById(id);
 
 // startPractice opens the Practice screen with a text, of which only title and body
-// are required; it returns an error message or ''.
-export async function initTexts(api, availability, startPractice) {
+// are required, and startReview with a planned one; both return an error message or
+// ''. Returns refreshPlan(), which reads the interview plan again.
+export function initTexts(api, availability, { startPractice, startReview }) {
   const cv = byId('cv');
   const cvFields = byId('cv-fields');
   const cvStatus = byId('cv-status');
@@ -22,12 +25,24 @@ export async function initTexts(api, availability, startPractice) {
   let savedCv = null; // unknown until loaded
   let loaded = false;
   let lastPassage = '';
+  let report = { due: [], later: [], daysLeft: null }; // the plan, as last read
+
+  const today = initToday(api, {
+    startReview,
+    startPractice,
+    onChange: refreshPlan,
+    onText(saved) {
+      texts = upsert(texts, saved);
+      library.render(texts);
+    },
+  });
 
   const review = initReview(api, {
     startPractice,
     onSaved(saved) {
       texts = upsert(texts, saved);
       renderLibrary('', saved);
+      refreshPlan(); // its title may be in Today
     },
   });
 
@@ -40,7 +55,31 @@ export async function initTexts(api, availability, startPractice) {
       const error = startPractice(text);
       if (error) showStatus(libraryStatus, error, true);
     },
+    onPlan: togglePlan,
+    planLine: (text) => planText(text.id, report),
   });
+
+  async function refreshPlan() {
+    const next = await today();
+    if (!next) return; // it failed, and said so; what was shown stays
+    report = next;
+    library.render(texts);
+  }
+
+  async function togglePlan(text, button) {
+    button.disabled = true;
+    try {
+      texts = upsert(texts, await api.setPlan(text.id, !text.plan?.on));
+    } catch (error) {
+      button.disabled = false;
+      button.focus();
+      showStatus(libraryStatus, error.message, true);
+      return;
+    }
+    showStatus(libraryStatus, '');
+    await refreshPlan();
+    library.focusPlan(text.id);
+  }
 
   // Adds a generated text, already saved by the server, and opens it in Review.
   async function deliver(generated) {
@@ -88,6 +127,7 @@ export async function initTexts(api, availability, startPractice) {
     review.forget(text.id);
     renderLibrary('Text deleted.');
     byId('library-heading').focus();
+    refreshPlan();
   }
 
   cv.addEventListener('input', () => {
@@ -143,20 +183,26 @@ export async function initTexts(api, availability, startPractice) {
     startPractice({ kind: 'builtin', level, title: `${LEVELS[level]}: ${passage.title}`, body: passage.body });
   });
 
-  updateCount();
-  try {
-    const data = await api.getData();
-    // A text saved while loading may already be in the response.
-    const known = new Set((data.texts ?? []).map((text) => text.id));
-    texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
-    cv.value = data.cv ?? '';
-    savedCv = cv.value; // as the field holds it, with "\n" line breaks
-    loaded = true;
-    cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
-    updateCount();
-    renderLibrary();
-  } catch (error) {
-    showStatus(libraryStatus, `${error.message} Reload the page to try again.`, true);
-    showStatus(cvStatus, 'The saved résumé could not be loaded.', true);
+  async function load() {
+    try {
+      const data = await api.getData();
+      // A text saved while loading may already be in the response.
+      const known = new Set((data.texts ?? []).map((text) => text.id));
+      texts = [...(data.texts ?? []), ...texts.filter((text) => !known.has(text.id))];
+      cv.value = data.cv ?? '';
+      savedCv = cv.value; // as the field holds it, with "\n" line breaks
+      loaded = true;
+      cvFields.disabled = false; // stays disabled on failure, so a stored résumé is not overwritten
+      updateCount();
+      renderLibrary();
+      refreshPlan();
+    } catch (error) {
+      showStatus(libraryStatus, `${error.message} Reload the page to try again.`, true);
+      showStatus(cvStatus, 'The saved résumé could not be loaded.', true);
+    }
   }
+
+  updateCount();
+  load();
+  return refreshPlan;
 }

@@ -55,6 +55,9 @@ export const CHECKS = {
   advanced: 'In 1998, a small observatory in the hills began an odd experiment: every clear night, at exactly 21:30, someone would photograph the same patch of sky. The equipment was modest (a second-hand telescope and a borrowed camera), and the budget was worse; yet the routine survived 3 directors, 2 floods, and 1 memorable invasion of goats. "It looks like nothing is happening," a visiting journalist complained, after 40 minutes of silence. "That is the point," the astronomer replied. "You need 6,000 quiet nights to recognize the strange one." It arrived on a Thursday in 2014; a faint star, previously unremarkable, had brightened by 12% within a week. Larger institutions noticed it too, of course, but they had only pointed their instruments at it afterwards; the small observatory could show what the star had been doing for 16 years. The lesson is easy to admire and hard to follow. Most of us measure something when it is already interesting, which is too late; patience, however dull it looks, is what gives a number its meaning.',
 };
 
+// The weekly check of a level, ready to be practised.
+export const checkItem = (level) => ({ kind: 'check', level, title: `${LEVELS[level]}: Weekly check`, body: CHECKS[level] });
+
 // A random passage of the level, different from the previous one.
 export function pickPassage(level, previousTitle = '', random = Math.random) {
   const choices = PASSAGES[level].filter((passage) => passage.title !== previousTitle);

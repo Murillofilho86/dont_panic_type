@@ -24,6 +24,17 @@
 
   <main>
     <section id="page-texts" aria-label="Texts">
+      <section id="today" class="panel" aria-labelledby="today-heading" hidden>
+        <h2 id="today-heading">Today</h2>
+        <p id="today-summary"></p>
+        <ul id="today-due" class="library"></ul>
+        <fieldset id="came-up" hidden>
+          <legend>Which of these came up in the interview?</legend>
+          <div id="came-up-list"></div>
+        </fieldset>
+        <p id="today-status" class="status" role="status"></p>
+      </section>
+
       <div class="columns">
         <div class="stacked">
         <section class="panel" aria-labelledby="builtin-heading">
@@ -153,6 +164,13 @@
           </form>
           <p id="interview-reason" class="reason"></p>
           <p class="running"><span id="interview-status" class="status" role="status"></span> <span id="interview-clock" class="clock" aria-hidden="true"></span></p>
+          <form id="interview-form" class="stack" novalidate>
+            <label for="interview-date">Interview date (optional)</label>
+            <input id="interview-date" type="date" aria-describedby="interview-note">
+            <button type="submit">Save date</button>
+            <p id="interview-note" class="reason"></p>
+            <p id="interview-date-status" class="status" role="status"></p>
+          </form>
         </section>
 
         <form id="text-form" class="panel" aria-labelledby="review-heading" novalidate>
@@ -283,6 +301,8 @@
             </div>
           </div>
           <p id="result-status" class="status" role="status"></p>
+          <p id="result-plan" class="status" role="status"></p>
+          <button type="button" id="result-next" hidden></button>
           <button type="button" id="result-retry" hidden>Retry saving</button>
           <div class="feedback typing-only">
             <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>

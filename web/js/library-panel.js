@@ -17,8 +17,9 @@ function itemButton(label, text, onClick) {
   return button;
 }
 
-// The callbacks receive the text; onDelete also gets its button.
-export function initLibrary({ onDelete, onReview, onPractice }) {
+// The callbacks receive the text; onDelete and onPlan also get their button. planLine
+// says where a text is in the interview plan, or ''.
+export function initLibrary({ onDelete, onReview, onPractice, onPlan, planLine }) {
   const tabs = byId('library-tabs');
   const panel = byId('library');
   const size = byId('library-size');
@@ -40,12 +41,18 @@ export function initLibrary({ onDelete, onReview, onPractice }) {
     const about = document.createElement('span');
     about.className = 'details';
     about.textContent = details(text);
+    const planned = document.createElement('span');
+    planned.className = 'details plan';
+    planned.textContent = [planLine(text), text.cameUp && 'Came up in an interview'].filter(Boolean).join(' · ');
     const body = document.createElement('p');
     body.textContent = preview(text.body);
-    info.append(title, about, body);
+    info.append(title, about, planned, body);
+    const plan = itemButton(text.plan?.on ? 'Remove from plan' : 'Add to plan', text, onPlan);
+    plan.dataset.plan = text.id;
     item.append(
       info,
       itemButton('Delete', text, onDelete),
+      plan,
       itemButton('Review', text, onReview),
       itemButton('Practice', text, onPractice),
     );
@@ -113,6 +120,10 @@ export function initLibrary({ onDelete, onReview, onPractice }) {
   next.addEventListener('click', () => turn(1, next, previous));
 
   return {
+    // The list was drawn again: back to the button that was used.
+    focusPlan(id) {
+      panel.querySelector(`[data-plan="${CSS.escape(id)}"]`)?.focus();
+    },
     // Shows the texts. If one was just saved, goes to its tab and page.
     render(texts, savedText) {
       groups = groupTexts(texts);

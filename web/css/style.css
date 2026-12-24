@@ -131,7 +131,7 @@ body[data-page="texts"] main { max-width: 1320px; }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 label { display: block; margin: 12px 0 4px; color: var(--bright-foreground); }
 
-input[type="text"], textarea, select {
+input[type="text"], input[type="date"], textarea, select {
   width: 100%;
   padding: 8px 10px;
   border: 1px solid var(--muted);
@@ -199,6 +199,7 @@ button[type="submit"] { margin-top: 16px; }
 }
 .library-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .library-text p { margin: 4px 0 0; }
+.library-text .plan { display: block; } /* its own line, when there is a plan */
 .details { color: var(--yellow-ink); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.14em; }
 
 /* LLM actions, their progress and why they are off. */
@@ -206,6 +207,12 @@ button[type="submit"] { margin-top: 16px; }
 .stack button { margin-top: 8px; }
 .columns select { width: 100%; margin: 0; }
 .columns button { padding-inline: 12px; }
+#today { margin-bottom: 24px; }
+#today h2 { text-align: center; }
+#today-summary { text-align: center; }
+#came-up legend { color: var(--bright-foreground); }
+#came-up .check { margin: 8px 0 0; }
+#interview-form { margin-top: 24px; padding-top: 8px; border-top: 3px double var(--muted); }
 #cv-form { margin-bottom: 8px; padding-bottom: 16px; border-bottom: 3px double var(--muted); }
 .reason { margin: 12px 0 0; color: var(--yellow-ink); font-size: 0.9rem; }
 .reason:empty, .comment:empty { margin: 0; }
@@ -394,7 +401,8 @@ body[data-page="practice"] main { padding-block: 8px; }
 .weak { display: flex; flex-wrap: wrap; justify-content: center; gap: 48px; }
 .weak ul { margin: 8px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); overflow-wrap: anywhere; }
 .result .status { text-align: center; }
-#result-retry { display: block; margin: 12px auto 0; }
+#result-retry, #result-next { display: block; margin: 12px auto 0; }
+#result-plan:empty { margin: 0; }
 
 /* Progress screen. Each plot has one series and one axis; gold marks the primary metric. */
 #progress-heading { text-align: center; }

@@ -35,5 +35,9 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
       request('POST', '/api/generate', { kind, input, context, level, model: '' })),
     saveSession: (session) => request('POST', '/api/sessions', session),
     deleteText: (id) => request('DELETE', `/api/texts/${encodeURIComponent(id)}`),
+    getToday: () => request('GET', '/api/today'),
+    saveInterview: (interviewDate) => request('PUT', '/api/interview', { interviewDate }),
+    setPlan: (id, on) => request('PUT', `/api/texts/${encodeURIComponent(id)}/plan`, { on }),
+    setCameUp: (id, cameUp) => request('PUT', `/api/texts/${encodeURIComponent(id)}/came-up`, { cameUp }),
   };
 }

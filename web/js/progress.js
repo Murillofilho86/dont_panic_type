@@ -67,7 +67,7 @@ export function trendText(trend) {
     + `${signed(trend.accuracy)} accuracy points.`;
 }
 
-const STAGES = { full: 'Full text', gaps: 'Gaps', letters: 'First letters' };
+export const STAGES = { full: 'Full text', gaps: 'Gaps', letters: 'First letters' };
 
 const stageText = ({ stage, asked, recalled = 0 }) => (
   (STAGES[stage || 'full'] ?? stage) + (asked ? `: ${recalled} of ${asked} words` : ''));

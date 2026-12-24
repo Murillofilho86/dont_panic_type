@@ -28,6 +28,17 @@ type Text struct {
 	Input   string `json:"input,omitempty"`   // topic or question of a generated text
 	Context string `json:"context,omitempty"` // what a generated text is for, if given
 	Created string `json:"created,omitempty"` // RFC3339; empty on texts older than this field
+	CameUp  bool   `json:"cameUp,omitempty"`  // the interview asked about it
+	Plan    Plan   `json:"plan,omitzero"`
+}
+
+// Plan is where a text is in the interview plan (SPEC 3.6). The day it is due is
+// calculated from it, and never saved.
+type Plan struct {
+	On     bool   `json:"on,omitempty"`
+	Passed int    `json:"passed,omitempty"` // stages passed
+	Last   string `json:"last,omitempty"`   // YYYY-MM-DD of the last review
+	Retry  bool   `json:"retry,omitempty"`  // that review was not passed
 }
 
 // Session is the result of one typing session. Sessions of older versions have
@@ -60,9 +71,10 @@ type KeyStat struct {
 
 // Data is the content of the data file.
 type Data struct {
-	CV       string    `json:"cv"`
-	Texts    []Text    `json:"texts"`
-	Sessions []Session `json:"sessions"`
+	CV            string    `json:"cv"`
+	InterviewDate string    `json:"interviewDate,omitempty"` // YYYY-MM-DD
+	Texts         []Text    `json:"texts"`
+	Sessions      []Session `json:"sessions"`
 }
 
 // Store reads and writes the data file. It is safe for concurrent use.
@@ -119,6 +131,14 @@ func (s *Store) SetCV(cv string) error {
 	})
 }
 
+// SetInterviewDate sets the date of the interview, or removes it if empty.
+func (s *Store) SetInterviewDate(date string) error {
+	return s.update(func(d *Data) error {
+		d.InterviewDate = date
+		return nil
+	})
+}
+
 // AddText saves a text under a new id and returns it.
 func (s *Store) AddText(t Text) (Text, error) {
 	id := make([]byte, 8)
@@ -138,16 +158,23 @@ func (s *Store) AddText(t Text) (Text, error) {
 // says whether a text of the user is prose or code. It is ignored if empty, and on
 // generated texts, which are the ones with a level.
 func (s *Store) UpdateText(id, title, body, kind string) (Text, error) {
+	return s.EditText(id, func(t *Text) {
+		t.Title, t.Body = title, body
+		if kind != "" && t.Level == "" {
+			t.Kind = kind
+		}
+	})
+}
+
+// EditText applies change to the text with this id and returns it as stored.
+func (s *Store) EditText(id string, change func(*Text)) (Text, error) {
 	var saved Text
 	err := s.update(func(d *Data) error {
 		i := slices.IndexFunc(d.Texts, func(t Text) bool { return t.ID == id })
 		if i < 0 {
 			return ErrNotFound
 		}
-		d.Texts[i].Title, d.Texts[i].Body = title, body
-		if kind != "" && d.Texts[i].Level == "" {
-			d.Texts[i].Kind = kind
-		}
+		change(&d.Texts[i])
 		saved = d.Texts[i]
 		return nil
 	})
@@ -166,8 +193,9 @@ func (s *Store) DeleteText(id string) error {
 	})
 }
 
-// AddSession appends a session result and returns it as stored.
-func (s *Store) AddSession(session Session) (Session, error) {
+// AddSession appends a session result and returns it as stored. also changes the
+// rest of the data in the same write.
+func (s *Store) AddSession(session Session, also ...func(*Data)) (Session, error) {
 	if session.Keys == nil {
 		session.Keys = map[string]int{}
 	}
@@ -176,6 +204,9 @@ func (s *Store) AddSession(session Session) (Session, error) {
 	}
 	err := s.update(func(d *Data) error {
 		d.Sessions = append(d.Sessions, session)
+		for _, change := range also {
+			change(d)
+		}
 		return nil
 	})
 	return session, err

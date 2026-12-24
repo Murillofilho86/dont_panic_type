@@ -9,9 +9,10 @@ The people, texts and numbers in the pictures are invented.
 3. [Choose or generate a text](#3-choose-or-generate-a-text)
 4. [Find a text again: the library](#4-find-a-text-again-the-library)
 5. [Practise](#5-practise)
-6. [Follow your progress](#6-follow-your-progress)
-7. [Your data](#7-your-data)
-8. [When something goes wrong](#8-when-something-goes-wrong)
+6. [Prepare for your interview](#6-prepare-for-your-interview)
+7. [Follow your progress](#7-follow-your-progress)
+8. [Your data](#8-your-data)
+9. [When something goes wrong](#9-when-something-goes-wrong)
 
 ## 1. Start the app
 
@@ -110,7 +111,7 @@ The newest texts come first, each with its level, context and date. Texts saved 
 
 A tab with more than 10 texts is shown in pages. Use **Previous** and **Next** to move, and **Texts per page** to see 10, 25 or 50 at a time. The app remembers your choice.
 
-**Practice** opens a text for typing, **Review** opens it for editing, and **Delete** removes it after asking you. Practising a saved text again needs no LLM.
+**Practice** opens a text for typing, **Review** opens it for editing, **Delete** removes it after asking you, and **Add to plan** puts it in the [interview plan](#6-prepare-for-your-interview). Practising a saved text again needs no LLM.
 
 ## 5. Practise
 
@@ -166,7 +167,33 @@ At the end of a full text you see your speed, accuracy and time, with the keys a
 
 **Instructor comment** asks the LLM for advice. Only the numbers and the keys and words you missed are sent, never the text or your résumé.
 
-## 6. Follow your progress
+## 6. Prepare for your interview
+
+If you have an interview date, the app can bring each answer back on the right day, so you still remember it when it counts.
+
+1. In the **Interview** panel, set the **Interview date** and click **Save date**.
+2. In the library, click **Add to plan** on each answer you want to learn.
+3. Open the app each day and look at **Today**, at the top of the Texts screen.
+
+![The Today panel, with the days left and the answers to review](images/today.png)
+
+**Start** opens a text in the stage it has reached, and the result says when it comes back and offers the next one.
+
+| Stage | You pass it with | Then it comes back |
+|---|---|---|
+| Full text | typing it to the end | after 1 day |
+| Gaps | 80% of the hidden words | after 2 days |
+| First letters | 80% of the hidden words | after 4 days |
+
+- Only a text that is due, in the stage **Today** asks for, moves forward. You can practise anything else as often as you like.
+- If you do not pass, the same stage comes back the next day.
+- When the interview is close, the reviews come closer together, and the last one falls on the day before. With less than a week, one or two sessions of 15 minutes a day work well.
+- **Today** also reminds you of your weekly check.
+- After the date, **Today** asks which questions came up. The library marks them, for next time.
+
+Removing a text from the plan keeps the stages it passed. Without a date, the plan works too, with the days in the table.
+
+## 7. Follow your progress
 
 The **Progress** screen shows your averages, how the last 7 days compare with the 7 days before, a chart of your last 30 sessions, your weak spots, your weekly checks, and every session. Point at the chart to read one session, or click it and use the left and right arrow keys.
 
@@ -196,17 +223,17 @@ Sessions from older versions of the app did not save how often each key came up,
 
 To work on the weak keys and words, follow **generate a drill**, below the lists. A drill uses your last 20 sessions of **All levels**.
 
-## 7. Your data
+## 8. Your data
 
-Your résumé, library and sessions are in one file on your computer: `~/.local/share/dont-panic-type/data.json`, or under `$XDG_DATA_HOME` if you set it. Only your user can read it.
+Your résumé, library, interview date and sessions are in one file on your computer: `~/.local/share/dont-panic-type/data.json`, or under `$XDG_DATA_HOME` if you set it. Only your user can read it.
 
 - **Back up:** stop the app and copy the file.
 - **Start over:** stop the app and move the file somewhere else.
-- **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session.
+- **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session or the interview plan.
 
 Text leaves your computer only when you click a button with a purple outline. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
 
-## 8. When something goes wrong
+## 9. When something goes wrong
 
 | What you see | What to do |
 |---|---|

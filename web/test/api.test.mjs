@@ -85,6 +85,21 @@ test('getStats reads the summary of the sessions', async () => {
   assert.equal(calls[1].path, '/api/stats?level=code');
 });
 
+test('the plan is read and changed', async () => {
+  const { api, calls } = fakeApi(200, {});
+  await api.getToday();
+  await api.saveInterview('2027-01-05');
+  await api.setPlan('a/b', true);
+  await api.setCameUp('a', false);
+  assert.deepEqual(calls.map(({ path, method, body }) => [method, path, body && JSON.parse(body)]), [
+    ['GET', '/api/today', undefined],
+    ['PUT', '/api/interview', { interviewDate: '2027-01-05' }],
+    ['PUT', '/api/texts/a%2Fb/plan', { on: true }],
+    ['PUT', '/api/texts/a/came-up', { cameUp: false }],
+  ]);
+  assert.ok(calls.slice(1).every((call) => call.headers['X-Dont-Panic-Type'] === '1'));
+});
+
 test('getStatus asks whether the LLM is available', async () => {
   const status = { available: true, model: 'claude-opus-5-5' };
   const { api, calls } = fakeApi(200, status);

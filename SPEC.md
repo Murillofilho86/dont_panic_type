@@ -17,7 +17,7 @@ The name comes from *The Hitchhiker's Guide to the Galaxy*.
 ## 1. Product
 
 ### 1.1 Goal
-Improve English typing speed and accuracy while rehearsing material that matters to the user, especially job interview answers, until it is remembered and not only copied.
+Improve English typing speed and accuracy while rehearsing material that matters to the user, especially job interview answers, until it is remembered and not only copied, and bring it back on the right day before the interview.
 
 ### 1.2 Non-goals
 - Evaluating the content, grammar or quality of interview answers. Only typing is evaluated, and what the user remembers of a text (3.5).
@@ -62,6 +62,7 @@ For code the levels are about 8, 15 and 30 lines. Generated code is only the sol
 4. The user **reviews and edits** it.
 5. The user types it on the practice screen.
 6. The app shows results and saves the session.
+7. With an interview date, the user puts answers in the plan and reviews each on the day the app says (3.6).
 
 ---
 
@@ -115,6 +116,7 @@ dont_panic_type/
   internal/llm/openaicompat/    OpenRouter, OpenCode Zen and other compatible APIs
   internal/llm/providers/       the list of providers
   internal/stats/               totals and weak spots of the saved sessions
+  internal/plan/                the interview plan: what is due, and what a review changes
   internal/system/              keyboard layout and theme detection
   web/                          index.html, css/, js/, fonts/  (embedded)
   e2e/                          end-to-end tests, with a real browser and a fake LLM
@@ -146,7 +148,11 @@ dont_panic_type/
 | `POST /api/texts` | Save a text to the library |
 | `PUT /api/texts/{id}` | Update a text after review; `kind` switches a text of the user between `own` and `code` |
 | `DELETE /api/texts/{id}` | Delete a text |
-| `POST /api/sessions` | Save a session result |
+| `POST /api/sessions` | Save a session result; `review` is `passed` or `failed` if it moved the plan |
+| `GET /api/today` | The days left and the planned texts: those due, and the rest with their next day |
+| `PUT /api/interview` | `{interviewDate}` saves the date of the interview, or removes it if empty |
+| `PUT /api/texts/{id}/plan` | `{on}` adds a text to the plan or removes it |
+| `PUT /api/texts/{id}/came-up` | `{cameUp}` marks a question that the interview asked |
 | `GET /api/stats` | Totals, daily averages, trend, weak keys, slow keys and weak words; `?days=N` limits the period, `?level=` the sessions compared, `?top=N` the lists |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
@@ -161,9 +167,11 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 ```json
 {
   "cv": "string",
+  "interviewDate": "YYYY-MM-DD",
   "texts": [{ "id": "string", "title": "string", "kind": "string", "body": "string",
               "level": "string", "input": "string", "context": "string",
-              "created": "RFC3339" }],
+              "created": "RFC3339", "cameUp": true,
+              "plan": { "on": true, "passed": 1, "last": "YYYY-MM-DD", "retry": false } }],
   "sessions": [{
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "textId": "string", "kind": "string", "level": "string", "stage": "full",
@@ -180,6 +188,8 @@ Generated texts keep their `kind`, `level`, `input` (topic or question) and `con
 A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps` or `letters` (3.5). In the last two, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. `keys` and `keyStats` are empty, because a forgotten word is not a weak key. `date` is the local time with its offset, so a session counts on the day the user saw.
 
 `keyStats` has, for each expected character, how often it came up (`typed`), how often its first try was wrong (`missed`), and the total time in milliseconds (`ms`) of its timed strokes (`timed`). A stroke is timed if it and the one before it were right at the first try, it does not start a word, and it took 2 seconds or less. The first letter of a word is slower for a reason that has nothing to do with the key.
+
+`plan` says where a text is in the interview plan (3.6): the stages passed, the day of the last review and whether it was not passed. The day a text is due is calculated from it and never saved.
 
 Saved data only grows: a new version adds optional fields and never changes the type or the meaning of an old one. Sessions of older versions have none of `textId`, `kind`, `level`, `stage` and `keyStats`, and their dates are in UTC. They count as full prose texts of unknown level.
 
@@ -268,7 +278,7 @@ Dead keys: ABNT2 has `´ ` ~ ^ ¨`; US International has `' " ` ~ ^`. Show a hin
 
 ### 3.5 Recall stages
 
-A stage hides part of the text, so that the user has to remember it. It works with every text except the weekly check, and a text always opens in Full text.
+A stage hides part of the text, so that the user has to remember it. It works with every text except the weekly check, and a text opens in Full text, unless it is started from Today (3.6).
 
 | Stage | Saved as | What is hidden |
 |---|---|---|
@@ -281,6 +291,25 @@ A stage hides part of the text, so that the user has to remember it. It works wi
 - The score is the number of hidden words typed without being shown, out of all hidden words. It replaces WPM and accuracy, on screen and in the result.
 - Nothing gives the answer away: a hidden character is not in the page, and the keyboard, the hands and the dead-key hint do not point at it.
 - After the result, the user can repeat only the sentences, or the lines of code, with the words that had to be shown. Only those words are hidden. This part of a text is saved without `textId`, because it is not the whole text.
+
+### 3.6 Interview plan
+
+The user sets the date of the interview and adds library texts to the plan. Each planned text climbs one stage at a time and returns after a while:
+
+| Stage | Passed with | Returns after |
+|---|---|---|
+| Full text | The text typed to the end | 1 day |
+| Gaps | 80% of the hidden words | 2 days |
+| First letters | 80% of the hidden words | 4 days, and stays at this stage |
+
+- A text is due on the day it joins the plan.
+- A session moves the plan only if the text is due and the stage is the one the plan asks for. Extra or early practice is saved, but changes nothing. Session and plan are saved in one write.
+- A review that is not passed returns the same stage the next day, or the same day if none is left before the interview.
+- With a date, reviews move closer together when time is short: the days above, or `left / (stages - passed + 1)` rounded down if that is less, where `left` is the number of days from the review to the day before the interview. 0 means again the same day.
+- The plan of a text ends when its last stage is passed and `left` is 0. Once the interview date has passed, nothing is due.
+- A late review counts from the day it was done. A new date takes effect at once.
+- Removing a text from the plan keeps the stages it passed, and adding it again makes it due at once. Editing a text keeps its place.
+- Today also lists the weekly check of a level that was checked seven days ago or more.
 
 ---
 
@@ -333,6 +362,9 @@ Embed the font files and their OFL licenses. No CDN requests.
 Navigation: **Texts**, **Practice**, **Progress**. Interface language and practice content: English.
 
 **Texts**
+
+At the top, the **Today** panel: the days until the interview, what is due (the latest first) with a button that starts it, or the day of the next review. After the date it asks which questions came up. It is hidden while there is nothing to say. After a text started there, the result offers the next one.
+
 ```
 +--- Levels & Topics ---+--- Interview --------+--- Review -----------+
 | level                 | résumé               | title                |
@@ -345,6 +377,8 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 | Library                                                           |
 +-------------------------------------------------------------------+
 ```
+
+Each library text has a button that adds it to the plan or removes it, and says its stage and next day. The Interview panel has the date of the interview, with a note in its last week.
 
 The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page.
 

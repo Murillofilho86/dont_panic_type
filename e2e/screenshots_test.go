@@ -56,6 +56,11 @@ func TestScreenshots(t *testing.T) {
 	a := openEnv(t, b, xdg, f.signedIn())
 	b.eval(`(document.getElementById('cv-recipient').textContent = 'Anthropic', true)`, nil) // not the fake server
 
+	// Today: two answers of the plan are due.
+	size(1200, 900)
+	b.wait(`document.querySelectorAll('#today-due li').length === 2`)
+	shoot("today", "#today")
+
 	// Texts: an interview answer, from the suggested question to Review.
 	size(1200, 900)
 	const question = "How do you find the cause of a slow request?"
@@ -200,10 +205,17 @@ func seedManual(t *testing.T, xdg string) {
 		texts = append(texts, saved(fmt.Sprintf("q%d", i), "answer", "Answer: "+question, "intermediate", "HR interview",
 			"I have followed your work for years, and I like how openly the team shares what it learns.", len(questions)-i))
 	}
+	// The newest answers are in the plan: one late, one new and one done today.
+	day := func(ahead int) string { return time.Now().AddDate(0, 0, ahead).Format("2006-01-02") }
+	for i, p := range []map[string]any{{"on": true, "passed": 1, "last": day(-3)}, {"on": true},
+		{"on": true, "passed": 2, "last": day(0)}} {
+		texts[len(texts)-1-i].(map[string]any)["plan"] = p
+	}
 	raw, err := json.Marshal(map[string]any{
-		"cv":       "Backend developer with six years of experience in Go and Python.\nBuilt payment and search services used by two million people.",
-		"texts":    texts,
-		"sessions": sessions,
+		"interviewDate": day(12),
+		"cv":            "Backend developer with six years of experience in Go and Python.\nBuilt payment and search services used by two million people.",
+		"texts":         texts,
+		"sessions":      sessions,
 	})
 	if err != nil {
 		t.Fatal(err)

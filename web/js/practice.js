@@ -13,14 +13,16 @@ import { preferenceCookie, readPreference } from './prefs.js';
 import { questionOf } from './review.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
+import { reviewText } from './today.js';
 import { showLines, showWeak } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
 const HANDS_PREFERENCE = 'dpt-hands';
 
 // availability resolves to the reason why the LLM actions are off, or ''.
-// onSessionSaved is called after each session reaches the server.
-export function initPractice(api, availability, onSessionSaved) {
+// onSessionSaved is called after each session reaches the server. startReview opens a
+// planned text, and returns an error message or ''.
+export function initPractice(api, availability, onSessionSaved, startReview) {
   const area = byId('typing-area');
   const field = byId('typing-input');
   const view = byId('practice-text');
@@ -32,6 +34,9 @@ export function initPractice(api, availability, onSessionSaved) {
   let asking = null; // stops the clock of the comment being written
   const stage = byId('stage');
   const repeat = byId('repeat');
+  const planLine = byId('result-plan');
+  const nextButton = byId('result-next');
+  let nextReview = null; // the item the button starts
   let item = null; // as it was loaded
   let whole = ''; // all of its text, normalized
   let practised = null; // the item, or a part of it; the session says what it was
@@ -182,6 +187,8 @@ export function initPractice(api, availability, onSessionSaved) {
     field.disabled = false;
     area.classList.remove('done');
     byId('result').hidden = true;
+    planLine.textContent = '';
+    nextButton.hidden = true;
     byId('keyboard').hidden = false;
     byId('restart').hidden = false;
     showNextKey();
@@ -203,13 +210,32 @@ export function initPractice(api, availability, onSessionSaved) {
     retry.hidden = !failed;
   }
 
+  // After a review, when the text returns; after a text of Today, the next one.
+  async function showPlan(current, review) {
+    if (!review && !practised.fromToday) return;
+    let report;
+    try {
+      report = await api.getToday();
+    } catch {
+      return; // the session is saved, and Today will tell the rest
+    }
+    if (session !== current) return;
+    planLine.textContent = review ? reviewText(review, current.textId, report) : '';
+    [nextReview] = report.due;
+    nextButton.hidden = !(practised.fromToday && nextReview);
+    if (!nextButton.hidden) nextButton.textContent = `Next review: ${nextReview.title}`;
+  }
+
   async function save() {
     const current = session;
     showSaveStatus('Saving the session...');
     try {
-      await api.saveSession(current);
+      const { review } = await api.saveSession(current);
       onSessionSaved();
-      if (session === current) showSaveStatus('Session saved.');
+      if (session === current) {
+        showSaveStatus('Session saved.');
+        showPlan(current, review);
+      }
     } catch (error) {
       if (session === current) showSaveStatus(`Error: the session was not saved. ${error.message}`, true);
     }
@@ -255,6 +281,10 @@ export function initPractice(api, availability, onSessionSaved) {
     begin(part.text, part.hidden);
     field.focus();
   });
+  nextButton.addEventListener('click', async () => {
+    const problem = await startReview(nextReview);
+    if (problem) showSaveStatus(`Error: ${problem}`);
+  });
   retry.addEventListener('click', () => {
     byId('result-heading').focus(); // the button disappears while saving
     save();
@@ -270,7 +300,8 @@ export function initPractice(api, availability, onSessionSaved) {
       whole = normalized;
       code = isCode;
       view.classList.toggle('code', code);
-      stage.value = 'full'; // a text has to be known before it is recalled
+      // A text has to be known before it is recalled, unless the plan says it is time.
+      stage.value = item.stage ?? 'full';
       stage.disabled = item.kind === 'check';
       for (const option of stage.options) option.disabled = option.value !== 'full' && hide(whole, option.value).length === 0;
       byId('practice-title').textContent = item.title;

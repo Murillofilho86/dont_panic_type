@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"dont-panic-type/internal/llm"
+	"dont-panic-type/internal/plan"
 	"dont-panic-type/internal/store"
 	"dont-panic-type/internal/system"
 )
@@ -57,6 +58,10 @@ func New(st *store.Store, static fs.FS, port int, layout func(context.Context) s
 	route("PUT", "/api/texts/{id}", a.putText)
 	route("DELETE", "/api/texts/{id}", a.deleteText)
 	route("POST", "/api/sessions", a.postSession)
+	route("GET", "/api/today", a.getToday)
+	route("PUT", "/api/interview", a.putInterview)
+	route("PUT", "/api/texts/{id}/plan", a.putPlan)
+	route("PUT", "/api/texts/{id}/came-up", a.putCameUp)
 	route("GET", "/api/stats", a.getStats)
 	route("GET", "/api/status", a.getStatus)
 	route("POST", "/api/generate", a.generate)
@@ -196,12 +201,16 @@ func (a *api) postSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "date must be RFC3339")
 		return
 	}
-	saved, err := a.store.AddSession(in)
+	var review string
+	saved, err := a.store.AddSession(in, func(d *store.Data) { review = plan.Apply(d, in) })
 	if err != nil {
 		storeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, saved)
+	writeJSON(w, http.StatusCreated, struct {
+		store.Session
+		Review string `json:"review,omitempty"` // "passed" or "failed", if it was a review of the plan
+	}{saved, review})
 }
 
 // readJSON decodes the request body into v, answering with an error if it cannot.
