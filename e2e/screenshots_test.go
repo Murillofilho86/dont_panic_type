@@ -29,13 +29,16 @@ func TestScreenshots(t *testing.T) {
 		b.call("Emulation.setDeviceMetricsOverride",
 			map[string]any{"width": w, "height": h, "deviceScaleFactor": 1, "mobile": false}, nil)
 	}
-	// shoot saves the element that matches selector.
+	// shoot saves the element that matches selector, cut at 640px if it is a long list.
 	shoot := func(name, selector string) {
 		t.Helper()
 		b.wait(`document.fonts.status === 'loaded'`)
 		var clip map[string]float64
 		b.eval(fmt.Sprintf(`(() => { const r = document.querySelector(%q).getBoundingClientRect();
 			return { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height, scale: 1 }; })()`, selector), &clip)
+		if name == "library" {
+			clip["height"] = min(clip["height"], 640)
+		}
 		var shot struct{ Data string }
 		b.call("Page.captureScreenshot", map[string]any{"format": "png", "clip": clip, "captureBeyondViewport": true}, &shot)
 		png, err := base64.StdEncoding.DecodeString(shot.Data)
@@ -161,16 +164,25 @@ func seedManual(t *testing.T, xdg string) {
 			Keys: map[string]int{"p": 1 + i%3, ";": i % 2, "b": 1}, Words: map[string]int{"because": 1 + i%2, "through": i % 2},
 		})
 	}
+	texts := []any{
+		saved("1", "topic", "Topic: Deadlines", "beginner", "A client meeting",
+			"The team met the client on Monday to agree on a new date for the release.", 6),
+		saved("2", "drill", "Drill: p b because", "beginner", "",
+			"Bob packed the blue paper bags because the shop opened before breakfast.", 3),
+		saved("3", "code", "Code: Go, LeetCode: two pointers", "beginner", "LeetCode: two pointers",
+			"func reverse(s []byte) {\n    for i, j := 0, len(s)-1; i < j; i, j = i+1, j-1 {\n        s[i], s[j] = s[j], s[i]\n    }\n}", 2),
+	}
+	questions := []string{"Tell me about yourself.", "What are you proud of?", "How do you handle conflict?",
+		"Why are you leaving your job?", "What do you do under pressure?", "How do you learn a new tool?",
+		"Tell me about a mistake.", "How do you review code?", "What is a good test?", "Where do you want to grow?",
+		"Why this company?"}
+	for i, question := range questions {
+		texts = append(texts, saved(fmt.Sprintf("q%d", i), "answer", "Answer: "+question, "intermediate", "HR interview",
+			"I have followed your work for years, and I like how openly the team shares what it learns.", len(questions)-i))
+	}
 	raw, err := json.Marshal(map[string]any{
-		"cv": "Backend developer with six years of experience in Go and Python.\nBuilt payment and search services used by two million people.",
-		"texts": []any{
-			saved("1", "topic", "Topic: Deadlines", "beginner", "A client meeting",
-				"The team met the client on Monday to agree on a new date for the release.", 6),
-			saved("2", "drill", "Drill: p b because", "beginner", "",
-				"Bob packed the blue paper bags because the shop opened before breakfast.", 3),
-			saved("3", "answer", "Answer: Why this company?", "intermediate", "HR interview",
-				"I have followed your work for years, and I like how openly the team shares what it learns.", 2),
-		},
+		"cv":       "Backend developer with six years of experience in Go and Python.\nBuilt payment and search services used by two million people.",
+		"texts":    texts,
 		"sessions": sessions,
 	})
 	if err != nil {

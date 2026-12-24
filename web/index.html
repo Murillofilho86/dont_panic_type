@@ -175,7 +175,19 @@
       <section class="panel" aria-labelledby="library-heading">
         <h2 id="library-heading" tabindex="-1">Library</h2>
         <p id="library-status" class="status" role="status">Loading...</p>
-        <div id="library"></div>
+        <div id="library-tabs" class="tabs" role="tablist" aria-labelledby="library-heading" hidden></div>
+        <div id="library-pager" class="pager" hidden>
+          <label for="library-size">Texts per page</label>
+          <select id="library-size">
+            <option value="10">10</option>
+            <option value="25">25</option>
+            <option value="50">50</option>
+          </select>
+          <span id="library-range" role="status"></span>
+          <button type="button" id="library-previous">Previous</button>
+          <button type="button" id="library-next">Next</button>
+        </div>
+        <div id="library" role="tabpanel" hidden><ul class="library"></ul></div>
       </section>
     </section>
 

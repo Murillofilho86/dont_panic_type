@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, questionOf, savePlan, tidyBody, upsert,
+  describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, pageOf, pageWith, questionOf, savePlan, tidyBody,
+  upsert,
 } from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
@@ -90,4 +91,18 @@ test('code is saved with the indentation of its first line', () => {
   assert.equal(tidyBody({ kind: 'code', body: '\n  \n    if a:\n        b\n  \n' }), '    if a:\n        b');
   assert.equal(tidyBody({ kind: 'code', body: '  a' }), '  a');
   assert.equal(tidyBody({ kind: 'own', body: '\n  Some text. \n' }), 'Some text.');
+});
+
+test('texts are shown in pages, and a page past the end becomes the last one', () => {
+  const items = Array.from({ length: 23 }, (_, i) => ({ id: String(i) }));
+  const first = pageOf(items, 0, 10);
+  assert.deepEqual([first.items.length, first.pages, first.range], [10, 3, '1-10 of 23']);
+  const last = pageOf(items, 9, 10);
+  assert.deepEqual([last.items[0].id, last.page, last.range], ['20', 2, '21-23 of 23']);
+  assert.equal(pageOf(items, 0, 50).pages, 1);
+  assert.equal(pageOf(items.slice(0, 20), 2, 10).page, 1);
+  assert.deepEqual(pageOf([], 0, 10).items, []);
+  assert.equal(pageWith(items, '9', 10), 0);
+  assert.equal(pageWith(items, '10', 10), 1);
+  assert.equal(pageWith(items, 'gone', 10), 0);
 });

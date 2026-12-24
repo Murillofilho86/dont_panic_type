@@ -311,7 +311,7 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 +-------------------------------------------------------------------+
 ```
 
-The library groups the texts by kind, newest first, each with its level, context and creation date.
+The library has a tab for each kind of text that it holds, newest first, each text with its level, context and creation date. A tab with more than 10 texts is shown in pages of 10, 25 or 50; the size is remembered. Saving or generating a text opens its tab and page.
 
 **Practice** (based on the reference screenshot)
 ```

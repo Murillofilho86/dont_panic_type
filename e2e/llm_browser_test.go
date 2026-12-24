@@ -37,7 +37,8 @@ func (b *browser) has(id, want string) {
 
 func (b *browser) libraryCount(n int) {
 	b.t.Helper()
-	b.wait(fmt.Sprintf(`document.querySelectorAll('#library li').length === %d`, n))
+	b.wait(fmt.Sprintf(`[...document.querySelectorAll('#library-tabs button')]
+		.reduce((sum, tab) => sum + Number(tab.textContent.match(/\((\d+)\)$/)[1]), 0) === %d`, n))
 }
 
 // expected drops the console entries of the responses a test provokes.
@@ -332,7 +333,7 @@ func TestBrowserOwnCode(t *testing.T) {
 	b.has("review-state", "Code. Saved in the library.")
 	b.reload()
 	b.wait(`document.querySelectorAll('#library li').length === 1`)
-	b.check(`document.querySelector('#library h3').textContent === 'Code (1)'`, "grouped as code")
+	b.check(`document.getElementById('library-tabs').textContent === 'Code (1)'`, "grouped as code")
 	b.click(`#library button[aria-label="Practice NeetCode: climbing stairs"]`)
 	b.practising("NeetCode: climbing stairs")
 	shows(typed)
@@ -620,6 +621,7 @@ func TestBrowserInterview(t *testing.T) {
 	calls := len(f.requests())
 	for _, saved := range before {
 		b.click(`a[data-page="texts"]`)
+		b.tab(map[string]string{"answer": "Interview", "level": "Free", "topic": "Topic", "own": "Own"}[saved.Kind])
 		b.click(fmt.Sprintf(`button[aria-label=%q]`, "Practice "+saved.Title))
 		b.practising(saved.Title)
 		if b.text("#practice-text") == "" {
@@ -628,6 +630,7 @@ func TestBrowserInterview(t *testing.T) {
 		b.checkWidth("Practice " + saved.Kind)
 	}
 	b.click(`a[data-page="texts"]`)
+	b.tab("Interview")
 	b.click(`button[aria-label="Practice Answer: Why Go?"]`)
 	b.practising("Answer: Why Go?")
 	b.question("Question: Why Go?")

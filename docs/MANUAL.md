@@ -101,9 +101,13 @@ A solution that you saved before without the mark still has its lines: open it w
 
 ## 4. Find a text again: the library
 
-The library is at the bottom of the Texts screen. Texts are grouped by kind, newest first, with their level, context and date. Texts saved by older versions of the app have no date.
+The library is at the bottom of the Texts screen, with a tab for each kind of text. The number on a tab says how many texts it holds, and a kind without texts has no tab. When you save or generate a text, its tab opens.
 
-![The library, with texts grouped by kind](images/library.png)
+![The library, with a tab for each kind of text and the page controls](images/library.png)
+
+The newest texts come first, each with its level, context and date. Texts saved by older versions of the app have no date.
+
+A tab with more than 10 texts is shown in pages. Use **Previous** and **Next** to move, and **Texts per page** to see 10, 25 or 50 at a time. The app remembers your choice.
 
 **Practice** opens a text for typing, **Review** opens it for editing, and **Delete** removes it after asking you. Practising a saved text again needs no LLM.
 

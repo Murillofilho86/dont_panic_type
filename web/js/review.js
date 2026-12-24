@@ -71,5 +71,17 @@ export function groupTexts(texts) {
     groups.set(kind, [...(groups.get(kind) ?? []), text]);
   }
   return [...groups].filter(([, members]) => members.length > 0)
-    .map(([kind, members]) => ({ title: GROUPS[kind] ?? kindLabel(kind), texts: members }));
+    .map(([kind, members]) => ({ kind, title: GROUPS[kind] ?? kindLabel(kind), texts: members }));
 }
+
+// One page of items. A page past the end, as after deleting, becomes the last one.
+export function pageOf(items, wanted, size) {
+  const pages = Math.max(Math.ceil(items.length / size), 1);
+  const page = Math.min(wanted, pages - 1);
+  const start = page * size;
+  const end = Math.min(start + size, items.length);
+  return { items: items.slice(start, end), page, pages, range: `${start + 1}-${end} of ${items.length}` };
+}
+
+// The page where the item with this id is.
+export const pageWith = (items, id, size) => Math.floor(Math.max(items.findIndex((item) => item.id === id), 0) / size);

@@ -2,10 +2,11 @@
 // User text is only inserted with textContent or value.
 import { initGenerate } from './generate-panel.js';
 import { resumeError } from './llm.js';
-import { cvCounter, cvError, isResumeFile, preview } from './logic.js';
+import { initLibrary } from './library-panel.js';
+import { cvCounter, cvError, isResumeFile } from './logic.js';
 import { LEVELS, pickPassage } from './passages.js';
 import { initReview } from './review-panel.js';
-import { details, generatedEntry, groupTexts, upsert } from './review.js';
+import { generatedEntry, upsert } from './review.js';
 import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
@@ -16,7 +17,6 @@ export async function initTexts(api, availability, startPractice) {
   const cv = byId('cv');
   const cvFields = byId('cv-fields');
   const cvStatus = byId('cv-status');
-  const library = byId('library');
   const libraryStatus = byId('library-status');
   let texts = [];
   let savedCv = null; // unknown until loaded
@@ -27,7 +27,18 @@ export async function initTexts(api, availability, startPractice) {
     startPractice,
     onSaved(saved) {
       texts = upsert(texts, saved);
-      renderLibrary();
+      renderLibrary('', saved);
+    },
+  });
+
+  const library = initLibrary({
+    onDelete: deleteText,
+    onReview(text) {
+      if (review.open(text)) byId('review-heading').focus();
+    },
+    onPractice(text) {
+      const error = startPractice(text);
+      if (error) showStatus(libraryStatus, error, true);
     },
   });
 
@@ -41,7 +52,7 @@ export async function initTexts(api, availability, startPractice) {
     }
     saved ??= generatedEntry({ ...generated, created: new Date().toISOString() });
     texts = upsert(texts, saved);
-    renderLibrary();
+    renderLibrary('', saved);
     return review.receive(saved)
       ? 'Saved to the library and opened in Review.'
       : 'Saved to the library. Review has unsaved changes, so it was not replaced.';
@@ -55,56 +66,8 @@ export async function initTexts(api, availability, startPractice) {
     byId('cv-count').classList.toggle('over', over);
   }
 
-  function itemButton(label, name, onClick) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.setAttribute('aria-label', name);
-    button.addEventListener('click', () => onClick(button));
-    return button;
-  }
-
-  function libraryItem(text) {
-    const item = document.createElement('li');
-    const info = document.createElement('div');
-    info.className = 'library-text';
-    const title = document.createElement('h4');
-    title.textContent = text.title;
-    const about = document.createElement('span');
-    about.className = 'details';
-    about.textContent = details(text);
-    const body = document.createElement('p');
-    body.textContent = preview(text.body);
-    info.append(title, about, body);
-
-    item.append(
-      info,
-      itemButton('Delete', `Delete ${text.title}`, (button) => deleteText(text, button)),
-      itemButton('Review', `Review ${text.title}`, () => {
-        if (review.open(text)) byId('review-heading').focus();
-      }),
-      itemButton('Practice', `Practice ${text.title}`, () => {
-        const error = startPractice(text);
-        if (error) showStatus(libraryStatus, error, true);
-      }),
-    );
-    return item;
-  }
-
-  function libraryGroup({ title, texts: members }) {
-    const group = document.createElement('section');
-    group.className = 'library-group';
-    const heading = document.createElement('h3');
-    heading.textContent = `${title} (${members.length})`;
-    const list = document.createElement('ul');
-    list.className = 'library';
-    list.append(...members.map(libraryItem));
-    group.append(heading, list);
-    return group;
-  }
-
-  function renderLibrary(message = '') {
-    library.replaceChildren(...groupTexts(texts).map(libraryGroup));
+  function renderLibrary(message = '', saved = null) {
+    library.render(texts, saved);
     // Before the first load the list is incomplete, so do not call it empty.
     const empty = loaded && texts.length === 0 ? 'Your library is empty.' : '';
     showStatus(libraryStatus, [message, empty].filter(Boolean).join(' '));
