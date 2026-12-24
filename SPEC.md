@@ -9,7 +9,7 @@ The name comes from *The Hitchhiker's Guide to the Galaxy*.
 - A **local typing trainer for English** that runs on **Arch-based Linux**.
 - Ships as **one Go binary** with an embedded web UI. No separate front-end and back-end deployment.
 - Practice text comes from levels, custom topics, pasted text, or **interview answers generated from the user's résumé**.
-- An LLM, **Claude**, called with the Anthropic Go SDK, writes the text. **Code** measures the typing; the LLM only comments on the metrics.
+- An LLM writes the text: **Claude** by default, or another provider chosen by its key. **Code** measures the typing; the LLM only comments on the metrics.
 - Visual style: **futuristic Art Deco** on the **Omarchy Quattro** default palette (Tokyo Night) plus gold.
 
 ---
@@ -81,7 +81,9 @@ flowchart LR
   UI -. served to .-> B
   STORE <--> F[("data.json")]
   LLM --> SDK["Anthropic Go SDK"]
+  LLM --> COMPAT["OpenAI-compatible adapter"]
   SDK --> P["Claude API"]
+  COMPAT --> Q["OpenRouter, OpenCode Zen,<br/>any compatible server"]
   SYS --> OS["hyprctl, setxkbmap,<br/>localectl, Omarchy theme"]
 ```
 
@@ -93,9 +95,9 @@ flowchart LR
 | UI | Plain HTML, CSS and JavaScript, embedded with `embed` | No Node build step |
 | Window | Default browser, opened with `xdg-open` | No WebKitGTK dependency |
 | Persistence | One JSON file, atomic writes | Small, single-user data |
-| LLM | Anthropic Go SDK behind a `Generator` interface | Official client, no external program |
+| LLM | A `Generator` interface with two adapters: the Anthropic Go SDK, and the OpenAI chat completions protocol over `net/http` | The user picks the provider; no external program |
 
-Generation needs internet and an Anthropic API account. The app must work without them for built-in and pasted text.
+Generation needs a key for an LLM provider and, unless the provider is a local server, internet. The app must work without them for built-in and pasted text.
 
 ### 2.3 Project layout
 
@@ -104,7 +106,11 @@ dont_panic_type/
   cmd/dont-panic-type/main.go   flags, startup, browser launch
   internal/server/              routes, handlers, request guard
   internal/store/               data model, persistence
-  internal/llm/                 Generator interface, Anthropic adapter, prompts
+  internal/llm/                 Generator interface, provider registry, prompts
+  internal/llm/anthropic/       Claude adapter
+  internal/llm/openaicompat/    OpenRouter, OpenCode Zen and other compatible APIs
+  internal/llm/providers/       the list of providers
+  internal/stats/               totals and weak spots of the saved sessions
   internal/system/              keyboard layout and theme detection
   web/                          index.html, css/, js/, fonts/  (embedded)
   Makefile
@@ -118,7 +124,7 @@ dont_panic_type/
 | Flag | Default | Meaning |
 |---|---|---|
 | `-addr` | `127.0.0.1:7777` | Loopback address only; use a random port if busy |
-| `-model` | `claude-opus-5-5` | Claude model id |
+| `-model` | `LLM_MODEL`, or the default of the provider | Model id |
 | `-no-open` | false | Do not open the browser |
 
 ### 2.5 HTTP API
@@ -134,6 +140,7 @@ dont_panic_type/
 | `PUT /api/texts/{id}` | Update a text after review |
 | `DELETE /api/texts/{id}` | Delete a text |
 | `POST /api/sessions` | Save a session result |
+| `GET /api/stats` | Totals, daily averages, trend, weak keys and words; `?days=N` limits the period, `?top=N` the lists |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
 `kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `feedback`. For `code`, `input` is the programming language. Errors return `{"error": "..."}` with a suitable status code.
@@ -162,9 +169,19 @@ If the file is corrupt, the app must stop with an error and never overwrite it.
 
 ### 2.7 LLM integration
 
-- The official **Anthropic Go SDK** (`github.com/anthropics/anthropic-sdk-go/v2`), behind the `Generator` interface.
-- Credentials come from an `ant auth login` profile or `ANTHROPIC_API_KEY`. The app never stores, prints or accepts a key.
-- Default model `claude-opus-5-5`; `-model` picks another.
+Providers sit behind the `Generator` interface, and a registry chooses one at startup:
+
+| Provider | Adapter | Key format | Default model |
+|---|---|---|---|
+| `anthropic` (default) | The official **Anthropic Go SDK** (`github.com/anthropics/anthropic-sdk-go/v2`) | `sk-ant-` | `claude-opus-5-5` |
+| `opencode` | OpenAI-compatible | any key that no other provider claims | `kimi-k2` |
+| `openrouter` | OpenAI-compatible | `sk-or-` | `openrouter/free` |
+| `openai` | OpenAI-compatible; needs `LLM_BASE_URL` and `LLM_MODEL` | chosen by name only | none |
+
+- The choice is, in this order: `LLM_PROVIDER`; the format of `LLM_API_KEY`; the first provider whose own variable is set (`ANTHROPIC_API_KEY`, `OPENCODE_API_KEY`, `OPENROUTER_API_KEY`); Claude with an `ant auth login` profile.
+- `LLM_MODEL` or `-model` picks another model, and `LLM_BASE_URL` another address.
+- Keys come only from the environment or that profile. The app never stores, prints or asks for one.
+- The status check costs nothing: it asks whether the key is accepted and the model exists. OpenRouter lists its models without a key, so there the key is checked separately.
 - One text request per generation, **no tools**. The instructions go in the system prompt; the résumé is data.
 - Check the stop reason (refusal, output limit) before using the text. Server-side refusal fallbacks are on where the model supports them.
 - Timeout: 3 minutes. Errors are reported without request bodies.
@@ -330,8 +347,8 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 
 ### 5.1 Tests
 - Unit: layout classification, color parsing, request guard, store, model request, text normalization, metrics.
-- Integration: generation against a fake API (`ANTHROPIC_BASE_URL`).
-- Manual: real Claude API, Hyprland detection, dead keys on ABNT2 and US International.
+- Integration: generation against a fake API (`ANTHROPIC_BASE_URL`, `LLM_BASE_URL`).
+- Manual: a real LLM provider, Hyprland detection, dead keys on ABNT2 and US International.
 
 ### 5.2 Acceptance criteria
 - [ ] `make build` produces one static binary.
@@ -351,7 +368,7 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 5. Progress screen, theme following, polish.
 
 ### 5.4 Later ideas
-PDF résumé import, direct provider API adapter, targeted drills from weak keys, native window.
+PDF résumé import, native window.
 
 ---
 
@@ -361,5 +378,5 @@ To be settled before or during the relevant milestone. These are not requirement
 
 - **Reference screenshot** (4.5, 4.6): not yet provided. Needed for the practice screen and hand shapes.
 - **Hitchhiker's Guide references** (4.1): undecided whether the theme goes beyond the name, for example light touches in interface messages.
-- **Résumé exposure** (2.7): the résumé is sent to the Claude API over HTTPS and is not passed to any local program.
+- **Résumé exposure** (2.7): the résumé is sent to the chosen LLM provider, over HTTPS unless `LLM_BASE_URL` says otherwise, and is not passed to any local program.
 - **Environment checks**: confirm on the target machine the Omarchy theme path (4.2) and what the `ai-jail` sandbox allows (for example `hyprctl`).

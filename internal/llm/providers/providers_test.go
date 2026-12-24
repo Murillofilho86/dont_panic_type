@@ -19,7 +19,8 @@ import (
 func TestMain(m *testing.M) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") || name == "OPENCODE_API_KEY" {
+		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") ||
+			name == "OPENCODE_API_KEY" || name == "OPENROUTER_API_KEY" {
 			os.Unsetenv(name)
 		}
 	}
@@ -58,7 +59,7 @@ func serve(t *testing.T, body string) (*httptest.Server, *seen) {
 var prompt = llm.Prompt{System: "s", User: "u"}
 
 func TestRegistryHasEveryAdapter(t *testing.T) {
-	if got := strings.Join(Registry().Names(), ","); got != "anthropic,opencode,openai" {
+	if got := strings.Join(Registry().Names(), ","); got != "anthropic,opencode,openrouter,openai" {
 		t.Errorf("providers = %s", got)
 	}
 }
@@ -117,6 +118,40 @@ func TestSwitchByToken(t *testing.T) {
 			t.Fatalf("got %T", g)
 		}
 	})
+}
+
+// A key must never reach another provider than its own.
+func TestKeysReachTheirProvider(t *testing.T) {
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel() // so that nothing is sent
+	tests := []struct {
+		name, want, model string
+		env               map[string]string
+	}{
+		{"OpenRouter key", "OpenRouter", "openrouter/free", map[string]string{"LLM_API_KEY": "sk-or-v1-fake"}},
+		{"OpenRouter key and model", "OpenRouter", "vendor/model:free",
+			map[string]string{"LLM_API_KEY": "sk-or-v1-fake", "LLM_MODEL": "vendor/model:free"}},
+		{"OpenRouter's own variable", "OpenRouter", "openrouter/free", map[string]string{"OPENROUTER_API_KEY": "sk-or-v1-fake"}},
+		{"OpenRouter by name", "OpenRouter", "openrouter/free", map[string]string{"LLM_PROVIDER": "openrouter", "LLM_API_KEY": "k"}},
+		{"as a custom address", "OpenRouter", "vendor/model", map[string]string{"LLM_PROVIDER": "openai",
+			"LLM_BASE_URL": "https://openrouter.ai/api/v1", "LLM_MODEL": "vendor/model", "LLM_API_KEY": "sk-or-v1-fake"}},
+		{"key of no known format", "OpenCode", "kimi-k2", map[string]string{"LLM_API_KEY": "zen-token"}},
+		{"OpenAI key without a provider", "OpenCode", "kimi-k2", map[string]string{"LLM_API_KEY": "sk-proj-fake"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			g, err := FromEnv("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if st := g.Status(canceled); st.Recipient != tt.want || st.Model != tt.model {
+				t.Errorf("status = %+v, want %s with %s", st, tt.want, tt.model)
+			}
+		})
+	}
 }
 
 func TestCustomProvider(t *testing.T) {

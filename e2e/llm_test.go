@@ -262,7 +262,7 @@ func signInWithProfile(t *testing.T, token string) (dir string) {
 
 func TestCleanEnv(t *testing.T) {
 	got := cleanEnv([]string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "LLM_API_KEY=k", "LLM_PROVIDER=openai",
-		"LLM_BASE_URL=https://llm.example", "OPENCODE_API_KEY=k", "https_proxy=http://p", "LANG=C"})
+		"LLM_BASE_URL=https://llm.example", "OPENCODE_API_KEY=k", "OPENROUTER_API_KEY=k", "https_proxy=http://p", "LANG=C"})
 	if want := []string{"PATH=/bin", "LANG=C"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

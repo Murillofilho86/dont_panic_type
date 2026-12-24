@@ -13,7 +13,7 @@ import (
 // when nothing says which to use; it also keeps the "ant auth login" profile
 // working when no key is set.
 func Registry() *llm.Registry {
-	return llm.NewRegistry(anthropic.Provider, openaicompat.OpenCode, openaicompat.Custom)
+	return llm.NewRegistry(anthropic.Provider, openaicompat.OpenCode, openaicompat.OpenRouter, openaicompat.Custom)
 }
 
 // FromEnv builds the Generator from LLM_API_KEY and the other LLM_* variables.

@@ -107,6 +107,9 @@ func TestBrowserNamesAnotherProvider(t *testing.T) {
 	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=opencode"})
 	b.has("cv-note", "is sent to OpenCode during generation")
 	b.has("interview-reason", "OpenCode is not available")
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openrouter"})
+	b.has("cv-note", "is sent to OpenRouter during generation")
+	b.has("interview-reason", "OpenRouter is not available with the model openrouter/free")
 	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openai", "LLM_MODEL=m",
 		"LLM_BASE_URL=http://a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example/v1"})
 	b.has("cv-note", "is sent to a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example during")

@@ -24,7 +24,8 @@ import (
 func TestMain(m *testing.M) {
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") || strings.HasPrefix(name, "OPENCODE_") {
+		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") || strings.HasPrefix(name, "OPENCODE_") ||
+			strings.HasPrefix(name, "OPENROUTER_") {
 			os.Unsetenv(name)
 		}
 	}

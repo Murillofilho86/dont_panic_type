@@ -107,7 +107,8 @@ func cleanEnv(environ []string) []string {
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
 		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") ||
-			strings.HasPrefix(name, "OPENCODE_") || strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
+			strings.HasPrefix(name, "OPENCODE_") || strings.HasPrefix(name, "OPENROUTER_") ||
+			strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
 			continue
 		}
 		out = append(out, kv)

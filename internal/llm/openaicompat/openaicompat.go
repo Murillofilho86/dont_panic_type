@@ -24,6 +24,7 @@ import (
 // the text of a request or of a response.
 type OpenAICompat struct {
 	Name         string        // shown in errors, such as "OpenCode"
+	KeyPath      string        // answers only to a valid key; empty when "/models" does so
 	BaseURL      string        // up to and including the version, such as https://opencode.ai/zen/v1
 	APIKey       string        // sent as a bearer token
 	Model        string        // default model
@@ -63,8 +64,8 @@ func (o *OpenAICompat) client() *http.Client {
 	return http.DefaultClient
 }
 
-// recipient names who gets the requests: OpenCode at its own address, and the
-// host at any other.
+// recipient names who gets the requests: OpenCode and OpenRouter at their own
+// addresses, and the host at any other.
 func (o *OpenAICompat) recipient() string {
 	u, err := url.Parse(o.BaseURL)
 	switch {
@@ -72,12 +73,14 @@ func (o *OpenAICompat) recipient() string {
 		return o.Name
 	case u.Host == openCodeHost:
 		return "OpenCode"
+	case u.Host == openRouterHost:
+		return "OpenRouter"
 	}
 	return u.Host
 }
 
 // Status reports whether the key is accepted and the default model is listed.
-// Listing models is free.
+// Both requests are free.
 func (o *OpenAICompat) Status(ctx context.Context) llm.Status {
 	st := llm.Status{Model: o.Model, Recipient: o.recipient()}
 	if o.APIKey == "" {
@@ -85,16 +88,11 @@ func (o *OpenAICompat) Status(ctx context.Context) llm.Status {
 	}
 	ctx, cancel := context.WithTimeout(ctx, statusTimeout)
 	defer cancel()
-	req, err := o.request(ctx, http.MethodGet, "/models", nil)
-	if err != nil {
+	if o.KeyPath != "" && !o.get(ctx, o.KeyPath, &struct{}{}) {
 		return st
 	}
-	resp, err := o.client().Do(req)
-	if err != nil {
-		return st
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	if o.Model == DefaultOpenRouterModel { // a router, not a model: it need not be listed
+		st.Available = true
 		return st
 	}
 	var list struct {
@@ -102,7 +100,7 @@ func (o *OpenAICompat) Status(ctx context.Context) llm.Status {
 			ID string `json:"id"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&list); err != nil {
+	if !o.get(ctx, "/models", &list) {
 		return st
 	}
 	// An empty or unreadable list is not a reason to refuse: some servers omit it.
@@ -117,6 +115,21 @@ func (o *OpenAICompat) Status(ctx context.Context) llm.Status {
 		}
 	}
 	return st
+}
+
+// get reads the JSON at path into out, and reports whether that worked.
+func (o *OpenAICompat) get(ctx context.Context, path string, out any) bool {
+	req, err := o.request(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return false
+	}
+	resp, err := o.client().Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusOK &&
+		json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out) == nil
 }
 
 type chatMessage struct {
@@ -187,6 +200,10 @@ func (o *OpenAICompat) Generate(ctx context.Context, model string, prompt llm.Pr
 			return "", fmt.Errorf("%w; %s", o.errNoKeyHint, detail)
 		case http.StatusGatewayTimeout, http.StatusRequestTimeout:
 			return "", fmt.Errorf("%w; %s", llm.ErrTimeout, detail)
+		case http.StatusPaymentRequired:
+			return "", errors.New(detail + ": the account has no credits for this request")
+		case http.StatusTooManyRequests:
+			return "", errors.New(detail + ": too many requests, wait a while and try again")
 		}
 		return "", errors.New(detail)
 	}
@@ -206,6 +223,8 @@ func (o *OpenAICompat) Generate(ctx context.Context, model string, prompt llm.Pr
 	switch {
 	case choice.FinishReason == "content_filter" || choice.Message.Refusal != "":
 		return "", errors.New("the model refused to write this text")
+	case choice.FinishReason == "error": // OpenRouter reports so that the model failed halfway
+		return "", errors.New("the model failed before the text was complete")
 	case choice.FinishReason == "length":
 		return "", errors.New("the answer was cut off before it was complete")
 	}
@@ -257,6 +276,13 @@ const (
 	// DefaultOpenCodeModel is used with OpenCode when no model is configured.
 	// Zen changes its catalogue: set LLM_MODEL if this one is gone.
 	DefaultOpenCodeModel = "kimi-k2"
+
+	// OpenRouterBaseURL is the OpenAI-compatible endpoint of OpenRouter.
+	OpenRouterBaseURL = "https://" + openRouterHost + "/api/v1"
+	openRouterHost    = "openrouter.ai"
+	// DefaultOpenRouterModel is used with OpenRouter when no model is configured.
+	// It picks one of the free models, so a new key never causes a bill.
+	DefaultOpenRouterModel = "openrouter/free"
 )
 
 // OpenCode registers OpenCode Zen. It takes any key that no other provider
@@ -267,6 +293,22 @@ var OpenCode = llm.Provider{
 	New: func(cfg llm.Config) (llm.Generator, error) {
 		return New("OpenCode", firstNonEmpty(cfg.BaseURL, OpenCodeBaseURL),
 			cfg.APIKey, firstNonEmpty(cfg.Model, DefaultOpenCodeModel)), nil
+	},
+}
+
+// OpenRouter registers OpenRouter, whose keys start with "sk-or-". Its list of
+// models is public, so the key is checked on its own.
+var OpenRouter = llm.Provider{
+	Name:   "openrouter",
+	KeyEnv: []string{"OPENROUTER_API_KEY"},
+	OwnsKey: func(key string) bool {
+		return strings.HasPrefix(key, "sk-or-")
+	},
+	New: func(cfg llm.Config) (llm.Generator, error) {
+		o := New("OpenRouter", firstNonEmpty(cfg.BaseURL, OpenRouterBaseURL),
+			cfg.APIKey, firstNonEmpty(cfg.Model, DefaultOpenRouterModel))
+		o.KeyPath = "/key"
+		return o, nil
 	},
 }
 
