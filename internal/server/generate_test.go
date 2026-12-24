@@ -119,6 +119,12 @@ func TestGeneratePracticeTexts(t *testing.T) {
 			store.Text{Title: "Topic: " + strings.Repeat("é", 40) + "...", Kind: "topic", Level: "beginner", Input: long}, "", nil, false},
 		{"answer", `{"kind":"answer","level":"intermediate","input":"Why Go?"}`,
 			store.Text{Title: "Answer: Why Go?", Kind: "answer", Level: "intermediate", Input: "Why Go?"}, "", []string{"Why Go?"}, true},
+		{"answer with a context", `{"kind":"answer","level":"intermediate","input":"Why Go?","context":" HR interview "}`,
+			store.Text{Title: "Answer: Why Go?", Kind: "answer", Level: "intermediate", Input: "Why Go?", Context: "HR interview"},
+			"", []string{"<context>\nHR interview\n</context>"}, true},
+		{"level with a context", `{"kind":"level","level":"beginner","context":"A client meeting"}`,
+			store.Text{Title: "Free passage (beginner)", Kind: "level", Level: "beginner", Context: "A client meeting"},
+			"", []string{"<context>\nA client meeting\n</context>"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -158,7 +164,9 @@ func TestGenerateNotSaved(t *testing.T) {
 	}{
 		{"questions", `{"kind":"questions","input":"SRE"}`, "1. Why Go?\n\n 2) Why us?\n- Why now?\n* Why?\n3 years: what changed?",
 			"Why Go?\nWhy us?\nWhy now?\nWhy?\n3 years: what changed?", "MY-RESUME", ""},
-		{"questions without role", `{"kind":"questions"}`, "Q?", "Q?", "best fits", ""},
+		{"questions without role", `{"kind":"questions"}`, "Q?", "Q?", "best fits", "<context>"},
+		{"questions with a context", `{"kind":"questions","context":"HR interview"}`, "Q?", "Q?", "<context>\nHR interview\n</context>", ""},
+		{"feedback ignores a context", `{"kind":"feedback","input":"{}","context":"HR interview"}`, "Ok.", "Ok.", "typing instructor", "HR interview"},
 		{"feedback", metrics(`{"wpm":40,"accuracy":95,"seconds":60,"keys":{"p":3},"words":{"the":1},"note":"RAW-TEXT"}`),
 			"Slow down.", "Slow down.", `"p": 3`, "RAW-TEXT"},
 		{"feedback never gets the résumé", metrics(`{}`), "Ok.", "Ok.", "typing instructor", "MY-RESUME"},
@@ -196,6 +204,7 @@ func TestGenerateRejects(t *testing.T) {
 		{"topic without input", "cv", `{"kind":"topic","level":"beginner","input":"  "}`},
 		{"answer without input", "cv", `{"kind":"answer","level":"beginner"}`},
 		{"input too long", "cv", `{"kind":"topic","level":"beginner","input":"` + strings.Repeat("a", 4001) + `"}`},
+		{"context too long", "cv", `{"kind":"level","level":"beginner","context":"` + strings.Repeat("a", 4001) + `"}`},
 		{"answer without résumé", "", `{"kind":"answer","level":"beginner","input":"Why?"}`},
 		{"questions with a blank résumé", " \n", `{"kind":"questions","input":"SRE"}`},
 		{"model like a flag", "cv", `{"kind":"level","level":"beginner","model":"--auto"}`},

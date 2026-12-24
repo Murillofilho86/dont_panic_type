@@ -90,13 +90,15 @@ test('getStatus asks whether the LLM is available', async () => {
   assert.deepEqual(calls, [{ path: '/api/status', method: 'GET', headers: {} }]);
 });
 
-test('generate posts kind, input, level and an empty model', async () => {
+test('generate posts kind, input, context, level and an empty model', async () => {
   const { api, calls } = fakeApi(200, { text: 'T', id: '1' });
   assert.deepEqual(await api.generate('topic', 'Bees', 'beginner'), { text: 'T', id: '1' });
   assert.equal(calls[0].path, '/api/generate');
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
-  assert.deepEqual(JSON.parse(calls[0].body), { kind: 'topic', input: 'Bees', level: 'beginner', model: '' });
+  assert.deepEqual(JSON.parse(calls[0].body), { kind: 'topic', input: 'Bees', context: '', level: 'beginner', model: '' });
+  await api.generate('topic', 'Bees', 'beginner', 'For children');
+  assert.equal(JSON.parse(calls[1].body).context, 'For children');
 });
 
 test('generate reports the server error', async () => {

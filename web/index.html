@@ -35,6 +35,10 @@
           </select>
           <div class="stack">
             <button type="button" id="builtin-practice">Practice built-in passage</button>
+          </div>
+          <div class="stack">
+            <label for="level-context">Context for generated texts (optional)</label>
+            <input id="level-context" type="text" maxlength="4000" autocomplete="off" placeholder="A client meeting">
             <button type="button" id="free-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate free passage</button>
           </div>
           <form id="topic-form" class="stack" novalidate>
@@ -68,6 +72,16 @@
             </fieldset>
             <p id="cv-status" class="status" role="status"></p>
           </form>
+          <div class="stack">
+            <label for="interview-context">Context (optional)</label>
+            <input id="interview-context" type="text" maxlength="4000" autocomplete="off" list="interview-contexts"
+              placeholder="Technical or HR">
+            <datalist id="interview-contexts">
+              <option value="Technical interview"></option>
+              <option value="HR interview"></option>
+              <option value="Interview with the hiring manager"></option>
+            </datalist>
+          </div>
           <form id="questions-form" class="stack" novalidate>
             <label for="role">Target role</label>
             <input id="role" type="text" autocomplete="off">

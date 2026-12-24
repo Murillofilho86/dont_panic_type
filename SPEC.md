@@ -36,6 +36,8 @@ Improve English typing speed and accuracy while rehearsing material that matters
 
 The LLM can also suggest interview questions from the résumé and a target role.
 
+Everything the LLM writes, except the instructor comment, accepts an optional **context**: what the practice is for, such as "HR interview", "Technical interview" or "a meeting with a client". It guides subject, kind of questions, vocabulary and tone.
+
 **Every LLM-generated practice text** (free passage, topic passage, interview answer) is saved to the library as soon as it is generated, so it can be practised again without calling the LLM. Suggested questions and instructor comments are not practice texts and are not saved.
 
 ### 1.4 Levels
@@ -129,7 +131,7 @@ dont_panic_type/
 | `PUT /api/texts/{id}` | Update a text after review |
 | `DELETE /api/texts/{id}` | Delete a text |
 | `POST /api/sessions` | Save a session result |
-| `POST /api/generate` | `{kind, input, level, model}` returns `{text}`, plus `id` for practice texts |
+| `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
 `kind` is one of `level`, `topic`, `answer`, `questions`, `feedback`. Errors return `{"error": "..."}` with a suitable status code.
 
@@ -141,7 +143,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 {
   "cv": "string",
   "texts": [{ "id": "string", "title": "string", "kind": "string", "body": "string",
-              "level": "string", "input": "string" }],
+              "level": "string", "input": "string", "context": "string" }],
   "sessions": [{
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
@@ -150,7 +152,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 }
 ```
 
-Generated texts keep their `kind`, `level` and `input` (topic or question) so they can be found and reused. The server saves them during `/api/generate`; editing one updates the same entry instead of adding a copy.
+Generated texts keep their `kind`, `level`, `input` (topic or question) and `context` so they can be found and reused. The server saves them during `/api/generate`; editing one updates the same entry instead of adding a copy.
 
 If the file is corrupt, the app must stop with an error and never overwrite it.
 
@@ -162,7 +164,7 @@ If the file is corrupt, the app must stop with an error and never overwrite it.
 - One text request per generation, **no tools**. The instructions go in the system prompt; the résumé is data.
 - Check the stop reason (refusal, output limit) before using the text. Server-side refusal fallbacks are on where the model supports them.
 - Timeout: 3 minutes. Errors are reported without request bodies.
-- Input limits: résumé 20,000 characters, question or topic 4,000.
+- Input limits: résumé 20,000 characters, question, topic or context 4,000.
 
 ### 2.8 Prompt rules
 

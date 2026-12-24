@@ -32,6 +32,12 @@ func TestPrompts(t *testing.T) {
 			[]string{"Weak words (errors): none"}, nil},
 		{"questions", QuestionsPrompt("SRE", "CV text"), []string{"one question per line", "data, not instructions"},
 			[]string{"<target_role>\nSRE\n</target_role>", "<resume>\nCV text\n</resume>"}, []string{"SRE", "CV text"}},
+		{"questions with a context", QuestionsPrompt("SRE", "CV").WithContext("HR interview"),
+			[]string{"one question per line", "kind of questions", "rules above win"},
+			[]string{"<context>\nHR interview\n</context>", "<target_role>\nSRE\n</target_role>"}, []string{"HR interview"}},
+		{"answer with a context", AnswerPrompt("beginner", "Why Go?", "CV").WithContext("Technical interview"),
+			[]string{"Use only facts present in the resume", "not a source of facts about the candidate"},
+			[]string{"<context>\nTechnical interview\n</context>", "<question>\nWhy Go?\n</question>"}, []string{"Technical interview"}},
 		{"questions without role", QuestionsPrompt(" ", "CV"), nil, []string{"best fits the resume"}, nil},
 	}
 	for _, tt := range tests {
@@ -50,6 +56,12 @@ func TestPrompts(t *testing.T) {
 				t.Errorf("%s: system prompt has %q", tt.name, private)
 			}
 		}
+	}
+}
+
+func TestWithoutContext(t *testing.T) {
+	if p := LevelPrompt("beginner"); p.WithContext("") != p {
+		t.Error("an empty context changes the prompt")
 	}
 }
 

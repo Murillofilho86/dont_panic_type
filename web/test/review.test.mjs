@@ -37,8 +37,8 @@ test('upsert replaces by id and never copies', () => {
 });
 
 test('a generated text has a title even without the library', () => {
-  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', text: 'Body' }),
-    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Body' });
+  assert.deepEqual(generatedEntry({ id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', text: 'Body' }),
+    { id: '9', kind: 'topic', level: 'beginner', input: 'Bees', context: 'Zoo', title: 'Bees', body: 'Body' });
   assert.equal(generatedEntry({ id: '9', kind: 'level', level: 'advanced', input: '', text: 'B' }).title, 'Free passage');
 });
 
@@ -49,7 +49,9 @@ test('only an interview answer has a question', () => {
   assert.equal(questionOf({ title: 'Built-in', body: 'B' }), '');
 });
 
-test('describe shows kind and level', () => {
+test('describe shows kind, level and context', () => {
+  assert.equal(describe({ kind: 'answer', level: 'beginner', context: 'HR interview' }), 'Interview answer · Beginner · HR interview');
+  assert.ok(describe({ kind: 'level', level: 'beginner', context: 'long '.repeat(50) }).length < 100);
   assert.equal(describe(saved), 'Topic passage · Beginner');
   assert.equal(describe({ kind: 'own', level: '' }), 'Own text');
   assert.equal(describe({ kind: 'own' }), 'Own text');

@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	maxInput = 4000 // characters of a topic, question or role
+	maxInput = 4000 // characters of a topic, question or role, and of a context
 	maxTitle = 40   // characters of the input repeated in a title
 )
 
@@ -22,10 +22,11 @@ const (
 var listMarker = regexp.MustCompile(`^(\d{1,2}[.)]|[-*])\s+`)
 
 type generateRequest struct {
-	Kind  string `json:"kind"`
-	Input string `json:"input"`
-	Level string `json:"level"`
-	Model string `json:"model"`
+	Kind    string `json:"kind"`
+	Input   string `json:"input"`
+	Context string `json:"context"` // what the practice is for; optional
+	Level   string `json:"level"`
+	Model   string `json:"model"`
 }
 
 func (a *api) getStatus(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +51,9 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if in.Kind != "feedback" { // the instructor gets the metrics only
+		prompt = prompt.WithContext(in.Context)
+	}
 
 	text, err := a.llm.Generate(r.Context(), in.Model, prompt)
 	if err != nil {
@@ -71,7 +75,7 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	default:
 		saved, err := a.store.AddText(store.Text{
-			Title: title(in), Kind: in.Kind, Body: text, Level: in.Level, Input: in.Input,
+			Title: title(in), Kind: in.Kind, Body: text, Level: in.Level, Input: in.Input, Context: in.Context,
 		})
 		if err != nil {
 			storeError(w, r, err)
@@ -85,7 +89,10 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 // input of a free passage, which has none. validModel is the check of the
 // configured provider, so the same request works with any of them.
 func buildPrompt(in *generateRequest, cv string, sessions []store.Session, validModel func(string) bool) (prompt llm.Prompt, err error) {
-	in.Input = strings.TrimSpace(in.Input)
+	in.Input, in.Context = strings.TrimSpace(in.Input), strings.TrimSpace(in.Context)
+	if utf8.RuneCountInString(in.Context) > maxInput {
+		return prompt, errors.New("context is longer than 4000 characters")
+	}
 	if in.Model != "" && !validModel(in.Model) {
 		return prompt, errors.New("model is not a valid id for the configured LLM provider")
 	}

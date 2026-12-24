@@ -113,6 +113,68 @@ func TestBrowserNamesAnotherProvider(t *testing.T) {
 	b.noErrors()
 }
 
+func TestBrowserContext(t *testing.T) {
+	b := newPracticeBrowser(t)
+	f := newClaude(t)
+	a := openEnv(t, b, t.TempDir(), f.signedIn())
+	b.fill("cv", cvMarker+" Go developer.")
+	b.click("#cv-form button[type=submit]")
+	b.status("cv-status", "Résumé saved.")
+	b.check(`['Technical interview', 'HR interview'].every((v) =>
+		[...document.getElementById('interview-context').list.options].some((o) => o.value === v))`, "contexts are suggested")
+
+	// sent checks the context of the last request: data for the model, never an instruction.
+	sent := func(context string) {
+		t.Helper()
+		r := f.last(t)
+		if context == "" {
+			if strings.Contains(r.user(), "<context>") {
+				t.Errorf("a context was sent:\n%s", r.user())
+			}
+			return
+		}
+		if !strings.Contains(r.user(), "<context>\n"+context+"\n</context>") || strings.Contains(r.system(), context) {
+			t.Errorf("context %q is not where it should be:\n%s\n%s", context, r.system(), r.user())
+		}
+	}
+
+	// Questions and answers use the context of the interview.
+	b.fill("interview-context", " HR interview ")
+	b.fill("role", "SRE")
+	f.answer(text("Why us?"))
+	b.click("#questions-generate")
+	b.status("interview-status", "Pick a question below.")
+	sent("HR interview")
+	b.click("#suggestions li button")
+	f.answer(text(answerMarker + " I like your team."))
+	b.click("#answer-generate")
+	b.status("interview-status", "Saved to the library and opened in Review.")
+	sent("HR interview")
+	b.has("review-state", "Interview answer · Intermediate · HR interview. Saved in the library.")
+	b.check(`document.querySelector('#library .kind').textContent === 'Interview answer · Intermediate · HR interview'`,
+		"the library tells the interviews apart")
+	if got := a.do(t, "GET", "/api/data", "", 200); !strings.Contains(got, `"context":"HR interview"`) {
+		t.Errorf("the context is not saved: %s", got)
+	}
+
+	// The other panel has its own, and none is sent when it is empty.
+	f.answer(text("A passage."))
+	b.click("#free-generate")
+	b.libraryCount(2)
+	sent("")
+	long := "<b>" + strings.Repeat("M", 300)
+	b.fill("level-context", long)
+	b.wait(`!document.getElementById('topic-generate').disabled`)
+	b.fill("topic", "Bees")
+	b.click("#topic-generate")
+	b.libraryCount(3)
+	sent(long)
+	b.check(`!document.querySelector('#library b')`, "the context is inert")
+	b.checkWidth("Texts with a long context")
+	b.noErrors()
+	a.private(t)
+}
+
 func TestBrowserDrill(t *testing.T) {
 	b := newPracticeBrowser(t)
 	f := newClaude(t)

@@ -13,12 +13,14 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       status: byId('level-status'),
       clock: byId('level-clock'),
       reason: byId('level-reason'),
+      context: byId('level-context'),
       buttons: [byId('free-generate'), byId('topic-generate'), byId('drill-generate')],
     },
     interview: {
       status: byId('interview-status'),
       clock: byId('interview-clock'),
       reason: byId('interview-reason'),
+      context: byId('interview-context'),
       buttons: [byId('questions-generate'), byId('answer-generate')],
     },
   };
@@ -39,13 +41,14 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       showStatus(column.status, problem, true);
       return;
     }
+    const context = column.context.value.trim();
     busy = column;
     update();
     for (const other of Object.values(columns)) showStatus(other.status, ''); // old news
     const stop = showRunning(column.status, column.clock, `${message} This can take up to 3 minutes.`);
     try {
-      const result = await api.generate(kind, input.trim(), level);
-      showStatus(column.status, await done(result));
+      const result = await api.generate(kind, input.trim(), level, context);
+      showStatus(column.status, await done({ ...result, context }));
     } catch (error) {
       showStatus(column.status, error.message, true);
     } finally {
@@ -61,7 +64,9 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
   function passage(column, button, request) {
     run(column, button, {
       ...request,
-      done: ({ id, text }) => deliver({ id, text, kind: request.kind, level: request.level, input: (request.input ?? '').trim() }),
+      done: ({ id, text, context }) => deliver({
+        id, text, context, kind: request.kind, level: request.level, input: (request.input ?? '').trim(),
+      }),
     });
   }
 
