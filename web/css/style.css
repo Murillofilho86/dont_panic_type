@@ -163,6 +163,7 @@ button[type="submit"] { margin-top: 16px; }
 :disabled { opacity: 0.5; cursor: default; }
 
 .note { margin: 12px 0 0; }
+#cv-recipient { overflow-wrap: anywhere; } /* may be a host name */
 .note strong { color: var(--yellow-ink); }
 .count { margin: 4px 0 0; font-size: 0.9rem; text-align: right; }
 .count.over { color: var(--red-ink); font-weight: 700; }

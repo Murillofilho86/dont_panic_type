@@ -100,12 +100,25 @@ func TestBrowserWithoutClaude(t *testing.T) {
 	a.private(t)
 }
 
+func TestBrowserNamesAnotherProvider(t *testing.T) {
+	b := newPracticeBrowser(t)
+	// There is no key, so nothing is sent.
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=opencode"})
+	b.has("cv-note", "is sent to OpenCode during generation")
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openai", "LLM_MODEL=m",
+		"LLM_BASE_URL=http://a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example/v1"})
+	b.has("cv-note", "is sent to a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example during")
+	b.checkWidth("Texts with a long provider address")
+	b.noErrors()
+}
+
 func TestBrowserInterview(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
 	f := newClaude(t)
 	a := openEnv(t, b, xdg, f.signedIn())
 	b.disabled(false)
+	b.has("cv-note", "is sent to "+f.host()+" during generation")
 
 	// Nothing is sent until the résumé is saved.
 	b.click("#answer-generate")

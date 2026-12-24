@@ -40,7 +40,7 @@ Flags:
 
 Each generation is one request to the Claude API, without tools, and is stopped after 3 minutes or when the page gives up on it. Every generated practice text is saved to the library.
 
-- **Interview answers and suggested questions send your résumé to Anthropic.** Remove your phone, address and ID numbers from it. How long Anthropic keeps requests depends on the terms of your organization.
+- **Interview answers and suggested questions send your résumé to the LLM provider**: Anthropic, unless `LLM_*` variables or `OPENCODE_API_KEY` choose another. The Interview panel names who receives it. Remove your phone, address and ID numbers from it. How long requests are kept depends on the terms of that provider.
 - Free and topic passages send the level and the topic. The instructor comment sends typing metrics, including the keys and words with most errors, never the résumé or the text.
 - The app does not write the résumé or generated text to any log.
 - If `ANTHROPIC_BASE_URL` is set, requests and credentials go to that address instead.

@@ -120,7 +120,7 @@ dont_panic_type/
 
 | Method and path | Purpose |
 |---|---|
-| `GET /api/status` | Whether Claude is available, and the model |
+| `GET /api/status` | Whether the LLM is available, the model, and who receives the requests |
 | `GET /api/layout` | Detected layout and its source |
 | `GET /api/theme` | Active Omarchy colors, if any |
 | `GET /api/data` | Résumé, library and sessions |

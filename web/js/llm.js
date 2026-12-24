@@ -38,6 +38,9 @@ export function unavailableReason(status) {
     + 'Built-in and own text still work.';
 }
 
+// Who gets the résumé, for the privacy notice. status is as in unavailableReason.
+export const recipientName = (status) => status?.recipient || 'the configured LLM provider';
+
 // One question per line; list markers are dropped.
 export function parseQuestions(text) {
   return text.split('\n')

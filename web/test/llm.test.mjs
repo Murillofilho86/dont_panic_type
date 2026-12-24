@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  INPUT_LIMIT, feedbackInput, inputError, parseQuestions, resumeError, unavailableReason, usesResume,
+  INPUT_LIMIT, feedbackInput, inputError, parseQuestions, recipientName, resumeError, unavailableReason, usesResume,
 } from '../js/llm.js';
 
 test('inputs are required and limited to 4,000 characters', () => {
@@ -27,6 +27,12 @@ test('generation is off with a reason unless Claude is available', () => {
   assert.match(unavailableReason({ available: false, model: 'claude-opus-5-5' }), /not available/);
   assert.match(unavailableReason(undefined), /Checking/);
   assert.match(unavailableReason(null), /Could not check/);
+});
+
+test('the privacy notice names who gets the résumé, and no one in particular while unknown', () => {
+  assert.equal(recipientName({ available: true, model: 'm', recipient: 'Anthropic' }), 'Anthropic');
+  assert.equal(recipientName({ available: false, model: 'm', recipient: 'localhost:11434' }), 'localhost:11434');
+  for (const unknown of [undefined, null, {}]) assert.equal(recipientName(unknown), 'the configured LLM provider');
 });
 
 test('questions are read one per line, without list markers', () => {

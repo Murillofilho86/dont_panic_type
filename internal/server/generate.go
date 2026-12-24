@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"dont-panic-type/internal/llm"
+	"dont-panic-type/internal/stats"
 	"dont-panic-type/internal/store"
 )
 
@@ -44,7 +45,7 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		storeError(w, r, err)
 		return
 	}
-	prompt, err := buildPrompt(&in, data.CV)
+	prompt, err := buildPrompt(&in, data.CV, data.Sessions, a.llm.ValidModel)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -81,14 +82,15 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 }
 
 // buildPrompt validates the request and returns the prompt for it. It clears the
-// input of a free passage, which has none.
-func buildPrompt(in *generateRequest, cv string) (prompt llm.Prompt, err error) {
+// input of a free passage, which has none. validModel is the check of the
+// configured provider, so the same request works with any of them.
+func buildPrompt(in *generateRequest, cv string, sessions []store.Session, validModel func(string) bool) (prompt llm.Prompt, err error) {
 	in.Input = strings.TrimSpace(in.Input)
-	if in.Model != "" && !llm.ValidModel(in.Model) {
-		return prompt, errors.New("model must be a Claude model id, such as " + llm.DefaultModel)
+	if in.Model != "" && !validModel(in.Model) {
+		return prompt, errors.New("model is not a valid id for the configured LLM provider")
 	}
 	switch in.Kind {
-	case "level", "topic", "answer":
+	case "level", "topic", "answer", "drill":
 		if !llm.ValidLevel(in.Level) {
 			return prompt, errors.New("level must be beginner, intermediate or advanced")
 		}
@@ -100,12 +102,15 @@ func buildPrompt(in *generateRequest, cv string) (prompt llm.Prompt, err error) 
 		}
 		return llm.FeedbackPrompt(m), nil
 	default:
-		return prompt, errors.New("kind must be level, topic, answer, questions or feedback")
+		return prompt, errors.New("kind must be level, topic, answer, drill, questions or feedback")
 	}
 
 	if in.Kind == "level" {
 		in.Input = ""
 		return llm.LevelPrompt(in.Level), nil
+	}
+	if in.Kind == "drill" {
+		return drillPrompt(in, sessions)
 	}
 	if utf8.RuneCountInString(in.Input) > maxInput {
 		return prompt, errors.New("input is longer than 4000 characters")
@@ -125,6 +130,61 @@ func buildPrompt(in *generateRequest, cv string) (prompt llm.Prompt, err error) 
 	return llm.QuestionsPrompt(in.Input, cv), nil
 }
 
+const (
+	drillSessions = 20 // the latest sessions say what is weak now
+	drillKeys     = 8
+	drillWords    = 5
+	maxKeyLen     = 8  // characters of a key name
+	maxWordLen    = 30 // characters of a word
+)
+
+// drillPrompt aims a passage at the keys and words that cost most errors in the
+// latest sessions. The server reads them from the saved data and ignores the
+// input of the request, which has none. in.Input becomes the focus, so the
+// library can show it. Sessions are written by the client, so anything that is
+// not a plain printable name is dropped before it reaches the prompt.
+func drillPrompt(in *generateRequest, sessions []store.Session) (llm.Prompt, error) {
+	recent := stats.Recent(sessions, drillSessions)
+	keys := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Keys }), drillKeys, func(n string) bool { return drillName(n, maxKeyLen) })
+	words := stats.Top(stats.Count(recent, func(s store.Session) map[string]int { return s.Words }), drillWords, func(n string) bool { return drillName(n, maxWordLen) })
+	if len(keys) == 0 && len(words) == 0 {
+		return llm.Prompt{}, errors.New("no typing errors are saved yet: finish a session with mistakes first")
+	}
+	focus := keys
+	if len(focus) == 0 {
+		focus = words
+	}
+	names := make([]string, len(focus))
+	for i, w := range focus {
+		names[i] = w.Name
+	}
+	in.Input = strings.Join(names, " ")
+	return llm.DrillPrompt(in.Level, weakMap(keys), weakMap(words)), nil
+}
+
+// drillName accepts a key or word of printable ASCII, without spaces, of up to
+// maxLen characters: the passage is written in plain ASCII, so other
+// characters cannot be trained.
+func drillName(name string, maxLen int) bool {
+	if len(name) > maxLen {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		if name[i] <= ' ' || name[i] > '~' {
+			return false
+		}
+	}
+	return true
+}
+
+func weakMap(w []stats.Weak) map[string]int {
+	m := make(map[string]int, len(w))
+	for _, e := range w {
+		m[e.Name] = e.Errors
+	}
+	return m
+}
+
 // title names a generated practice text in the library.
 func title(in generateRequest) string {
 	name := []rune(strings.Join(strings.Fields(in.Input), " "))
@@ -136,6 +196,8 @@ func title(in generateRequest) string {
 		return "Topic: " + string(name)
 	case "answer":
 		return "Answer: " + string(name)
+	case "drill":
+		return "Drill: " + string(name)
 	}
 	return "Free passage (" + in.Level + ")"
 }

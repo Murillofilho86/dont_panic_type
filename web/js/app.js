@@ -1,6 +1,6 @@
 import { createApi } from './api.js';
 import { loadFonts } from './fonts.js';
-import { unavailableReason } from './llm.js';
+import { recipientName, unavailableReason } from './llm.js';
 import { PAGES, pageFromHash } from './logic.js';
 import { initPractice } from './practice.js';
 import { initProgress } from './progress-panel.js';
@@ -21,8 +21,10 @@ function showPage() {
 }
 
 const api = createApi();
+const status = api.getStatus().catch(() => null);
 // Resolves to the reason why the LLM actions are off, or ''.
-const availability = api.getStatus().then(unavailableReason, () => unavailableReason(null));
+const availability = status.then(unavailableReason);
+status.then((answer) => { document.getElementById('cv-recipient').textContent = recipientName(answer); });
 const refreshProgress = initProgress(api);
 const practice = initPractice(api, availability, () => {
   // The save may end after the user has moved on to the Progress screen.
