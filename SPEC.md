@@ -294,6 +294,8 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
   |            semi-transparent hands overlay               |
   +---------------------------------------------------------+
 ```
+While Caps Lock is on, a short notice appears below the text and the Caps key of the virtual keyboard is lit.
+
 The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button.
 
 **Progress:** WPM and accuracy chart for the last 30 sessions, weak keys and words, session table.

@@ -288,6 +288,49 @@ func TestPracticeQuestion(t *testing.T) {
 	a.stop()
 }
 
+// keyWithCaps sends the events of a key, which inserts nothing, with Caps Lock on or
+// off. The protocol of the browser has no Caps Lock, so they are not trusted ones.
+func (b *browser) keyWithCaps(key string, down, up bool) {
+	b.t.Helper()
+	b.eval(fmt.Sprintf(`{ const f = document.getElementById('typing-input');
+		f.dispatchEvent(new KeyboardEvent('keydown', { key: %q, bubbles: true, modifierCapsLock: %v }));
+		f.dispatchEvent(new KeyboardEvent('keyup', { key: %q, bubbles: true, modifierCapsLock: %v })); }`,
+		key, down, key, up), nil)
+}
+
+func TestCapsLock(t *testing.T) {
+	b := newPracticeBrowser(t)
+	a := open(t, b, t.TempDir())
+	b.ownText("Caps", "~ab")
+	b.practising("Caps")
+	const colour = `getComputedStyle(document.querySelector('.key[data-code="CapsLock"]')).borderColor`
+	unlit := b.value(colour)
+	shown := func(on bool, when string) {
+		t.Helper()
+		b.check(fmt.Sprintf(`(document.getElementById('caps-hint').textContent === 'Caps Lock is on') === %v`, on), when+": notice")
+		if lit := b.value(colour) != unlit; lit != on {
+			t.Errorf("%s: Caps key lit = %v", when, lit)
+		}
+	}
+	shown(false, "at first")
+	b.keyWithCaps("CapsLock", false, true)
+	shown(true, "turned on")
+	b.chooseLayout("abnt2")
+	shown(true, "another layout")
+	b.call("Emulation.setDeviceMetricsOverride",
+		map[string]any{"width": 1366, "height": 650, "deviceScaleFactor": 1, "mobile": false}, nil)
+	b.check(`document.getElementById('keyboard').getBoundingClientRect().bottom <= innerHeight`, "the keyboard still fits")
+	b.check(`document.getElementById('dead-hint').textContent !== ''`, "beside the dead key hint")
+	b.checkWidth("Practice with Caps Lock")
+	b.keyWithCaps("CapsLock", true, true)
+	shown(false, "turned off")
+	b.keyWithCaps("A", true, true)
+	shown(true, "found on while typing")
+	b.check(`document.getElementById('metric-errors').textContent === '0'`, "the notice counts no error")
+	b.noErrors()
+	a.stop()
+}
+
 func open(t *testing.T, b *browser, xdg string) *app {
 	t.Helper()
 	a := start(t, xdg)

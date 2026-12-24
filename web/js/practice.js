@@ -1,4 +1,5 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
+import { watchCapsLock } from './caps-lock.js';
 import {
   charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
 } from './engine.js';
@@ -47,6 +48,11 @@ export function initPractice(api, availability, onSessionSaved) {
     // Rewriting the same text would make screen readers repeat it.
     if (byId('dead-hint').textContent !== hint) byId('dead-hint').textContent = hint;
   }
+
+  watchCapsLock(document, (on) => {
+    keyboard.showCapsLock(on);
+    byId('caps-hint').textContent = on ? 'Caps Lock is on' : '';
+  });
 
   const picker = initLayoutPicker(api, (next, nextNoDeadKeys) => {
     if (next === layout && nextNoDeadKeys === noDeadKeys) return;
