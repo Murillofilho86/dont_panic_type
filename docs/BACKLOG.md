@@ -46,7 +46,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E0. Documents match the code | Agents build on a SPEC that describes the real app | None | S | Done |
 | E1. Sessions that can be compared | Know what each session practised, so progress compares like with like | ADR-1 | M | Done |
 | E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | Done |
-| E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | To do |
+| E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | Done |
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | To do |
 | E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | To do |
 | E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | To do |
@@ -114,7 +114,7 @@ E2 comes before recall because its statistics need about 20 sessions of data bef
 
 ### ADR-5. Measure memory, never the quality of an answer
 
-**Status:** Proposed. Changes SPEC 1.2.
+**Status:** Accepted on 24 December 2026. Changes SPEC 1.2.
 
 **Context:** SPEC 1.2 says that only typing is evaluated. Recall (E3) and free answers (E5) need a score.
 
@@ -286,32 +286,32 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** The text is always visible, so an answer can be typed ten times without being remembered once. This epic adds two stages that hide part of it: Gaps and First letters. The cursor works as today and waits for the right character. Both stages work with any text, including pasted ones.
 
 #### E3.1 Choose what to hide `frontend`
-- [ ] A pure module, `web/js/hide.js`, returns the hidden positions of a text.
-- [ ] Gaps hides about one word in five: only words of four letters or more, never two in a row, and a different set each time. All nine built-in passages have enough such words (checked).
-- [ ] First letters hides every letter and digit after the first of each word. Spaces and punctuation stay visible.
+- [x] A pure module, `web/js/hide.js`, returns the hidden positions of a text.
+- [x] Gaps hides about one word in five: only words of four letters or more, never two in a row, and a different set each time. All nine built-in passages have enough such words (checked).
+- [x] First letters hides every letter and digit after the first of each word. Spaces and punctuation stay visible.
 
 #### E3.2 Type hidden text `frontend`
-- [ ] A hidden character shows `_` until it is typed.
-- [ ] After two wrong keys in a hidden word, the word is shown and counts as not recalled. The user still types it.
-- [ ] The score is the number of hidden words typed without being shown, out of all hidden words.
+- [x] A hidden character shows `_` until it is typed.
+- [x] After two wrong keys in a hidden word, the word is shown and counts as not recalled. The user still types it.
+- [x] The score is the number of hidden words typed without being shown, out of all hidden words.
 
 #### E3.3 Give nothing away `frontend`
-- [ ] While the next character is hidden, the virtual keyboard, the hands and the dead-key hint do not point at it. Today `showNextKey()` in `practice.js` highlights it.
-- [ ] Hidden letters are not in the page. Screen readers get the text through `aria-describedby`, so hiding it with CSS is not enough.
+- [x] While the next character is hidden, the virtual keyboard, the hands and the dead-key hint do not point at it. Today `showNextKey()` in `practice.js` highlights it.
+- [x] Hidden letters are not in the page. Screen readers get the text through `aria-describedby`, so hiding it with CSS is not enough.
 
 #### E3.4 Choose the stage and see the result `frontend`
-- [ ] The practice toolbar has a "Text" selector: Full text, Gaps, First letters. Changing it restarts the text.
-- [ ] In a recall stage the metrics and the result show "18 of 22 words recalled" instead of WPM and accuracy, and the result lists the words that had to be shown.
-- [ ] The instructor comment is offered only after full-text sessions, because it reads typing metrics.
+- [x] The practice toolbar has a "Text" selector: Full text, Gaps, First letters. Changing it restarts the text.
+- [x] In a recall stage the metrics and the result show "18 of 22 words recalled" instead of WPM and accuracy, and the result lists the words that had to be shown.
+- [x] The instructor comment is offered only after full-text sessions, because it reads typing metrics.
 
 #### E3.5 Save recall sessions `backend` `frontend`
-- [ ] Sessions gain the optional numbers `asked` and `recalled`. `stage` is `gaps` or `letters`.
-- [ ] `words` holds the words that were shown. `keys` and `keyStats` stay empty, because a forgotten word is not a weak key.
-- [ ] Recall sessions change no average, trend, chart or weak list.
+- [x] Sessions gain the optional numbers `asked` and `recalled`. `stage` is `gaps` or `letters`.
+- [x] `words` holds the words that were shown. `keys` and `keyStats` stay empty, because a forgotten word is not a weak key.
+- [x] Recall sessions change no average, trend, chart or weak list.
 
 #### E3.6 Repeat what was missed `frontend`
-- [ ] If words were shown, the result has a button that starts only the sentences that contain them, with those words hidden.
-- [ ] Code has both stages too. Its line breaks and indentation stay visible, and this step repeats lines instead of sentences.
+- [x] If words were shown, the result has a button that starts only the sentences that contain them, with those words hidden. That session has no `textId`, so E4 never takes it for a review of the whole text.
+- [x] Code has both stages too. Its line breaks and indentation stay visible, and this step repeats lines instead of sentences.
 
 **Touches:** `web/js/engine.js`, `web/js/practice.js`, `web/js/keyboard.js`, `web/index.html`, `web/css/style.css`, `internal/store/store.go`, `internal/stats/stats.go`.
 

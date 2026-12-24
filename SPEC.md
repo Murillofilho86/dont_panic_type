@@ -17,10 +17,10 @@ The name comes from *The Hitchhiker's Guide to the Galaxy*.
 ## 1. Product
 
 ### 1.1 Goal
-Improve English typing speed and accuracy while rehearsing material that matters to the user, especially job interview answers.
+Improve English typing speed and accuracy while rehearsing material that matters to the user, especially job interview answers, until it is remembered and not only copied.
 
 ### 1.2 Non-goals
-- Evaluating the content or quality of interview answers. Only typing is evaluated.
+- Evaluating the content, grammar or quality of interview answers. Only typing is evaluated, and what the user remembers of a text (3.5).
 - Accounts, cloud sync, multiplayer or leaderboards.
 - Windows and macOS support.
 
@@ -167,6 +167,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
   "sessions": [{
     "date": "RFC3339", "title": "string", "layout": "abnt2",
     "textId": "string", "kind": "string", "level": "string", "stage": "full",
+    "asked": 22, "recalled": 18,
     "wpm": 42.5, "accuracy": 96.1, "seconds": 120,
     "keys": { "p": 3 }, "words": { "example": 2 },
     "keyStats": { "p": { "typed": 12, "missed": 3, "ms": 1960, "timed": 7 } }
@@ -176,7 +177,7 @@ Stored in `$XDG_DATA_HOME/dont-panic-type/data.json` (fallback `~/.local/share`)
 
 Generated texts keep their `kind`, `level`, `input` (topic or question) and `context` so they can be found and reused. The server saves them during `/api/generate`; editing one updates the same entry instead of adding a copy.
 
-A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: always `full` for now. `date` is the local time with its offset, so a session counts on the day the user saw.
+A session says what was practised. `kind` is that of the text, or `builtin` for a built-in passage and `check` for a weekly check. `textId` is empty for a text that is not in the library. `stage` is how much of the text was visible: `full`, `gaps` or `letters` (3.5). In the last two, `asked` is the number of hidden words, `recalled` how many were typed without help, and `words` holds the ones that had to be shown. `keys` and `keyStats` are empty, because a forgotten word is not a weak key. `date` is the local time with its offset, so a session counts on the day the user saw.
 
 `keyStats` has, for each expected character, how often it came up (`typed`), how often its first try was wrong (`missed`), and the total time in milliseconds (`ms`) of its timed strokes (`timed`). A stroke is timed if it and the one before it were right at the first try, it does not start a word, and it took 2 seconds or less. The first letter of a word is slower for a reason that has nothing to do with the key.
 
@@ -265,6 +266,22 @@ This detects the **configured layout**, not the physical model. A manual choice 
 
 Dead keys: ABNT2 has `´ ` ~ ^ ¨`; US International has `' " ` ~ ^`. Show a hint such as "press the key, then Space".
 
+### 3.5 Recall stages
+
+A stage hides part of the text, so that the user has to remember it. It works with every text except the weekly check, and a text always opens in Full text.
+
+| Stage | Saved as | What is hidden |
+|---|---|---|
+| Full text | `full` | Nothing |
+| Gaps | `gaps` | About one word in five, of four letters or more, never two in a row. Another set each time |
+| First letters | `letters` | Every letter and digit after the first of each word |
+
+- Spaces, punctuation, line breaks and indentation stay visible. A hidden character shows `_` until it is typed.
+- The cursor works as in 3.2. After two wrong keys in the hidden part of a word, the word is shown and counts as not recalled; the user still types it.
+- The score is the number of hidden words typed without being shown, out of all hidden words. It replaces WPM and accuracy, on screen and in the result.
+- Nothing gives the answer away: a hidden character is not in the page, and the keyboard, the hands and the dead-key hint do not point at it.
+- After the result, the user can repeat only the sentences, or the lines of code, with the words that had to be shown. Only those words are hidden. This part of a text is saved without `textId`, because it is not the whole text.
+
 ---
 
 ## 4. Design
@@ -341,9 +358,11 @@ The library has a tab for each kind of text that it holds, newest first, each te
   |            semi-transparent hands overlay               |
   +---------------------------------------------------------+
 ```
+The toolbar also has the stage of the text (3.5). Changing it starts the text again.
+
 While Caps Lock is on, a short notice appears below the text and the Caps key of the virtual keyboard is lit.
 
-The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button.
+The result panel appears on completion, with WPM, accuracy, time, weak keys, weak words and an "instructor comment" button. In a recall stage it has the words recalled, the time, the words that had to be shown and a button to repeat them.
 
 **Progress:** averages and 7-day trend, WPM and accuracy chart for the last 30 sessions, weak keys, slow keys and weak words of the last 20, weekly checks, session table. A filter chooses a level, code, or all levels of prose, and applies to everything except the number of sessions, the time, the weekly checks and the table. It opens on the level of the latest counted session.
 
@@ -351,6 +370,7 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 - Original inline SVG, semi-transparent, aligned from the real key positions.
 - Shape close to the reference screenshot (natural hand silhouettes), styled with thin gold contour lines.
 - At rest, fingers sit on the home row. The active finger moves to the target key and is highlighted.
+- While the next character is hidden (3.5), all fingers rest.
 - Shift uses the hand opposite to the character. Space uses a thumb.
 - Can be turned off. Keys stay readable underneath.
 

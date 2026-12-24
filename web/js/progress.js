@@ -67,16 +67,19 @@ export function trendText(trend) {
     + `${signed(trend.accuracy)} accuracy points.`;
 }
 
-const STAGES = { full: 'Full text' };
+const STAGES = { full: 'Full text', gaps: 'Gaps', letters: 'First letters' };
 
-// The cells of one row of the session table.
+const stageText = ({ stage, asked, recalled = 0 }) => (
+  (STAGES[stage || 'full'] ?? stage) + (asked ? `: ${recalled} of ${asked} words` : ''));
+
+// The cells of one row of the session table. Speed means nothing while remembering.
 export const sessionRow = (s) => [
   formatDate(s.date),
   s.title,
-  STAGES[s.stage || 'full'] ?? s.stage,
+  stageText(s),
   LAYOUT_NAMES[s.layout] ?? (s.layout || '-'),
-  String(round1(s.wpm)),
-  `${s.accuracy}%`,
+  s.asked ? '-' : String(round1(s.wpm)),
+  s.asked ? '-' : `${s.accuracy}%`,
   formatTime(s.seconds),
 ];
 

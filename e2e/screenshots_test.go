@@ -95,6 +95,14 @@ func TestScreenshots(t *testing.T) {
 	const middle = 152
 	typeUntil(0, middle)
 	shoot("practice", "body")
+	b.choose("stage", "letters")
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	const remembered = 97 // the next letter is hidden
+	b.typeText(answer[:remembered])
+	shoot("recall", "body")
+	b.choose("stage", "full")
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	typeUntil(0, middle)
 	typeUntil(middle, len(answer))
 	b.saved()
 	f.answer(text("Good rhythm, with only three errors, and no key was missed twice. Keep this pace for a few " +

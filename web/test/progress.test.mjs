@@ -89,6 +89,9 @@ test('a table row is readable, also with unknown values', () => {
   assert.deepEqual(sessionRow(session()).slice(1), ['T', 'Full text', 'ABNT2', '40', '96%', '1:15']);
   assert.equal(sessionRow(session({ layout: '', stage: 'full' }))[3], '-');
   assert.equal(sessionRow(session({ stage: 'later' }))[2], 'later');
+  assert.deepEqual(sessionRow(session({ stage: 'letters', asked: 22, recalled: 18 })).slice(1),
+    ['T', 'First letters: 18 of 22 words', 'ABNT2', '-', '-', '1:15']);
+  assert.equal(sessionRow(session({ stage: 'gaps', asked: 3 }))[2], 'Gaps: 0 of 3 words'); // the server leaves zeros out
   assert.match(formatDate('2026-03-04T12:00:00Z'), /Mar 4, 2026/);
   assert.equal(formatDate('nonsense'), '-');
 });

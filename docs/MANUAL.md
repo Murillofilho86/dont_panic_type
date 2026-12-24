@@ -140,9 +140,27 @@ Start typing: the clock starts with your first key.
 
 Press **Enter** at the end of each line, when the cursor shows it. The indentation of the next line is filled in for you, as in an editor, and does not count in your speed.
 
+### Learn a text by heart
+
+Typing a text ten times does not mean you remember it. Once you know what it says, choose a stage in **Text**, above the text. Changing it starts the text again.
+
+| Text | What you see |
+|---|---|
+| Full text | Everything. A text always opens like this. |
+| Gaps | About one word in five is hidden, and others each time |
+| First letters | Only the first letter of each word, with the punctuation |
+
+![First letters, with the words still to remember as underscores](images/recall.png)
+
+Each `_` is a hidden letter. The keyboard and the hands rest while the next letter is hidden, so they do not give it away. After two wrong keys in a hidden word, the word appears: type it and go on.
+
+At the end you see how many words you recalled, instead of your speed, and the ones that had to be shown. **Repeat the sentences with these words** starts only those sentences, or those lines of code, with only those words hidden. **Restart** goes back to the whole text.
+
+These sessions appear in the table of **Progress**, but they do not change your averages: remembering takes time, and that says nothing about your typing. The weekly check is always the full text.
+
 ### The result
 
-At the end of the text you see your speed, accuracy and time, with the keys and words you missed. The session is saved by itself.
+At the end of a full text you see your speed, accuracy and time, with the keys and words you missed. The session is saved by itself.
 
 ![The result of a session, with a comment from the instructor](images/result.png)
 

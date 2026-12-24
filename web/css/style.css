@@ -258,6 +258,7 @@ body[data-page="practice"] .nav { flex-basis: 100%; margin-top: 0; padding: 0; }
 }
 body[data-page="practice"] main { padding-block: 8px; }
 
+.recall .typing-only, #practice-session:not(.recall) .recall-only { display: none; }
 #practice-title { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; margin-bottom: 6px; }
 .settings { display: flex; align-items: center; gap: 10px; }
@@ -303,6 +304,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 /* Smaller than prose, to show more lines of code in about the same height. */
 .practice-text.code { max-height: calc(5 * 1.5em + 16px); font-size: 18px; line-height: 1.5; }
 .practice-text .line-end.cursor::before { content: "Enter"; padding: 0 6px; font: 0.8em var(--font-ui); }
+.practice-text .secret { color: var(--accent-ink); } /* unlike an underscore of the text */
 .practice-text .correct { color: var(--green-ink); }
 .practice-text .corrected { color: var(--yellow-ink); text-decoration: underline dotted; }
 .practice-text .cursor { background: var(--lighter-background); color: var(--bright-foreground); box-shadow: inset 0 -3px var(--accent-ink); }

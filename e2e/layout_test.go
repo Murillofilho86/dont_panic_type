@@ -424,6 +424,12 @@ func TestLayoutViewport(t *testing.T) {
 			}
 			b.eval(`(window.scrollTo(0, 0), true)`, nil)
 			b.checkWidth(what)
+			if size.w == 1366 { // so does a recall stage
+				b.choose("stage", "letters")
+				b.check(`document.getElementById('keyboard').getBoundingClientRect().bottom <= innerHeight`, what+": First letters fits")
+				b.checkWidth(what + ", First letters")
+				b.choose("stage", "full")
+			}
 			if size.w == 1366 { // code shows more lines, and has to fit too
 				b.check(`(() => { const view = document.getElementById('practice-text');
 					view.classList.add('code');

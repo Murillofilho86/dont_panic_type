@@ -298,7 +298,7 @@ func TestAPIAndPersistence(t *testing.T) {
 	session := `{"date":"2026-01-02T03:04:05Z","title":"T","layout":"abnt2","wpm":42.5,` +
 		`"accuracy":96.1,"seconds":120,"keys":{"p":3},"words":{"example":2}}`
 	a.do(t, "POST", "/api/sessions", session, 201) // as an older version would
-	full := strings.Replace(session, `"layout"`, `"textId":"t1","kind":"topic","level":"beginner","stage":"full","layout"`, 1)
+	full := strings.Replace(session, `"layout"`, `"textId":"t1","kind":"topic","level":"beginner","stage":"gaps","asked":22,"recalled":18,"layout"`, 1)
 	full = strings.TrimSuffix(full, "}") + `,"keyStats":{"p":{"typed":9,"missed":3,"ms":1810,"timed":4}}}`
 	a.do(t, "POST", "/api/sessions", full, 201)
 	a.do(t, "POST", "/api/sessions", `{"date":"yesterday"}`, 400)

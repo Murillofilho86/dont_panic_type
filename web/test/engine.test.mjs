@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, localDate, metrics, sessionResult, typeChar,
+  activeTime, charClass, createEngine, floor1, formatTime, isDone, keyLabel, isSecret, localDate, metrics, recallOf, sessionResult, typeChar,
   nameAt, weakest, wordAt,
 } from '../js/engine.js';
+import { hide } from '../js/hide.js';
 
 // Types each character of input, one every step milliseconds.
 function run(text, input, step = 1000, state = createEngine(text), start = 0) {
@@ -211,4 +212,40 @@ test('formatTime is minutes and seconds', () => {
   assert.equal(formatTime(0), '0:00');
   assert.equal(formatTime(59.6), '1:00');
   assert.equal(formatTime(125), '2:05');
+});
+
+test('two wrong keys in a hidden word show it, and it is not recalled', () => {
+  const text = 'Red blue tea';
+  const secrets = (state) => [...text].map((char, i) => (isSecret(state, i) ? '_' : char)).join('');
+  let state = createEngine(text, false, hide(text, 'letters'));
+  assert.equal(secrets(state), 'R__ b___ t__');
+  state = run(text, 'xxR', 1000, state);
+  assert.equal(secrets(state), 'R__ b___ t__', 'wrong keys at a visible letter show nothing');
+  state = run(text, 'xed ', 1000, state);
+  assert.equal(secrets(state), 'Red b___ t__', 'one slip is forgiven');
+  assert.deepEqual([recallOf(state).recalled, recallOf(state).asked], [1, 3]);
+  state = run(text, 'bxlx', 1000, state); // two slips at different letters
+  assert.equal(secrets(state), 'Red blue t__');
+  state = run(text, 'ue tzz', 1000, state); // two slips at one letter
+  assert.equal(secrets(state), 'Red blue tea');
+  state = run(text, 'ea', 1000, state);
+  assert.ok(isDone(state));
+  const { asked, recalled, missed } = recallOf(state);
+  assert.deepEqual([asked, recalled, missed.map(({ word }) => word)], [3, 1, ['blue', 'tea']]);
+  assert.equal(state.errors, 5, 'errors still count once per position');
+});
+
+test('a recall session holds the words that were shown, and nothing about the keys', () => {
+  const state = run('Go on, go on', 'Gxxo on, gxxo on', 1000, createEngine('Go on, go on', false, hide('Go on, go on', 'letters')));
+  const result = sessionResult({ id: '7', title: 'T' }, state, new Date(0), 'us', 'letters');
+  const { stage, asked, recalled, words, keys, keyStats } = result;
+  assert.deepEqual({ stage, asked, recalled, words, keys, keyStats },
+    { stage: 'letters', asked: 4, recalled: 2, words: { Go: 1, go: 1 }, keys: {}, keyStats: {} });
+});
+
+test('code starts after the first indentation', () => {
+  const state = createEngine('    a\n  b', true);
+  assert.equal(state.pos, 4);
+  assert.ok(isDone(run('', 'a\nb', 100, state)));
+  assert.equal(createEngine(' a').pos, 0);
 });

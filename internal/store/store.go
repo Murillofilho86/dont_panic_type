@@ -38,7 +38,9 @@ type Session struct {
 	TextID   string             `json:"textId,omitempty"` // empty if the text is not in the library
 	Kind     string             `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
 	Level    string             `json:"level,omitempty"`
-	Stage    string             `json:"stage,omitempty"` // how much of the text was visible; empty means "full"
+	Stage    string             `json:"stage,omitempty"`    // how much of the text was visible; empty means "full"
+	Asked    int                `json:"asked,omitempty"`    // hidden words, in a recall stage
+	Recalled int                `json:"recalled,omitempty"` // those typed without being shown
 	Layout   string             `json:"layout"`
 	WPM      float64            `json:"wpm"`
 	Accuracy float64            `json:"accuracy"`

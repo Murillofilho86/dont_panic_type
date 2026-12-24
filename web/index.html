@@ -209,12 +209,19 @@
         <h3 id="practice-title"></h3>
         <div class="toolbar">
           <dl class="metrics">
-            <div class="primary"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
-            <div><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
+            <div class="primary recall-only"><dt>Words recalled</dt><dd id="metric-recall"></dd></div>
+            <div class="primary typing-only"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
+            <div class="typing-only"><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
             <div><dt>Progress</dt><dd id="metric-progress"></dd></div>
             <div><dt>Errors</dt><dd id="metric-errors"></dd></div>
           </dl>
           <div class="settings">
+            <label for="stage">Text</label>
+            <select id="stage">
+              <option value="full">Full text</option>
+              <option value="gaps">Gaps</option>
+              <option value="letters">First letters</option>
+            </select>
             <label for="layout">Layout</label>
             <select id="layout" aria-describedby="layout-status">
               <option value="auto">Automatic</option>
@@ -253,11 +260,19 @@
         <section id="result" class="panel result" aria-labelledby="result-heading" hidden>
           <h2 id="result-heading" tabindex="-1">Result</h2>
           <dl class="metrics">
-            <div class="primary"><dt>WPM</dt><dd id="result-wpm"></dd></div>
-            <div><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
+            <div class="primary recall-only"><dt>Words recalled</dt><dd id="result-recall"></dd></div>
+            <div class="primary typing-only"><dt>WPM</dt><dd id="result-wpm"></dd></div>
+            <div class="typing-only"><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
             <div><dt>Time</dt><dd id="result-time"></dd></div>
           </dl>
-          <div class="weak">
+          <div class="weak recall-only">
+            <div>
+              <h3>Words that had to be shown</h3>
+              <ul id="result-missed"></ul>
+              <button type="button" id="repeat" hidden></button>
+            </div>
+          </div>
+          <div class="weak typing-only">
             <div>
               <h3>Weak keys</h3>
               <ul id="result-keys"></ul>
@@ -269,7 +284,7 @@
           </div>
           <p id="result-status" class="status" role="status"></p>
           <button type="button" id="result-retry" hidden>Retry saving</button>
-          <div class="feedback">
+          <div class="feedback typing-only">
             <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>
             <p id="feedback-reason" class="reason"></p>
             <p class="running"><span id="feedback-status" class="status" role="status"></span> <span id="feedback-clock" class="clock" aria-hidden="true"></span></p>

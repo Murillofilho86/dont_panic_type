@@ -1,14 +1,20 @@
-// Typing engine and metrics (SPEC 3.2 and 3.3). Pure: the caller supplies the time in milliseconds.
+// Typing engine and metrics (SPEC 3.2, 3.3 and 3.5). Pure: the caller supplies the time in milliseconds.
 
 export const PAUSE_LIMIT_MS = 5000;
 const STROKE_LIMIT_MS = 2000; // a slower stroke is a pause, and says nothing about the key
 
-// code: the text is source code, with line breaks and indentation.
-export function createEngine(text, code = false) {
+const SLIP_LIMIT = 2; // wrong keys before a hidden word is shown
+
+// code: the text is source code, with line breaks and indentation. hidden: the words to
+// recall, from hide.js; without any, the whole text is visible.
+export function createEngine(text, code = false, hidden = []) {
   return {
     text,
     code,
-    pos: 0,
+    hidden,
+    hiddenAt: new Map(hidden.flatMap((word) => word.positions.map((i) => [i, word]))),
+    slips: new Map(), // wrong keys by hidden word
+    pos: code ? Math.max(text.search(/\S/), 0) : 0, // the first indentation is passed too
     correct: 0,
     errors: 0,
     wrong: false, // a wrong key was pressed at the current position
@@ -22,6 +28,21 @@ export function createEngine(text, code = false) {
 }
 
 export const isDone = (state) => state.pos >= state.text.length;
+
+const isShown = (state, word) => (state.slips.get(word) ?? 0) >= SLIP_LIMIT;
+
+// Whether the character at i must not be given away.
+export function isSecret(state, i) {
+  const word = state.hiddenAt.get(i);
+  return Boolean(word) && i >= state.pos && !isShown(state, word);
+}
+
+// How many hidden words were typed so far without being shown, and the shown ones.
+export const recallOf = (state) => ({
+  asked: state.hidden.length,
+  recalled: state.hidden.filter((word) => word.end <= state.pos && !isShown(state, word)).length,
+  missed: state.hidden.filter((word) => isShown(state, word)),
+});
 
 // Time since the first key, where each pause counts at most PAUSE_LIMIT_MS.
 export function activeTime(state, now) {
@@ -79,6 +100,8 @@ export function typeChar(state, char, now) {
       ...next, pos: following(state.text, state.pos), correct: state.correct + 1, wrong: false, strokes: addStroke(state, now),
     };
   }
+  const secret = state.hiddenAt.get(state.pos);
+  if (secret) next.slips = increment(state.slips, secret);
   if (state.wrong) return next; // one mistake, however many keys it takes to notice
   const word = (state.code ? nameAt : wordAt)(state.text, state.pos);
   return {
@@ -116,16 +139,18 @@ export function localDate(date) {
 }
 
 // The body of POST /api/sessions for a finished text. item is what was practised: a
-// library text, a pasted one without an id, a built-in passage or a weekly check.
-export function sessionResult({ id = '', title, kind = '', level = '' }, state, date, layout) {
+// library text, a pasted one without an id, a built-in passage or a weekly check. In a
+// recall stage the session holds what was forgotten, and nothing about the keys.
+export function sessionResult({ id = '', title, kind = '', level = '' }, state, date, layout, stage = 'full') {
   const { wpm, accuracy, seconds } = metrics(state, state.lastKeyAt);
-  return {
+  const { asked, recalled, missed } = recallOf(state);
+  const result = {
     date: localDate(date),
     title,
     textId: id,
     kind,
     level,
-    stage: 'full',
+    stage,
     layout,
     wpm: round1(wpm),
     accuracy: floor1(accuracy),
@@ -135,6 +160,9 @@ export function sessionResult({ id = '', title, kind = '', level = '' }, state, 
     keyStats: Object.fromEntries([...state.strokes].map(([key, { typed, ms, timed }]) => (
       [key, { typed, missed: state.keys.get(key) ?? 0, ms: Math.round(ms), timed }]))),
   };
+  if (stage === 'full') return result;
+  const words = missed.reduce((counts, { word }) => increment(counts, word), new Map());
+  return { ...result, asked, recalled, words: Object.fromEntries(words), keys: {}, keyStats: {} };
 }
 
 // How the character at index i is shown.

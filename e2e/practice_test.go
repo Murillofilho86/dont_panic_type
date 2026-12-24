@@ -23,6 +23,8 @@ type session struct {
 	Kind     string             `json:"kind,omitempty"`
 	Level    string             `json:"level,omitempty"`
 	Stage    string             `json:"stage,omitempty"`
+	Asked    int                `json:"asked,omitempty"`
+	Recalled int                `json:"recalled,omitempty"`
 	Layout   string             `json:"layout"`
 	WPM      float64            `json:"wpm"`
 	Accuracy float64            `json:"accuracy"`

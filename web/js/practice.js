@@ -1,8 +1,9 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
 import { watchCapsLock } from './caps-lock.js';
 import {
-  charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
+  charClass, createEngine, floor1, round1, formatTime, isDone, isSecret, keyLabel, metrics, recallOf, sessionResult, typeChar,
 } from './engine.js';
+import { hide, partWith } from './hide.js';
 import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
 import { initLayoutPicker } from './layout-picker.js';
@@ -12,7 +13,7 @@ import { preferenceCookie, readPreference } from './prefs.js';
 import { questionOf } from './review.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
-import { showWeak } from './weak-list.js';
+import { showLines, showWeak } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
 const HANDS_PREFERENCE = 'dpt-hands';
@@ -29,8 +30,12 @@ export function initPractice(api, availability, onSessionSaved) {
   const comment = byId('feedback-comment');
   let off = unavailableReason();
   let asking = null; // stops the clock of the comment being written
-  let practised = null; // the item being typed; the session says what it was
-  let text = '';
+  const stage = byId('stage');
+  const repeat = byId('repeat');
+  let item = null; // as it was loaded
+  let whole = ''; // all of its text, normalized
+  let practised = null; // the item, or a part of it; the session says what it was
+  let text = ''; // what is being typed
   let code = false; // the text is source code
   let spans = [];
   let state = null;
@@ -42,7 +47,8 @@ export function initPractice(api, availability, onSessionSaved) {
 
   // Shows on the keyboard and hands how to type the character at the cursor.
   function showNextKey() {
-    const next = state && !isDone(state) ? keysFor(layout, text[state.pos]) : null;
+    // A key that lights up would give a hidden character away.
+    const next = state && !isDone(state) && !isSecret(state, state.pos) ? keysFor(layout, text[state.pos]) : null;
     keyboard.setTarget(next);
     const hint = next?.dead && !noDeadKeys ? `${text[state.pos]} is a dead key: press the key, then Space.` : '';
     // Rewriting the same text would make screen readers repeat it.
@@ -77,6 +83,8 @@ export function initPractice(api, availability, onSessionSaved) {
     byId('metric-accuracy').textContent = `${floor1(accuracy)}%`;
     byId('metric-progress').textContent = `${Math.floor(progress)}%`;
     byId('metric-errors').textContent = state.errors;
+    const { asked, recalled } = recallOf(state);
+    byId('metric-recall').textContent = `${recalled} of ${asked}`;
   }
 
   function stopTimer() {
@@ -86,7 +94,10 @@ export function initPractice(api, availability, onSessionSaved) {
 
   const paint = (i) => {
     if (!spans[i]) return;
+    const secret = isSecret(state, i);
+    spans[i].textContent = secret ? '_' : text[i]; // hidden characters are not even in the page
     spans[i].className = charClass(state, i);
+    spans[i].classList.toggle('secret', secret);
     spans[i].classList.toggle('line-end', text[i] === '\n');
   };
 
@@ -104,6 +115,7 @@ export function initPractice(api, availability, onSessionSaved) {
     state = typeChar(state, char, performance.now());
     paint(previous);
     paint(state.pos);
+    state.hiddenAt.get(state.pos)?.positions.forEach(paint); // it may have to be shown now
     scrollToCursor();
     updateMetrics();
     showNextKey();
@@ -156,10 +168,15 @@ export function initPractice(api, availability, onSessionSaved) {
     updateCommentButton();
   });
 
-  function restart() {
+  // Shows a text from its beginning. hidden: the words to recall.
+  function begin(nextText, hidden) {
     stopTimer();
     typing.reset();
-    state = createEngine(text, code);
+    text = nextText;
+    state = createEngine(text, code, hidden);
+    spans = [...text].map(() => document.createElement('span'));
+    view.replaceChildren(...spans);
+    byId('practice-session').classList.toggle('recall', stage.value !== 'full');
     session = null;
     resetComment();
     field.disabled = false;
@@ -171,6 +188,12 @@ export function initPractice(api, availability, onSessionSaved) {
     spans.forEach((_, i) => paint(i));
     view.scrollTop = 0;
     updateMetrics();
+  }
+
+  // The whole text again, with other gaps.
+  function restart() {
+    practised = item;
+    begin(whole, hide(whole, stage.value));
   }
 
   function showSaveStatus(message, failed = false) {
@@ -194,7 +217,12 @@ export function initPractice(api, availability, onSessionSaved) {
 
   function finish() {
     stopTimer();
-    session = sessionResult(practised, state, new Date(), layout);
+    session = sessionResult(practised, state, new Date(), layout, stage.value);
+    const { asked, recalled, missed } = recallOf(state);
+    byId('result-recall').textContent = `${recalled} of ${asked}`;
+    showLines(byId('result-missed'), [...new Set(missed.map(({ word }) => word))]);
+    repeat.hidden = missed.length === 0;
+    repeat.textContent = `Repeat the ${code ? 'lines' : 'sentences'} with these words`;
     byId('result-wpm').textContent = Math.round(session.wpm);
     byId('result-accuracy').textContent = `${session.accuracy}%`;
     byId('result-time').textContent = formatTime(session.seconds);
@@ -220,6 +248,13 @@ export function initPractice(api, availability, onSessionSaved) {
     restart();
     field.focus();
   });
+  stage.addEventListener('change', restart);
+  repeat.addEventListener('click', () => {
+    const part = partWith(text, recallOf(state).missed, code);
+    practised = { ...item, id: '', title: `${item.title} (part)` };
+    begin(part.text, part.hidden);
+    field.focus();
+  });
   retry.addEventListener('click', () => {
     byId('result-heading').focus(); // the button disappears while saving
     save();
@@ -227,20 +262,17 @@ export function initPractice(api, availability, onSessionSaved) {
 
   return {
     // Prepares a text. Returns an error message, or '' on success.
-    load(item) {
-      const isCode = item.kind === 'code';
-      const normalized = isCode ? normalizeCode(item.body) : normalizeText(item.body);
+    load(next) {
+      const isCode = next.kind === 'code';
+      const normalized = isCode ? normalizeCode(next.body) : normalizeText(next.body);
       if (!normalized) return 'There is nothing to type in this text once unsupported characters are removed.';
-      practised = item;
-      text = normalized;
+      item = next;
+      whole = normalized;
       code = isCode;
       view.classList.toggle('code', code);
-      spans = [...text].map((char) => {
-        const span = document.createElement('span');
-        span.textContent = char;
-        return span;
-      });
-      view.replaceChildren(...spans);
+      stage.value = 'full'; // a text has to be known before it is recalled
+      stage.disabled = item.kind === 'check';
+      for (const option of stage.options) option.disabled = option.value !== 'full' && hide(whole, option.value).length === 0;
       byId('practice-title').textContent = item.title;
       byId('practice-title').title = item.title; // a long one is cut off
       const question = questionOf(item);

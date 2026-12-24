@@ -437,6 +437,7 @@ func TestWeeklyCheck(t *testing.T) {
 
 	b.click("#check-practice")
 	b.practising("Beginner: Weekly check")
+	b.check(`document.getElementById('stage').disabled`, "a check is always the full text")
 	b.check(`document.getElementById('restart').checkVisibility()`, "a check can be restarted before its end")
 	b.clock()
 	r := newRun(b.text("#practice-text"))

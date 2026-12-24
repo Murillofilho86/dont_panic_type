@@ -180,7 +180,8 @@ func TestBuildComparesLikeWithLike(t *testing.T) {
 		of("code", "beginner", "full", 60, "f"),
 		of("code", "", "full", 70, "g"), // pasted
 		of("drill", "beginner", "full", 200, "h"),
-		of("answer", "beginner", "question", 300, "i"),
+		of("answer", "beginner", "gaps", 300, "i"),
+		of("code", "", "letters", 300, "j"),
 	}
 	tests := []struct {
 		level     string
@@ -206,7 +207,7 @@ func TestBuildComparesLikeWithLike(t *testing.T) {
 		if tt.counted > 0 && (len(r.Daily) != 1 || r.Daily[0].Sessions != tt.counted || r.Daily[0].WPM != tt.avg) {
 			t.Errorf("%q: daily = %+v", tt.level, r.Daily)
 		}
-		if r.Sessions != 9 || r.Seconds != 540 {
+		if r.Sessions != 10 || r.Seconds != 600 {
 			t.Errorf("%q: %d sessions in %v s, want all of them", tt.level, r.Sessions, r.Seconds)
 		}
 	}
