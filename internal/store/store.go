@@ -15,8 +15,12 @@ import (
 	"time"
 )
 
-// ErrNotFound is returned when no text has the requested id.
-var ErrNotFound = errors.New("text not found")
+// ErrNotFound is returned when no text has the requested id, and ErrNoSession when
+// no session matches.
+var (
+	ErrNotFound  = errors.New("text not found")
+	ErrNoSession = errors.New("session not found")
+)
 
 // Text is a practice text saved in the library.
 type Text struct {
@@ -28,6 +32,7 @@ type Text struct {
 	Input   string `json:"input,omitempty"`   // topic or question of a generated text
 	Context string `json:"context,omitempty"` // what a generated text is for, if given
 	Created string `json:"created,omitempty"` // RFC3339; empty on texts older than this field
+	Points  string `json:"points,omitempty"`  // key points to say, one per line
 	CameUp  bool   `json:"cameUp,omitempty"`  // the interview asked about it
 	Plan    Plan   `json:"plan,omitzero"`
 }
@@ -50,8 +55,10 @@ type Session struct {
 	Kind     string             `json:"kind,omitempty"`   // that of the text, "builtin" or "check"
 	Level    string             `json:"level,omitempty"`
 	Stage    string             `json:"stage,omitempty"`    // how much of the text was visible; empty means "full"
-	Asked    int                `json:"asked,omitempty"`    // hidden words, in a recall stage
-	Recalled int                `json:"recalled,omitempty"` // those typed without being shown
+	Asked    int                `json:"asked,omitempty"`    // hidden words, or key points, to recall
+	Recalled int                `json:"recalled,omitempty"` // those recalled
+	Spoken   int                `json:"spoken,omitempty"`   // seconds the answer was then said aloud
+	Natural  int                `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
 	Layout   string             `json:"layout"`
 	WPM      float64            `json:"wpm"`
 	Accuracy float64            `json:"accuracy"`
@@ -156,10 +163,13 @@ func (s *Store) AddText(t Text) (Text, error) {
 
 // UpdateText replaces the title and body of a text and returns it as stored. kind
 // says whether a text of the user is prose or code. It is ignored if empty, and on
-// generated texts, which are the ones with a level.
-func (s *Store) UpdateText(id, title, body, kind string) (Text, error) {
+// generated texts, which are the ones with a level. Nil points keep those saved.
+func (s *Store) UpdateText(id, title, body, kind string, points *string) (Text, error) {
 	return s.EditText(id, func(t *Text) {
 		t.Title, t.Body = title, body
+		if points != nil {
+			t.Points = *points
+		}
 		if kind != "" && t.Level == "" {
 			t.Kind = kind
 		}
@@ -190,6 +200,20 @@ func (s *Store) DeleteText(id string) error {
 		}
 		d.Texts = slices.Delete(d.Texts, i, i+1)
 		return nil
+	})
+}
+
+// Speak records that the answer of a session was said aloud: for how long, and how
+// natural it sounded, or 0 if not rated. A session is known by its date and text.
+func (s *Store) Speak(date, textID string, seconds, natural int) error {
+	return s.update(func(d *Data) error {
+		for i := len(d.Sessions) - 1; i >= 0; i-- {
+			if d.Sessions[i].Date == date && d.Sessions[i].TextID == textID {
+				d.Sessions[i].Spoken, d.Sessions[i].Natural = seconds, natural
+				return nil
+			}
+		}
+		return ErrNoSession
 	})
 }
 

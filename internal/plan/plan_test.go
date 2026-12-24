@@ -152,6 +152,8 @@ func TestToday(t *testing.T) {
 	want := Report{Date: iso(0),
 		Due:   []Item{item("late", "letters", iso(-3), 3), item("new", "full", iso(0), 0)},
 		Later: []Item{item("soon", "gaps", iso(1), 0), item("done", "letters", iso(4), 0)},
+		// "done" passed every stage that a text without key points has.
+		AddPoints: []Item{item("done", "letters", "", 0)},
 	}
 	if !reflect.DeepEqual(r, want) {
 		t.Errorf("without a date = %+v, want %+v", r, want)
@@ -166,10 +168,42 @@ func TestToday(t *testing.T) {
 	}
 
 	d.InterviewDate = iso(-2)
-	if r = Today(d, now); *r.DaysLeft != -2 || len(r.Due) != 0 || len(r.Later) != 4 || r.Later[0].Next != "" {
+	if r = Today(d, now); *r.DaysLeft != -2 || len(r.Due) != 0 || len(r.Later) != 4 || r.Later[0].Next != "" || len(r.AddPoints) != 0 {
 		t.Errorf("afterwards = %+v", r)
 	}
-	if r = Today(&store.Data{}, now); r.Due == nil || r.Later == nil || r.DaysLeft != nil {
+	if r = Today(&store.Data{}, now); r.Due == nil || r.Later == nil || r.AddPoints == nil || r.DaysLeft != nil {
 		t.Errorf("empty = %+v", r)
 	}
+}
+
+// A text with key points climbs two stages more.
+func TestKeyPoints(t *testing.T) {
+	d := &store.Data{Texts: []store.Text{{ID: "a", Kind: "answer", Plan: store.Plan{On: true, Passed: 3, Last: iso(0)}}}}
+	session := func(n int, stage string, asked, recalled int) string {
+		return Apply(d, store.Session{TextID: "a", Date: iso(n) + "T10:00:00Z", Stage: stage, Asked: asked, Recalled: recalled})
+	}
+	want := func(review string, got string, passed int, stage string) {
+		t.Helper()
+		r := Today(d, day(100))
+		if got != review || d.Texts[0].Plan.Passed != passed || r.Due[0].Stage != stage {
+			t.Errorf("%q passed %d, next %s; want %q %d %s", got, d.Texts[0].Plan.Passed, r.Due[0].Stage, review, passed, stage)
+		}
+	}
+	want("", "", 3, "letters")
+	d.Texts[0].Points = "One\nTwo\nThree\nFour\nFive"
+	want("", "", 3, "points")
+	if r := Today(d, day(100)); len(r.AddPoints) != 0 {
+		t.Errorf("it has points: %+v", r.AddPoints)
+	}
+	want("failed", session(4, "points", 5, 3), 3, "points")
+	want("passed", session(5, "points", 5, 4), 4, "question")
+	want("passed", session(12, "question", 5, 5), 5, "question")
+	want("passed", session(26, "question", 5, 4), 5, "question") // it stays there
+
+	// Without its points it practises first letters again, and forgets nothing.
+	points := d.Texts[0].Points
+	d.Texts[0].Points = ""
+	want("passed", session(60, "letters", 9, 9), 5, "letters")
+	d.Texts[0].Points = points
+	want("", "", 5, "question")
 }

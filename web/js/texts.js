@@ -25,11 +25,17 @@ export function initTexts(api, availability, { startPractice, startReview }) {
   let savedCv = null; // unknown until loaded
   let loaded = false;
   let lastPassage = '';
-  let report = { due: [], later: [], daysLeft: null }; // the plan, as last read
+  let report = { due: [], later: [], addPoints: [], daysLeft: null }; // the plan, as last read
 
   const today = initToday(api, {
     startReview,
     startPractice,
+    addPoints({ id }) {
+      const text = texts.find((other) => other.id === id);
+      if (!text) return 'This text is no longer in the library.';
+      if (review.open(text)) review.focusPoints();
+      return '';
+    },
     onChange: refreshPlan,
     onText(saved) {
       texts = upsert(texts, saved);
@@ -38,6 +44,7 @@ export function initTexts(api, availability, { startPractice, startReview }) {
   });
 
   const review = initReview(api, {
+    availability,
     startPractice,
     onSaved(saved) {
       texts = upsert(texts, saved);

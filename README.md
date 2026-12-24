@@ -82,8 +82,10 @@ Each generation is one request to the LLM provider, without tools, and is stoppe
 
 - **Interview answers and suggested questions send your résumé to the LLM provider** you [chose](#choosing-the-llm). The Interview panel names who receives it. Remove your phone, address and ID numbers from it. How long requests are kept depends on the terms of that provider.
 - OpenRouter passes each request on to a company that runs the model, and some of them keep prompts or train on them. The [privacy settings](https://openrouter.ai/settings/privacy) of your account say whether that is allowed, separately for free and paid models. Check them before you send a résumé to a free model.
-- Every request except the instructor comment also sends the context, if you write one.
+- **Suggest key points sends the text** in Review, which may be an answer made from your résumé, to the LLM provider. It sends nothing else, and only when you click it. You can also write the points yourself.
+- Every other request, except the instructor comment, also sends the context, if you write one.
 - Free and topic passages send the level and the topic. Code practice sends the level and the programming language. A drill sends the level, the keys you miss most with a percentage, and the words with most errors, never the text. The instructor comment sends typing metrics, including the keys and words with most errors, never the résumé or the text.
+- What you type in your own words, in the Key points and Question only stages, is not saved or sent anywhere. Nothing is recorded when you say an answer aloud.
 - The app does not write the résumé or generated text to any log.
 - If `LLM_BASE_URL` or, for Claude, `ANTHROPIC_BASE_URL` is set, requests and credentials go to that address instead.
 - With `claude-opus-5-5`, `claude-opus-5`, `claude-sonnet-5-5`, `claude-fable-5-1` and `claude-fable-5-2`, a request that the model refuses may be retried by the API on another Claude model.

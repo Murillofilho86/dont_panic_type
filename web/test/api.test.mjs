@@ -85,6 +85,18 @@ test('getStats reads the summary of the sessions', async () => {
   assert.equal(calls[1].path, '/api/stats?level=code');
 });
 
+test('key points and the time said aloud are sent', async () => {
+  const { api, calls } = fakeApi(200, {});
+  await api.saveText('T', 'B', 'own', 'One');
+  await api.updateText('a', 'T', 'B', 'own', '');
+  await api.saveSpoken({ date: 'd', textId: 'a', spoken: 75, natural: 0 });
+  assert.deepEqual(calls.map(({ path, method, body }) => [method, path, JSON.parse(body)]), [
+    ['POST', '/api/texts', { title: 'T', kind: 'own', body: 'B', points: 'One' }],
+    ['PUT', '/api/texts/a', { title: 'T', body: 'B', kind: 'own', points: '' }],
+    ['PUT', '/api/sessions/spoken', { date: 'd', textId: 'a', spoken: 75, natural: 0 }],
+  ]);
+});
+
 test('the plan is read and changed', async () => {
   const { api, calls } = fakeApi(200, {});
   await api.getToday();

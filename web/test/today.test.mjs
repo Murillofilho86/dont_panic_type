@@ -46,7 +46,9 @@ test('planned texts are described', () => {
   assert.equal(reviewText('passed', 'a', report), 'Review passed. It is due again today.');
   assert.equal(reviewText('passed', 'b', report), 'Review passed. It returns on Dec 26.');
   assert.equal(reviewText('passed', 'c', report), 'Review passed. That was its last review.');
-  assert.equal(reviewText('failed', 'b', report), 'Not passed: a review needs 80% of the hidden words. It returns on Dec 26.');
+  assert.equal(reviewText('failed', 'b', report, 'gaps'), 'Not passed: a review needs 80% of the hidden words. It returns on Dec 26.');
+  assert.equal(reviewText('failed', 'b', report, 'question'), 'Not passed: a review needs 80% of the key points. It returns on Dec 26.');
+  assert.equal(itemDetails({ stage: 'question', late: 0 }), 'Question only');
 });
 
 test('a weekly check is due for the levels checked before', () => {

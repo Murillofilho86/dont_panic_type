@@ -1,5 +1,6 @@
 // Numbers and geometry of the Progress screen (SPEC 4.5). Pure: no DOM.
 import { formatTime, keyLabel, round1 } from './engine.js';
+import { isFree } from './free.js';
 import { LAYOUT_NAMES } from './layouts.js';
 import { LEVELS } from './passages.js';
 
@@ -67,10 +68,15 @@ export function trendText(trend) {
     + `${signed(trend.accuracy)} accuracy points.`;
 }
 
-export const STAGES = { full: 'Full text', gaps: 'Gaps', letters: 'First letters' };
+export const STAGES = {
+  full: 'Full text', gaps: 'Gaps', letters: 'First letters', points: 'Key points', question: 'Question only',
+};
 
-const stageText = ({ stage, asked, recalled = 0 }) => (
-  (STAGES[stage || 'full'] ?? stage) + (asked ? `: ${recalled} of ${asked} words` : ''));
+function stageText({ stage, asked, recalled = 0, spoken, natural }) {
+  const recall = asked ? `: ${recalled} of ${asked} ${isFree(stage) ? 'points' : 'words'}` : '';
+  const aloud = spoken ? ` · said aloud ${formatTime(spoken)}${natural ? `, natural ${natural}/5` : ''}` : '';
+  return (STAGES[stage || 'full'] ?? stage) + recall + aloud;
+}
 
 // The cells of one row of the session table. Speed means nothing while remembering.
 export const sessionRow = (s) => [

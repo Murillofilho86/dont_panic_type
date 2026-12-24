@@ -14,8 +14,19 @@ import (
 
 const dateLayout = "2006-01-02"
 
-// Stages are the stages that a planned text climbs, in order.
-var Stages = []string{"full", "gaps", "letters"}
+// Stages are the stages that a planned text climbs, in order. The last two ask for
+// its key points, so a text without them has only the first three.
+var Stages = []string{"full", "gaps", "letters", "points", "question"}
+
+const stagesWithoutPoints = 3
+
+// count is how many stages a text has.
+func count(t store.Text) int {
+	if t.Points == "" {
+		return stagesWithoutPoints
+	}
+	return len(Stages)
+}
 
 // gaps are the days a text stays away after passing its first, second, ... stage.
 var gaps = []int{1, 2, 4, 7, 14}
@@ -38,8 +49,8 @@ func Day(t time.Time) time.Time {
 // between is the number of days from one day to another.
 func between(from, to time.Time) int { return int(to.Sub(from).Hours()) / 24 }
 
-// Stage is the stage that is practised next.
-func Stage(p store.Plan) string { return Stages[min(max(p.Passed, 0), len(Stages)-1)] }
+// Stage is the stage that is practised next. stages is how many the text has.
+func Stage(p store.Plan, stages int) string { return Stages[min(max(p.Passed, 0), stages-1)] }
 
 // Next returns the day on which a text is due, which is today if it was never
 // reviewed. ok is false if nothing is scheduled: the text ended its plan, or the
@@ -79,8 +90,9 @@ func Next(p store.Plan, stages int, interview, today time.Time) (due time.Time, 
 
 // Review is the plan after a review on day.
 func Review(p store.Plan, stages int, passed bool, day time.Time) store.Plan {
-	if passed {
-		p.Passed = min(p.Passed+1, stages)
+	// A text may have lost its key points: what it passed is kept.
+	if passed && p.Passed < stages {
+		p.Passed++
 	}
 	p.Retry = !passed
 	p.Last = day.Format(dateLayout)
@@ -96,14 +108,16 @@ func Apply(d *store.Data, s store.Session) string {
 	if i < 0 || !d.Texts[i].Plan.On || err != nil {
 		return ""
 	}
-	p, day := d.Texts[i].Plan, Day(at)
-	due, ok := Next(p, len(Stages), Date(d.InterviewDate), day)
-	if !ok || due.After(day) || cmp.Or(s.Stage, "full") != Stage(p) {
+	p, day, stages := d.Texts[i].Plan, Day(at), count(d.Texts[i])
+	stage := Stage(p, stages)
+	due, ok := Next(p, stages, Date(d.InterviewDate), day)
+	if !ok || due.After(day) || cmp.Or(s.Stage, "full") != stage {
 		return ""
 	}
-	// A full text passes by being typed to the end; a recall stage needs 80%.
-	passed := Stage(p) == "full" || s.Recalled*5 >= s.Asked*4
-	d.Texts[i].Plan = Review(p, len(Stages), passed, day)
+	// A full text passes by being typed to the end; a recall stage needs 80% of the
+	// hidden words, or of the key points.
+	passed := stage == "full" || s.Recalled*5 >= s.Asked*4
+	d.Texts[i].Plan = Review(p, stages, passed, day)
 	if passed {
 		return "passed"
 	}
@@ -126,12 +140,13 @@ type Report struct {
 	DaysLeft  *int   `json:"daysLeft"`  // null without a date; negative once it has passed
 	Due       []Item `json:"due"`       // the latest first
 	Later     []Item `json:"later"`     // the soonest first; the unscheduled last
+	AddPoints []Item `json:"addPoints"` // those that need key points to go further
 }
 
 // Today lists the planned texts: those due now, and the rest.
 func Today(d *store.Data, now time.Time) Report {
 	today, interview := Day(now), Date(d.InterviewDate)
-	r := Report{Date: today.Format(dateLayout), Due: []Item{}, Later: []Item{}}
+	r := Report{Date: today.Format(dateLayout), Due: []Item{}, Later: []Item{}, AddPoints: []Item{}}
 	if !interview.IsZero() {
 		r.Interview = d.InterviewDate
 		left := between(today, interview)
@@ -141,8 +156,13 @@ func Today(d *store.Data, now time.Time) Report {
 		if !t.Plan.On {
 			continue
 		}
-		item := Item{ID: t.ID, Title: t.Title, Stage: Stage(t.Plan)}
-		due, ok := Next(t.Plan, len(Stages), interview, today)
+		stages := count(t)
+		item := Item{ID: t.ID, Title: t.Title, Stage: Stage(t.Plan, stages)}
+		ahead := interview.IsZero() || !today.After(interview)
+		if ahead && t.Kind != "code" && stages == stagesWithoutPoints && t.Plan.Passed >= stages {
+			r.AddPoints = append(r.AddPoints, item)
+		}
+		due, ok := Next(t.Plan, stages, interview, today)
 		if ok {
 			item.Next = due.Format(dateLayout)
 		}

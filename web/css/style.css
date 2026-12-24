@@ -266,6 +266,28 @@ body[data-page="practice"] .nav { flex-basis: 100%; margin-top: 0; padding: 0; }
 body[data-page="practice"] main { padding-block: 8px; }
 
 .recall .typing-only, #practice-session:not(.recall) .recall-only { display: none; }
+/* A stage typed freely has a clock instead of the typing numbers and the keyboard. */
+#practice-session:not(.free) .free-only, .free .toolbar .metrics > div:not(.free-only),
+.free .keys-only, .free .below-text { display: none; }
+#free label { display: block; margin-top: 12px; }
+#free textarea { width: 100%; }
+#free-points { margin: 0; color: var(--gold-ink); }
+#free-done, #compare-save { display: block; margin: 12px auto 0; }
+.compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 12px; }
+@media (max-width: 899px) {
+  .compare { grid-template-columns: minmax(0, 1fr); }
+}
+.compare fieldset { min-width: 0; }
+.compare h3, .compare legend { margin: 0; color: var(--bright-foreground); font-size: 1rem; font-weight: 700; }
+.compare .check { margin-top: 12px; overflow-wrap: anywhere; }
+.compare .check input { flex: none; }
+.speak { margin-top: 20px; text-align: center; }
+.speak p { margin: 8px 0 0; }
+.speak-clock { color: var(--gold-ink); font: 1.7rem/1.25 var(--font-display); }
+.speak button { margin-top: 8px; }
+.speak fieldset { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 12px; }
+.speak legend { margin: 0 auto 8px; }
+.concealed { visibility: hidden; }
 #practice-title { overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; }
 .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 24px; margin-bottom: 6px; }
 .settings { display: flex; align-items: center; gap: 10px; }

@@ -6,9 +6,10 @@ import { checksDue, countdown, dateNote, itemDetails, nothingDue } from './today
 
 const byId = (id) => document.getElementById(id);
 
-// startReview(item) and startPractice(item) return an error message or ''. onChange
-// is called after the date is saved, and onText with a text that was changed here.
-export function initToday(api, { startReview, startPractice, onChange, onText }) {
+// startReview(item), startPractice(item) and addPoints(item) return an error message
+// or ''. onChange is called after the date is saved, and onText with a text that was
+// changed here.
+export function initToday(api, { startReview, startPractice, addPoints, onChange, onText }) {
   const status = byId('today-status');
   const date = byId('interview-date');
   const dateStatus = byId('interview-date-status');
@@ -19,7 +20,7 @@ export function initToday(api, { startReview, startPractice, onChange, onText })
     showStatus(status, problem, Boolean(problem));
   }
 
-  function row(title, details, action) {
+  function row(title, details, action, [name, label] = ['Start', `Start ${title}`]) {
     const item = document.createElement('li');
     const info = document.createElement('div');
     info.className = 'library-text';
@@ -31,8 +32,8 @@ export function initToday(api, { startReview, startPractice, onChange, onText })
     info.append(heading, about);
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Start';
-    button.setAttribute('aria-label', `Start ${title}`);
+    button.textContent = name;
+    button.setAttribute('aria-label', label);
     button.addEventListener('click', () => start(action));
     item.append(info, button);
     return item;
@@ -72,6 +73,9 @@ export function initToday(api, { startReview, startPractice, onChange, onText })
       ...checks.map((level) => row(`${LEVELS[level]}: Weekly check`, 'Once a week', () => (
         startPractice({ ...checkItem(level), fromToday: true })))),
     );
+    byId('today-points').replaceChildren(...report.addPoints.map((item) => (
+      row(item.title, 'Passed three stages. Key points lead to two more.', () => addPoints(item),
+        ['Add key points', `Add key points to ${item.title}`]))));
     const asked = passed ? texts.filter((text) => text.kind === 'answer' || text.plan?.on) : [];
     byId('came-up').hidden = asked.length === 0;
     byId('came-up-list').replaceChildren(...asked.map(cameUpBox));

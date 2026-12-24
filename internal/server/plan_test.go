@@ -103,3 +103,50 @@ func TestPlanAPI(t *testing.T) {
 		t.Errorf("remove the date: %d", w.Code)
 	}
 }
+
+func TestKeyPointsAPI(t *testing.T) {
+	h, st, _ := newHandler(t)
+	if w := do(h, "POST", "/api/texts", `{"title":"T","body":"B","points":" - Led the team \n\n2. Shipped "}`); w.Code != 201 {
+		t.Fatalf("post: %d %s", w.Code, w.Body)
+	}
+	text := data(t, st).Texts[0]
+	if text.Points != "Led the team\nShipped" {
+		t.Errorf("points = %q", text.Points)
+	}
+	put := func(fields string, code int, want string) {
+		t.Helper()
+		w := do(h, "PUT", "/api/texts/"+text.ID, `{"title":"T","body":"B"`+fields+`}`)
+		if got := data(t, st).Texts[0].Points; w.Code != code || got != want {
+			t.Errorf("%s: %d %q, want %d %q", fields, w.Code, got, code, want)
+		}
+	}
+	long := `,"points":"` + strings.Repeat("a", 4001) + `"`
+	put("", 200, "Led the team\nShipped") // not sent: kept
+	put(`,"points":"One\n"`, 200, "One")
+	put(long, 400, "One")
+	put(`,"points":""`, 200, "")
+	if w := do(h, "POST", "/api/texts", `{"title":"T","body":"B"`+long+`}`); w.Code != 400 {
+		t.Errorf("long points: %d", w.Code)
+	}
+
+	const date = "2026-12-24T10:00:00-03:00"
+	if w := do(h, "POST", "/api/sessions", `{"date":"`+date+`","textId":"a","stage":"points","asked":3,"recalled":3}`); w.Code != 201 {
+		t.Fatalf("session: %d", w.Code)
+	}
+	speak := func(body string, code int) {
+		t.Helper()
+		if w := do(h, "PUT", "/api/sessions/spoken", body); w.Code != code {
+			t.Errorf("%s: %d %s, want %d", body, w.Code, w.Body, code)
+		}
+	}
+	session := `"date":"` + date + `","textId":"a"`
+	speak(`{`+session+`,"spoken":75}`, 204)
+	speak(`{`+session+`,"spoken":80,"natural":4}`, 204)
+	for _, bad := range []string{`"spoken":0`, `"spoken":3601`, `"spoken":60,"natural":6`, `"spoken":60,"natural":-1`, `"spoken":"60"`} {
+		speak(`{`+session+`,`+bad+`}`, 400)
+	}
+	speak(`{"date":"`+date+`","textId":"other","spoken":60}`, 404)
+	if s := data(t, st).Sessions[0]; s.Spoken != 80 || s.Natural != 4 || s.Recalled != 3 {
+		t.Errorf("session = %+v", s)
+	}
+}

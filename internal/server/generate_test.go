@@ -173,6 +173,9 @@ func TestGenerateNotSaved(t *testing.T) {
 	}{
 		{"questions", `{"kind":"questions","input":"SRE"}`, "1. Why Go?\n\n 2) Why us?\n- Why now?\n* Why?\n3 years: what changed?",
 			"Why Go?\nWhy us?\nWhy now?\nWhy?\n3 years: what changed?", "MY-RESUME", ""},
+		{"points", `{"kind":"points","input":"I led the team.","context":"HR interview"}`, "- Led the team\n\n2. Shipped on time",
+			"Led the team\nShipped on time", "<text>\nI led the team.\n</text>", "HR interview"},
+		{"points never get the résumé", `{"kind":"points","input":"I led."}`, "Led", "Led", "Use only what the text says", "MY-RESUME"},
 		{"questions without role", `{"kind":"questions"}`, "Q?", "Q?", "best fits", "<context>"},
 		{"questions with a context", `{"kind":"questions","context":"HR interview"}`, "Q?", "Q?", "<context>\nHR interview\n</context>", ""},
 		{"feedback ignores a context", `{"kind":"feedback","input":"{}","context":"HR interview"}`, "Ok.", "Ok.", "typing instructor", "HR interview"},
@@ -240,6 +243,7 @@ func TestGenerateRejects(t *testing.T) {
 		{"topic without input", "cv", `{"kind":"topic","level":"beginner","input":"  "}`},
 		{"code without a language", "cv", `{"kind":"code","level":"beginner","input":" "}`},
 		{"answer without input", "cv", `{"kind":"answer","level":"beginner"}`},
+		{"points without a text", "cv", `{"kind":"points","input":" "}`},
 		{"input too long", "cv", `{"kind":"topic","level":"beginner","input":"` + strings.Repeat("a", 4001) + `"}`},
 		{"context too long", "cv", `{"kind":"level","level":"beginner","context":"` + strings.Repeat("a", 4001) + `"}`},
 		{"answer without résumé", "", `{"kind":"answer","level":"beginner","input":"Why?"}`},

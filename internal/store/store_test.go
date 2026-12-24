@@ -218,7 +218,7 @@ func TestUpdateText(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := s.UpdateText(tt.id, "T2", "B2", "own")
+			got, err := s.UpdateText(tt.id, "T2", "B2", "own", nil)
 			if !errors.Is(err, tt.err) || (err == nil && got != want) {
 				t.Fatalf("UpdateText() = %#v, %v", got, err)
 			}
@@ -240,7 +240,7 @@ func TestTextCreated(t *testing.T) {
 	if err != nil || time.Since(at).Abs() > time.Minute {
 		t.Errorf("created = %q, want the present: %v", saved.Created, err)
 	}
-	edited, err := s.UpdateText(saved.ID, "T2", "B2", "")
+	edited, err := s.UpdateText(saved.ID, "T2", "B2", "", nil)
 	if err != nil || edited.Created != saved.Created {
 		t.Errorf("an edit changed the date from %q to %q: %v", saved.Created, edited.Created, err)
 	}
@@ -254,7 +254,7 @@ func TestUpdateTextKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, step := range []struct{ kind, want string }{{"code", "code"}, {"", "code"}, {"own", "own"}} {
-		if got, err := s.UpdateText(saved.ID, "T", "B", step.kind); err != nil || got.Kind != step.want {
+		if got, err := s.UpdateText(saved.ID, "T", "B", step.kind, nil); err != nil || got.Kind != step.want {
 			t.Errorf("kind %q: got %q, %v; want %q", step.kind, got.Kind, err, step.want)
 		}
 	}

@@ -48,7 +48,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 8 epic
 | E2. Fair key statistics | Find the keys that are really weak or slow | E1, ADR-2, ADR-3, ADR-4 | M | Done |
 | E3. Recall stages | Make the user remember the answer instead of copying it | E1, ADR-5 | L | Done |
 | E4. Interview plan | Bring each answer back on the right day until the interview | E3, ADR-6, ADR-7 | L | Done |
-| E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | To do |
+| E5. In your own words | Go from the exact text to the points, typed freely and then said aloud | E4 | M | Done |
 | E6. Drill without an LLM | Train the weakest keys offline and show whether it worked | E2, E4 | M | To do |
 | E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | To do |
 
@@ -371,25 +371,25 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Description:** An interview answer should not sound recited. Two last stages drop the exact text. Key points shows the question and three to five points. Question only shows just the question. The user types freely, compares the result with the saved answer and ticks the points that were covered.
 
 #### E5.1 Key points `backend` `frontend`
-- [ ] Review has a field "Key points, one per line". It is saved in the text as `points`, one string with line breaks (ADR-1), and counts as an edit in `isDirty` and `savePlan`.
-- [ ] With an LLM, "Suggest key points" fills the field with three to five lines for the user to edit. It is a new kind, `points`, cleaned like `questions`. Nothing is saved until the user saves.
-- [ ] The prompt allows only what the text says, and treats the text as data (SPEC 2.8).
-- [ ] If the answer tells a story, the points follow situation, task, action and result.
-- [ ] The screen and the privacy section of README say that this sends the answer to the LLM provider.
+- [x] Review has a field "Key points, one per line". It is saved in the text as `points`, one string with line breaks (ADR-1), and counts as an edit in `isDirty` and `savePlan`.
+- [x] With an LLM, "Suggest key points" fills the field with three to five lines for the user to edit. It is a new kind, `points`, cleaned like `questions`. Nothing is saved until the user saves.
+- [x] The prompt allows only what the text says, and treats the text as data (SPEC 2.8).
+- [x] If the answer tells a story, the points follow situation, task, action and result.
+- [x] The screen and the privacy section of README say that this sends the answer to the LLM provider.
 
 #### E5.2 Type freely `frontend`
-- [ ] Both stages use a plain text field with a timer: no locked cursor, no virtual keyboard, no pasting.
-- [ ] "Done" shows what was typed, the saved answer and the points side by side. The user ticks the points covered.
-- [ ] The session saves the points as `asked` and `recalled`. What was typed is not saved, sent or logged.
+- [x] Both stages use a plain text field with a timer: no locked cursor, no virtual keyboard, no pasting.
+- [x] "Done" shows what was typed, the saved answer and the points side by side. The user ticks the points covered.
+- [x] The session saves the points as `asked` and `recalled`. What was typed is not saved, sent or logged.
 
 #### E5.3 Two more stages in the plan `backend`
-- [ ] A text with key points has five stages, and one without has three. Today suggests adding key points to a text that has passed three.
-- [ ] The five-stage rows of ADR-6 pass as tests.
+- [x] A text with key points has five stages, and one without has three. Today suggests adding key points to a text that has passed three.
+- [x] The five-stage rows of ADR-6 pass as tests.
 
 #### E5.4 Say it aloud `frontend`
-- [ ] After a pass, the result offers a timer: "Now say it out loud", with 60 to 120 seconds as a guide. The time is saved as `spoken`.
-- [ ] Afterwards the user can rate how natural it sounded, from 1 to 5.
-- [ ] No microphone and no recording.
+- [x] After a pass, the result offers a timer: "Now say it out loud", with 60 to 120 seconds as a guide. The time is saved as `spoken`.
+- [x] Afterwards the user can rate how natural it sounded, from 1 to 5.
+- [x] No microphone and no recording.
 
 **Touches:** `internal/llm/prompts.go`, `internal/server/generate.go`, `internal/server/server.go` (`putText`), `internal/store/store.go` (`UpdateText`), `internal/plan`, `web/js/review.js`, `web/js/review-panel.js`, `web/js/practice.js`, `web/index.html`, `README.md`.
 

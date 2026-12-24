@@ -165,6 +165,15 @@ export function sessionResult({ id = '', title, kind = '', level = '' }, state, 
   return { ...result, asked, recalled, words: Object.fromEntries(words), keys: {}, keyStats: {} };
 }
 
+// The body of POST /api/sessions after a stage typed freely. It holds numbers only:
+// what was typed stays in the page.
+export function freeResult({ id = '', title, kind = '', level = '' }, { asked, recalled, seconds }, date, layout, stage) {
+  return {
+    date: localDate(date), title, textId: id, kind, level, stage, layout,
+    wpm: 0, accuracy: 0, seconds: round1(seconds), asked, recalled, keys: {}, words: {}, keyStats: {},
+  };
+}
+
 // How the character at index i is shown.
 export function charClass(state, i) {
   if (i < state.pos) return state.missed.has(i) ? 'corrected' : 'correct';

@@ -78,6 +78,13 @@ func TestScreenshots(t *testing.T) {
 	f.answer(text(answer))
 	b.click("#answer-generate")
 	b.status("interview-status", "Saved to the library and opened in Review.")
+	b.eval(`(document.getElementById('points-recipient').textContent = 'Anthropic', true)`, nil)
+	f.answer(text("Check the metrics for the start\nFollow one slow request in the logs\nFound a query without an index\n" +
+		"Added it: two seconds to ninety milliseconds\nWrote an alert for the team"))
+	b.click("#points-suggest")
+	b.status("points-status", "Edit the key points, then save.")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Changes saved.")
 	shoot("texts", "#page-texts .columns")
 	shoot("library", `section[aria-labelledby="library-heading"]`)
 
@@ -115,6 +122,21 @@ func TestScreenshots(t *testing.T) {
 	b.click("#feedback-generate")
 	b.wait(`document.getElementById('feedback-comment').textContent !== ''`)
 	shoot("result", "#result")
+
+	// In your own words: what was typed, beside the answer and the points.
+	size(1200, 900)
+	b.choose("stage", "points")
+	b.wait(`!document.getElementById('free').hidden`)
+	b.eval(`(document.getElementById('free-input').focus(), true)`, nil)
+	b.typeText("I start with the metrics, to know when it began. Then I follow one slow request in the logs. " +
+		"Once the cause was a query with no index, and adding it took us from two seconds to ninety milliseconds.")
+	b.click("#free-done")
+	for _, i := range []int{1, 2, 3, 4} {
+		b.click(fmt.Sprintf("#compare-points label:nth-child(%d) input", i))
+	}
+	b.eval(`(document.activeElement.blur(), true)`, nil)
+	shoot("compare", "#compare")
+	size(1366, 650)
 
 	// Code, with the cursor at the end of a line.
 	b.click(`a[data-page="texts"]`)

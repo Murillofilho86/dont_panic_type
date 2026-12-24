@@ -4,7 +4,7 @@ import { kindLabel, preview } from './logic.js';
 import { LEVELS } from './passages.js';
 import { formatDate } from './progress.js';
 
-export const newEntry = () => ({ id: '', kind: 'own', level: '', title: '', body: '' });
+export const newEntry = () => ({ id: '', kind: 'own', level: '', title: '', body: '', points: '' });
 
 const lineFeeds = (text) => text.replace(/\r\n?/g, '\n');
 
@@ -15,15 +15,17 @@ export const entryOf = (text) => ({
   kind: text.kind || 'own',
   title: lineFeeds(text.title).replaceAll('\n', ''),
   body: lineFeeds(text.body),
+  points: lineFeeds(text.points ?? ''),
 });
 
 // Only a text of the user can switch between prose and code. Generated ones have a level.
 export const isOwn = (entry) => !entry.level;
 
-// draft is what the fields hold: title, body and kind. The kind alone does not make
-// a new text worth keeping.
-export const isDirty = (entry, { title, body, kind }) => (
-  title !== entry.title || body !== entry.body || Boolean(entry.id && kind !== entry.kind));
+// draft is what the fields hold: title, body, kind and key points. The kind alone does
+// not make a new text worth keeping.
+export const isDirty = (entry, { title, body, kind, points = '' }) => (
+  title !== entry.title || body !== entry.body || points !== (entry.points ?? '')
+  || Boolean(entry.id && kind !== entry.kind));
 
 // The body as it is saved. The first line of code keeps its indentation.
 export const tidyBody = ({ kind, body }) => (kind === 'code' ? body.replace(/^\s*\n/, '').trimEnd() : body.trim());

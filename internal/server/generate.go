@@ -55,7 +55,8 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if in.Kind != "feedback" { // the instructor gets the metrics only
+	// The instructor gets the metrics only, and key points come from the text alone.
+	if in.Kind != "feedback" && in.Kind != "points" {
 		prompt = prompt.WithContext(in.Context)
 	}
 
@@ -76,8 +77,8 @@ func (a *api) generate(w http.ResponseWriter, r *http.Request) {
 		text = codeOnly(text)
 	}
 	switch in.Kind {
-	case "questions":
-		writeJSON(w, http.StatusOK, map[string]string{"text": questionLines(text)})
+	case "questions", "points": // shown to the user, who saves what they keep
+		writeJSON(w, http.StatusOK, map[string]string{"text": listLines(text)})
 	case "feedback":
 		writeJSON(w, http.StatusOK, map[string]string{"text": text})
 	default:
@@ -108,7 +109,7 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		if !llm.ValidLevel(in.Level) {
 			return prompt, errors.New("level must be beginner, intermediate or advanced")
 		}
-	case "questions":
+	case "questions", "points":
 	case "feedback":
 		var m llm.Metrics
 		if err := json.Unmarshal([]byte(in.Input), &m); err != nil || !m.Valid() {
@@ -116,7 +117,7 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		}
 		return llm.FeedbackPrompt(m), nil
 	default:
-		return prompt, errors.New("kind must be level, topic, answer, code, drill, questions or feedback")
+		return prompt, errors.New("kind must be level, topic, answer, code, drill, questions, points or feedback")
 	}
 
 	if in.Kind == "level" {
@@ -142,6 +143,8 @@ func buildPrompt(in *generateRequest, cv string, sessions []store.Session, valid
 		return llm.CodePrompt(in.Level, in.Input), nil
 	case "answer":
 		return llm.AnswerPrompt(in.Level, in.Input, cv), nil
+	case "points":
+		return llm.PointsPrompt(in.Input), nil
 	}
 	return llm.QuestionsPrompt(in.Input, cv), nil
 }
@@ -229,8 +232,9 @@ func codeOnly(text string) string {
 	return strings.Trim(text, "\n")
 }
 
-// questionLines keeps one question per line, without blank lines, numbers or bullets.
-func questionLines(text string) string {
+// listLines keeps one question or key point per line, without blank lines, numbers
+// or bullets.
+func listLines(text string) string {
 	var lines []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(listMarker.ReplaceAllString(strings.TrimSpace(line), ""))

@@ -1,8 +1,11 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
 import { watchCapsLock } from './caps-lock.js';
 import {
-  charClass, createEngine, floor1, round1, formatTime, isDone, isSecret, keyLabel, metrics, recallOf, sessionResult, typeChar,
+  charClass, createEngine, floor1, freeResult, round1, formatTime, isDone, isSecret, keyLabel, metrics, recallOf,
+  sessionResult, typeChar,
 } from './engine.js';
+import { initFree } from './free-panel.js';
+import { isFree, passes, pointLines } from './free.js';
 import { hide, partWith } from './hide.js';
 import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
@@ -11,6 +14,7 @@ import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
 import { questionOf } from './review.js';
+import { initSpeak } from './speak-panel.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
 import { reviewText } from './today.js';
@@ -49,6 +53,8 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   let layout = null;
   let noDeadKeys = false;
   const keyboard = initKeyboard();
+  const free = initFree(finishFree);
+  const speak = initSpeak(api);
 
   // Shows on the keyboard and hands how to type the character at the cursor.
   function showNextKey() {
@@ -173,22 +179,31 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     updateCommentButton();
   });
 
-  // Shows a text from its beginning. hidden: the words to recall.
-  function begin(nextText, hidden) {
+  // What any new run clears, typed or not.
+  function clear() {
     stopTimer();
     typing.reset();
+    free.close();
+    speak.close();
+    byId('practice-session').classList.toggle('recall', stage.value !== 'full');
+    byId('practice-session').classList.toggle('free', isFree(stage.value));
+    session = null;
+    resetComment();
+    byId('result').hidden = true;
+    planLine.textContent = '';
+    nextButton.hidden = true;
+  }
+
+  // Shows a text from its beginning. hidden: the words to recall.
+  function begin(nextText, hidden) {
+    clear();
     text = nextText;
     state = createEngine(text, code, hidden);
     spans = [...text].map(() => document.createElement('span'));
     view.replaceChildren(...spans);
-    byId('practice-session').classList.toggle('recall', stage.value !== 'full');
-    session = null;
-    resetComment();
     field.disabled = false;
     area.classList.remove('done');
-    byId('result').hidden = true;
-    planLine.textContent = '';
-    nextButton.hidden = true;
+    area.hidden = false;
     byId('keyboard').hidden = false;
     byId('restart').hidden = false;
     showNextKey();
@@ -197,10 +212,27 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     updateMetrics();
   }
 
+  // A stage typed freely: no text to follow and no keyboard.
+  function beginFree() {
+    clear();
+    state = null;
+    view.replaceChildren();
+    area.hidden = true;
+    byId('keyboard').hidden = true;
+    free.start(pointLines(item.points), item.body.trim(), stage.value === 'points');
+  }
+
   // The whole text again, with other gaps.
   function restart() {
     practised = item;
-    begin(whole, hide(whole, stage.value));
+    if (isFree(stage.value)) beginFree();
+    else begin(whole, hide(whole, stage.value));
+  }
+
+  // The words of the result, which are about points after a stage typed freely.
+  function nameRecall(isPoints) {
+    byId('result-recall-label').textContent = isPoints ? 'Points covered' : 'Words recalled';
+    byId('result-missed-heading').textContent = isPoints ? 'Points you missed' : 'Words that had to be shown';
   }
 
   function showSaveStatus(message, failed = false) {
@@ -220,7 +252,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       return; // the session is saved, and Today will tell the rest
     }
     if (session !== current) return;
-    planLine.textContent = review ? reviewText(review, current.textId, report) : '';
+    planLine.textContent = review ? reviewText(review, current.textId, report, current.stage) : '';
     [nextReview] = report.due;
     nextButton.hidden = !(practised.fromToday && nextReview);
     if (!nextButton.hidden) nextButton.textContent = `Next review: ${nextReview.title}`;
@@ -230,19 +262,33 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     const current = session;
     showSaveStatus('Saving the session...');
     try {
-      const { review } = await api.saveSession(current);
+      const saved = await api.saveSession(current);
       onSessionSaved();
       if (session === current) {
         showSaveStatus('Session saved.');
-        showPlan(current, review);
+        showPlan(current, saved.review);
+        if (isFree(current.stage) && passes(current.recalled, current.asked)) speak.offer(saved);
       }
     } catch (error) {
       if (session === current) showSaveStatus(`Error: the session was not saved. ${error.message}`, true);
     }
   }
 
+  function finishFree({ asked, recalled, missed, seconds }) {
+    session = freeResult(practised, { asked, recalled, seconds }, new Date(), layout, stage.value);
+    nameRecall(true);
+    byId('result-recall').textContent = `${recalled} of ${asked}`;
+    showLines(byId('result-missed'), missed);
+    repeat.hidden = true;
+    byId('result-time').textContent = formatTime(session.seconds);
+    byId('result').hidden = false;
+    byId('result-heading').focus();
+    save();
+  }
+
   function finish() {
     stopTimer();
+    nameRecall(false);
     session = sessionResult(practised, state, new Date(), layout, stage.value);
     const { asked, recalled, missed } = recallOf(state);
     byId('result-recall').textContent = `${recalled} of ${asked}`;
@@ -301,9 +347,13 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       code = isCode;
       view.classList.toggle('code', code);
       // A text has to be known before it is recalled, unless the plan says it is time.
-      stage.value = item.stage ?? 'full';
+      const hasPoints = !isCode && pointLines(item.points).length > 0;
+      for (const option of stage.options) {
+        option.disabled = isFree(option.value) ? !hasPoints
+          : option.value !== 'full' && hide(whole, option.value).length === 0;
+      }
+      stage.value = isFree(item.stage) && !hasPoints ? 'full' : item.stage ?? 'full';
       stage.disabled = item.kind === 'check';
-      for (const option of stage.options) option.disabled = option.value !== 'full' && hide(whole, option.value).length === 0;
       byId('practice-title').textContent = item.title;
       byId('practice-title').title = item.title; // a long one is cut off
       const question = questionOf(item);
@@ -318,7 +368,8 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       return '';
     },
     focus() {
-      field.focus({ preventScroll: true });
+      if (isFree(stage.value)) free.focus();
+      else field.focus({ preventScroll: true });
     },
   };
 }

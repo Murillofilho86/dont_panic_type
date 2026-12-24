@@ -52,7 +52,9 @@ const api = createApi();
 const status = api.getStatus().catch(() => null);
 // Resolves to the reason why the LLM actions are off, or ''.
 const availability = status.then(unavailableReason);
-status.then((answer) => { document.getElementById('cv-recipient').textContent = recipientName(answer); });
+status.then((answer) => {
+  for (const id of ['cv-recipient', 'points-recipient']) document.getElementById(id).textContent = recipientName(answer);
+});
 const refreshProgress = initProgress(api);
 const practice = initPractice(api, availability, () => {
   // The save may end after the user has moved on to another screen.

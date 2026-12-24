@@ -91,6 +91,8 @@ The answer is written in the first person, from your résumé. Check it in Revie
 
 Your own texts are typed as one paragraph, without line breaks, unless you mark them as code.
 
+**Key points** are the three to five things you want to say, one per line. They open the last two stages of [learning a text](#say-it-in-your-own-words). Write them yourself, or click **Suggest key points**, which sends the text to your LLM provider. Edit what comes back, then click **Save**.
+
 #### Type your own code
 
 1. In Review, click **New text** and paste your solution.
@@ -159,6 +161,23 @@ At the end you see how many words you recalled, instead of your speed, and the o
 
 These sessions appear in the table of **Progress**, but they do not change your averages: remembering takes time, and that says nothing about your typing. The weekly check is always the full text.
 
+### Say it in your own words
+
+An interview answer should not sound recited. A text with [key points](#review-edit-or-bring-your-own-text) has two more stages:
+
+| Text | What you see |
+|---|---|
+| Key points | The question and your points |
+| Question only | The question |
+
+You type freely, with a clock and no keyboard on screen, and click **Done**. Then you see what you typed beside the saved answer: tick the points you covered and click **Save result**. You pass with 80% of them.
+
+![The comparison, with the points to tick](images/compare.png)
+
+What you type here is not saved or sent anywhere.
+
+After you pass, **Now say it out loud** appears. Click **Start speaking**, answer the question aloud, and click **Stop**. Aim for 60 to 120 seconds. Then rate how natural it sounded, from 1 (recited) to 5. Nothing is recorded: only the time and the rating are saved, and **Progress** shows them.
+
 ### The result
 
 At the end of a full text you see your speed, accuracy and time, with the keys and words you missed. The session is saved by itself.
@@ -184,6 +203,10 @@ If you have an interview date, the app can bring each answer back on the right d
 | Full text | typing it to the end | after 1 day |
 | Gaps | 80% of the hidden words | after 2 days |
 | First letters | 80% of the hidden words | after 4 days |
+| Key points | 80% of the points | after 7 days |
+| Question only | 80% of the points | after 14 days |
+
+The last two need [key points](#say-it-in-your-own-words). Without them a text stays at First letters, and **Today** suggests adding them.
 
 - Only a text that is due, in the stage **Today** asks for, moves forward. You can practise anything else as often as you like.
 - If you do not pass, the same stage comes back the next day.
@@ -229,7 +252,7 @@ Your résumé, library, interview date and sessions are in one file on your comp
 
 - **Back up:** stop the app and copy the file.
 - **Start over:** stop the app and move the file somewhere else.
-- **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session or the interview plan.
+- **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session, the interview plan or the key points.
 
 Text leaves your computer only when you click a button with a purple outline. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
 

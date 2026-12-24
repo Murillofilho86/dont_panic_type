@@ -28,6 +28,7 @@
         <h2 id="today-heading">Today</h2>
         <p id="today-summary"></p>
         <ul id="today-due" class="library"></ul>
+        <ul id="today-points" class="library"></ul>
         <fieldset id="came-up" hidden>
           <legend>Which of these came up in the interview?</legend>
           <div id="came-up-list"></div>
@@ -185,6 +186,14 @@
             <input id="text-title" type="text" autocomplete="off">
             <label for="text-body">Text</label>
             <textarea id="text-body" rows="10"></textarea>
+            <div id="points-row" class="stack">
+              <label for="text-points">Key points, one per line (optional)</label>
+              <textarea id="text-points" rows="5" aria-describedby="points-note"></textarea>
+              <button type="button" id="points-suggest" class="button-llm" aria-describedby="points-note points-reason" disabled>Suggest key points</button>
+              <p id="points-note" class="note">Suggesting sends the text to <span id="points-recipient">the configured LLM provider</span>.</p>
+              <p id="points-reason" class="reason"></p>
+              <p class="running"><span id="points-status" class="status" role="status"></span> <span id="points-clock" class="clock" aria-hidden="true"></span></p>
+            </div>
             <label id="text-code-row" class="check"><input id="text-code" type="checkbox"> Code: keep the lines and the indentation</label>
             <div class="actions">
               <button type="button" id="text-practice">Practice</button>
@@ -230,6 +239,7 @@
             <div class="primary recall-only"><dt>Words recalled</dt><dd id="metric-recall"></dd></div>
             <div class="primary typing-only"><dt>WPM</dt><dd id="metric-wpm"></dd></div>
             <div class="typing-only"><dt>Accuracy</dt><dd id="metric-accuracy"></dd></div>
+            <div class="free-only"><dt>Time</dt><dd id="metric-time"></dd></div>
             <div><dt>Progress</dt><dd id="metric-progress"></dd></div>
             <div><dt>Errors</dt><dd id="metric-errors"></dd></div>
           </dl>
@@ -239,19 +249,40 @@
               <option value="full">Full text</option>
               <option value="gaps">Gaps</option>
               <option value="letters">First letters</option>
+              <option value="points">Key points</option>
+              <option value="question">Question only</option>
             </select>
-            <label for="layout">Layout</label>
-            <select id="layout" aria-describedby="layout-status">
+            <label for="layout" class="keys-only">Layout</label>
+            <select id="layout" class="keys-only" aria-describedby="layout-status">
               <option value="auto">Automatic</option>
               <option value="us">US</option>
               <option value="us-intl">US International</option>
               <option value="abnt2">ABNT2</option>
             </select>
-            <label class="check"><input id="hands-toggle" type="checkbox"> Hands</label>
+            <label class="check keys-only"><input id="hands-toggle" type="checkbox"> Hands</label>
           </div>
         </div>
 
         <p id="practice-question" class="practice-question" hidden></p>
+        <div id="free" hidden>
+          <ul id="free-points" aria-label="Key points"></ul>
+          <label for="free-input">Say it in your own words</label>
+          <textarea id="free-input" rows="9" aria-describedby="free-note" autocomplete="off" spellcheck="false"></textarea>
+          <p id="free-note" class="note">What you type here is not saved or sent anywhere.</p>
+          <button type="button" id="free-done">Done</button>
+          <p id="free-status" class="status" role="status"></p>
+        </div>
+
+        <section id="compare" class="panel" aria-labelledby="compare-heading" hidden>
+          <h2 id="compare-heading" tabindex="-1">Compare</h2>
+          <div class="compare">
+            <div><h3>You typed</h3><p id="compare-typed" class="comment"></p></div>
+            <div><h3>Saved answer</h3><p id="compare-answer" class="comment"></p></div>
+            <fieldset><legend>Tick the points you covered</legend><div id="compare-points"></div></fieldset>
+          </div>
+          <button type="button" id="compare-save">Save result</button>
+        </section>
+
         <div id="typing-area" class="typing-area blurred">
           <textarea id="typing-input" class="typing-input" aria-label="Type the practice text"
             aria-describedby="practice-question practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
@@ -278,14 +309,14 @@
         <section id="result" class="panel result" aria-labelledby="result-heading" hidden>
           <h2 id="result-heading" tabindex="-1">Result</h2>
           <dl class="metrics">
-            <div class="primary recall-only"><dt>Words recalled</dt><dd id="result-recall"></dd></div>
+            <div class="primary recall-only"><dt id="result-recall-label">Words recalled</dt><dd id="result-recall"></dd></div>
             <div class="primary typing-only"><dt>WPM</dt><dd id="result-wpm"></dd></div>
             <div class="typing-only"><dt>Accuracy</dt><dd id="result-accuracy"></dd></div>
             <div><dt>Time</dt><dd id="result-time"></dd></div>
           </dl>
-          <div class="weak recall-only">
+          <div id="result-recall-lists" class="weak recall-only">
             <div>
-              <h3>Words that had to be shown</h3>
+              <h3 id="result-missed-heading">Words that had to be shown</h3>
               <ul id="result-missed"></ul>
               <button type="button" id="repeat" hidden></button>
             </div>
@@ -304,6 +335,22 @@
           <p id="result-plan" class="status" role="status"></p>
           <button type="button" id="result-next" hidden></button>
           <button type="button" id="result-retry" hidden>Retry saving</button>
+          <div id="speak" class="speak" hidden>
+            <h3>Now say it out loud</h3>
+            <p id="speak-guide"></p>
+            <p id="speak-clock" class="speak-clock"></p>
+            <button type="button" id="speak-start">Start speaking</button>
+            <p class="note">Nothing is recorded. Only the time and your rating are saved.</p>
+            <fieldset id="speak-rating" hidden>
+              <legend>How natural did it sound? 1 is recited, 5 is natural.</legend>
+              <label class="check"><input type="radio" name="natural" value="1"> 1</label>
+              <label class="check"><input type="radio" name="natural" value="2"> 2</label>
+              <label class="check"><input type="radio" name="natural" value="3"> 3</label>
+              <label class="check"><input type="radio" name="natural" value="4"> 4</label>
+              <label class="check"><input type="radio" name="natural" value="5"> 5</label>
+            </fieldset>
+            <p id="speak-status" class="status" role="status"></p>
+          </div>
           <div class="feedback typing-only">
             <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>
             <p id="feedback-reason" class="reason"></p>

@@ -1,5 +1,6 @@
 // What the Today panel, the library and a result say about the plan (SPEC 3.6 and
 // 4.5). The rule itself is in internal/plan. Pure: no DOM.
+import { isFree } from './free.js';
 import { LEVELS } from './passages.js';
 import { STAGES, checksOf, formatDay, nextCheck } from './progress.js';
 
@@ -47,8 +48,9 @@ export function planText(id, report) {
 }
 
 // What a result says after a review. review: "passed" or "failed", of POST /api/sessions.
-export function reviewText(review, id, report) {
-  const outcome = review === 'passed' ? 'Review passed.' : 'Not passed: a review needs 80% of the hidden words.';
+export function reviewText(review, id, report, stage) {
+  const needed = isFree(stage) ? 'key points' : 'hidden words';
+  const outcome = review === 'passed' ? 'Review passed.' : `Not passed: a review needs 80% of the ${needed}.`;
   if (report.due.some((item) => item.id === id)) return `${outcome} It is due again today.`;
   const later = report.later.find((item) => item.id === id);
   if (!later) return outcome;
