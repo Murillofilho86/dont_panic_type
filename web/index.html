@@ -35,6 +35,10 @@
           </select>
           <div class="stack">
             <button type="button" id="builtin-practice">Practice built-in passage</button>
+          </div>
+          <div class="stack">
+            <label for="level-context">Context for generated texts (optional)</label>
+            <input id="level-context" type="text" maxlength="4000" autocomplete="off" placeholder="A client meeting">
             <button type="button" id="free-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate free passage</button>
           </div>
           <form id="topic-form" class="stack" novalidate>
@@ -42,6 +46,11 @@
             <input id="topic" type="text" autocomplete="off">
             <button type="submit" id="topic-generate" class="button-llm" aria-describedby="level-reason" disabled>Generate topic passage</button>
           </form>
+          <div class="stack">
+            <p id="drill-note" class="note">A drill trains the keys and words with most errors in your last 20 sessions.
+              Only those are sent, never the texts you typed.</p>
+            <button type="button" id="drill-generate" class="button-llm" aria-describedby="drill-note level-reason" disabled>Generate drill</button>
+          </div>
           <p id="level-reason" class="reason"></p>
           <p class="running"><span id="level-status" class="status" role="status"></span> <span id="level-clock" class="clock" aria-hidden="true"></span></p>
         </section>
@@ -50,7 +59,7 @@
           <h2 id="interview-heading">Interview</h2>
           <form id="cv-form" novalidate>
             <p id="cv-note" class="note">
-              Your résumé is stored on this computer and <strong>is sent to Anthropic during generation</strong>.
+              Your résumé is stored on this computer and <strong>is sent to <span id="cv-recipient">the configured LLM provider</span> during generation</strong>.
               Remove your phone number, address and ID numbers.
             </p>
             <fieldset id="cv-fields" disabled>
@@ -63,6 +72,16 @@
             </fieldset>
             <p id="cv-status" class="status" role="status"></p>
           </form>
+          <div class="stack">
+            <label for="interview-context">Context (optional)</label>
+            <input id="interview-context" type="text" maxlength="4000" autocomplete="off" list="interview-contexts"
+              placeholder="Technical or HR">
+            <datalist id="interview-contexts">
+              <option value="Technical interview"></option>
+              <option value="HR interview"></option>
+              <option value="Interview with the hiring manager"></option>
+            </datalist>
+          </div>
           <form id="questions-form" class="stack" novalidate>
             <label for="role">Target role</label>
             <input id="role" type="text" autocomplete="off">
@@ -142,9 +161,10 @@
           </div>
         </div>
 
+        <p id="practice-question" class="practice-question" hidden></p>
         <div id="typing-area" class="typing-area blurred">
           <textarea id="typing-input" class="typing-input" aria-label="Type the practice text"
-            aria-describedby="practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
+            aria-describedby="practice-question practice-text" autocomplete="off" autocorrect="off" autocapitalize="off"
             spellcheck="false"></textarea>
           <div id="practice-text" class="practice-text" tabindex="-1"></div>
           <p class="focus-warning">The typing area is not focused. Click here to continue.</p>
@@ -152,7 +172,8 @@
 
         <div class="below-text">
           <p id="layout-status" class="layout-status" role="status"></p>
-          <p id="dead-hint" class="dead-hint" role="status"></p>
+          <p id="caps-hint" class="hint" role="status"></p>
+          <p id="dead-hint" class="hint" role="status"></p>
           <button type="button" id="restart">Restart</button>
         </div>
 
@@ -200,6 +221,16 @@
         the end: your speed, accuracy and weak spots will show up here.</p>
 
       <div id="progress-content" hidden>
+        <h3>All sessions</h3>
+        <dl class="metrics summary">
+          <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
+          <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>
+          <div><dt>Average accuracy</dt><dd id="stats-accuracy"></dd></div>
+          <div><dt>Sessions</dt><dd id="stats-sessions"></dd></div>
+          <div><dt>Time typing</dt><dd id="stats-time"></dd></div>
+        </dl>
+        <p id="stats-trend" class="trend" hidden></p>
+
         <h3 id="chart-heading">WPM and accuracy, last 30 sessions</h3>
         <div id="chart" class="chart" tabindex="0" role="group" aria-labelledby="chart-heading" aria-describedby="chart-help">
           <svg id="chart-svg" width="100%" focusable="false" aria-hidden="true"></svg>
@@ -218,7 +249,7 @@
             <ul id="progress-words"></ul>
           </div>
         </div>
-        <p class="weak-note">Errors added up over the last 30 sessions.</p>
+        <p class="weak-note">Errors added up over the last 30 sessions. To train them, <a href="#texts">generate a drill</a>.</p>
 
         <table class="sessions">
           <caption>All sessions, newest first</caption>

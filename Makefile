@@ -5,8 +5,9 @@ BIN := bin/dont-panic-type
 build:
 	CGO_ENABLED=0 go build -trimpath -o $(BIN) ./cmd/dont-panic-type
 
+# .env, if there is one, holds the LLM_* variables. It is never committed.
 run: build
-	./$(BIN)
+	@set -a; [ ! -f .env ] || . ./.env; exec ./$(BIN)
 
 test:
 	go test ./...

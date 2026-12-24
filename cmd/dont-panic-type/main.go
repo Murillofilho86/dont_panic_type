@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"dont-panic-type/internal/llm"
+	"dont-panic-type/internal/llm/providers"
 	"dont-panic-type/internal/server"
 	"dont-panic-type/internal/store"
 	"dont-panic-type/internal/system"
@@ -24,16 +25,29 @@ import (
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:7777", "loopback address; a random port is used if busy")
-	model := flag.String("model", llm.DefaultModel, "Claude model id used to generate text")
+	model := flag.String("model", "", "model id used to generate text; empty means LLM_MODEL or the provider's default")
 	noOpen := flag.Bool("no-open", false, "do not open the browser")
 	flag.Parse()
-	if !llm.ValidModel(*model) {
-		log.Fatalf("dont-panic-type: invalid -model %q: use a Claude model id such as %s", *model, llm.DefaultModel)
+	gen, err := newGenerator(*model)
+	if err != nil {
+		log.Fatalf("dont-panic-type: %v", err)
 	}
-	gen := llm.NewAnthropic(*model)
 	if err := run(*addr, !*noOpen, gen); err != nil {
 		log.Fatalf("dont-panic-type: %v", err)
 	}
+}
+
+// newGenerator builds the Generator chosen by the environment. A model that the
+// provider cannot accept stops the app here, not at the first generation.
+func newGenerator(model string) (llm.Generator, error) {
+	gen, err := providers.FromEnv(model)
+	if err != nil {
+		return nil, err
+	}
+	if m := llm.ConfigFromEnv(model).Model; m != "" && !gen.ValidModel(m) {
+		return nil, fmt.Errorf("invalid -model or LLM_MODEL %q for the configured LLM provider", m)
+	}
+	return gen, nil
 }
 
 func run(addr string, open bool, gen llm.Generator) error {

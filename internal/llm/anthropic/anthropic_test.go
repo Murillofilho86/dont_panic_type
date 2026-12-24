@@ -1,4 +1,4 @@
-package llm
+package anthropic
 
 import (
 	"context"
@@ -15,12 +15,16 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/anthropics/anthropic-sdk-go/v2/option"
+
+	"dont-panic-type/internal/llm"
 )
 
 // TestMain cuts the tests off from the user's key, profile and base URL.
 func TestMain(m *testing.M) {
 	for _, kv := range os.Environ() {
-		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "ANTHROPIC_") {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") {
 			os.Unsetenv(name)
 		}
 	}
@@ -98,7 +102,7 @@ func hang(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-var prompt = Prompt{System: "Write a passage.", User: "<resume>\nPRIVATE-RESUME\n</resume>\n"}
+var prompt = llm.Prompt{System: "Write a passage.", User: "<resume>\nPRIVATE-RESUME\n</resume>\n"}
 
 const okContent = `[{"type":"text","text":"Practice text."}]`
 
@@ -118,7 +122,7 @@ func TestGenerateRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			requests := fakeAPI(t, message("end_turn", okContent))
-			text, err := NewAnthropic(tt.flag).Generate(context.Background(), tt.model, prompt)
+			text, err := New(tt.flag).Generate(context.Background(), tt.model, prompt)
 			if err != nil || text != "Practice text." {
 				t.Fatalf("got %q, %v", text, err)
 			}
@@ -171,12 +175,12 @@ func TestGenerateResponse(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fakeAPI(t, message(tt.stopReason, tt.content))
-			text, err := NewAnthropic("").Generate(context.Background(), "", prompt)
+			text, err := New("").Generate(context.Background(), "", prompt)
 			if text != tt.text || (err == nil) != (tt.errorHas == "") {
 				t.Fatalf("got %q, %v", text, err)
 			}
 			if err != nil && (!strings.Contains(err.Error(), tt.errorHas) ||
-				errors.Is(err, ErrUnavailable) || errors.Is(err, ErrTimeout)) {
+				errors.Is(err, llm.ErrUnavailable) || errors.Is(err, llm.ErrTimeout)) {
 				t.Errorf("error = %v", err)
 			}
 		})
@@ -191,23 +195,23 @@ func TestGenerateAPIErrors(t *testing.T) {
 		attempts int   // the SDK retries some of them
 	}{
 		{400, "invalid_request_error", nil, 1},
-		{401, "authentication_error", ErrUnavailable, 1},
+		{401, "authentication_error", llm.ErrUnavailable, 1},
 		{402, "billing_error", nil, 1},
-		{403, "permission_error", ErrUnavailable, 1},
+		{403, "permission_error", llm.ErrUnavailable, 1},
 		{404, "not_found_error", nil, 1},
 		{429, "rate_limit_error", nil, 3},
 		{500, "api_error", nil, 3},
-		{504, "timeout_error", ErrTimeout, 3},
+		{504, "timeout_error", llm.ErrTimeout, 3},
 		{529, "overloaded_error", nil, 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.kind, func(t *testing.T) {
 			requests := fakeAPI(t, apiFailure(tt.status, tt.kind))
-			_, err := NewAnthropic("").Generate(context.Background(), "", prompt)
+			_, err := New("").Generate(context.Background(), "", prompt)
 			if err == nil {
 				t.Fatal("no error")
 			}
-			if errors.Is(err, ErrUnavailable) != (tt.is == ErrUnavailable) || errors.Is(err, ErrTimeout) != (tt.is == ErrTimeout) {
+			if errors.Is(err, llm.ErrUnavailable) != (tt.is == llm.ErrUnavailable) || errors.Is(err, llm.ErrTimeout) != (tt.is == llm.ErrTimeout) {
 				t.Errorf("error = %v, want %v", err, tt.is)
 			}
 			for _, want := range []string{tt.kind, "req_test"} {
@@ -227,9 +231,9 @@ func TestGenerateAPIErrors(t *testing.T) {
 
 func TestGenerateTimeout(t *testing.T) {
 	fakeAPI(t, hang)
-	a := NewAnthropic("")
+	a := New("")
 	a.Timeout = 50 * time.Millisecond
-	if _, err := a.Generate(context.Background(), "", prompt); !errors.Is(err, ErrTimeout) {
+	if _, err := a.Generate(context.Background(), "", prompt); !errors.Is(err, llm.ErrTimeout) {
 		t.Errorf("error = %v", err)
 	}
 }
@@ -244,7 +248,7 @@ func TestGenerateCanceled(t *testing.T) {
 		hang(w, r)
 		stopped.Store(r.Context().Err() != nil)
 	})
-	if _, err := NewAnthropic("").Generate(ctx, "", prompt); !errors.Is(err, context.Canceled) {
+	if _, err := New("").Generate(ctx, "", prompt); !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v", err)
 	}
 	<-done
@@ -269,7 +273,7 @@ func TestGenerateBadAnswer(t *testing.T) {
 			if tt.baseURL != "" {
 				t.Setenv("ANTHROPIC_BASE_URL", tt.baseURL)
 			}
-			_, err := NewAnthropic("").Generate(context.Background(), "", prompt)
+			_, err := New("").Generate(context.Background(), "", prompt)
 			if err == nil || !strings.Contains(err.Error(), tt.want) || strings.Contains(err.Error(), "PRIVATE") {
 				t.Errorf("error = %v, want %q", err, tt.want)
 			}
@@ -318,12 +322,12 @@ func TestCredentials(t *testing.T) {
 			requests := fakeAPI(t, message("end_turn", okContent))
 			t.Setenv("ANTHROPIC_API_KEY", "")
 			tt.setup(t)
-			a := NewAnthropic("")
+			a := New("")
 			text, err := a.Generate(context.Background(), "", prompt)
 			available := a.Status(context.Background()).Available
 			got := requests()
 			if tt.auth == "" {
-				if !errors.Is(err, ErrUnavailable) || available || len(got) != 0 {
+				if !errors.Is(err, llm.ErrUnavailable) || available || len(got) != 0 {
 					t.Errorf("error = %v, available = %v, %d requests", err, available, len(got))
 				}
 				return
@@ -356,8 +360,10 @@ func TestStatus(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			requests := fakeAPI(t, tt.handler)
-			got := NewAnthropic(tt.flag).Status(context.Background())
-			if want := (Status{tt.available, tt.want}); got != want {
+			got := New(tt.flag).Status(context.Background())
+			// The fake API is not the address of Anthropic, so its host is named.
+			host := strings.TrimPrefix(os.Getenv("ANTHROPIC_BASE_URL"), "http://")
+			if want := (llm.Status{Available: tt.available, Model: tt.want, Recipient: host}); got != want {
 				t.Errorf("status = %v, want %v", got, want)
 			}
 			// One free call, without retries.
@@ -369,11 +375,36 @@ func TestStatus(t *testing.T) {
 	}
 }
 
+type transport func(*http.Request) (*http.Response, error)
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestStatusRecipient(t *testing.T) {
+	// Nothing leaves the computer: the transport refuses every request.
+	offline := option.WithHTTPClient(&http.Client{Transport: transport(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New("offline")
+	})})
+	tests := []struct{ name, key, baseURL, want string }{
+		{"own address", "test-key", "https://api.anthropic.com", "Anthropic"},
+		{"another address", "test-key", "https://proxy.example/claude", "proxy.example"},
+		{"another address, no credentials", "", "https://proxy.example", "proxy.example"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ANTHROPIC_API_KEY", tt.key)
+			t.Setenv("ANTHROPIC_BASE_URL", tt.baseURL)
+			if got := New("", offline).Status(context.Background()).Recipient; got != tt.want {
+				t.Errorf("recipient = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestStatusGivesUp(t *testing.T) {
 	fakeAPI(t, hang)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if got := NewAnthropic("").Status(ctx); got.Available {
+	if got := New("").Status(ctx); got.Available {
 		t.Errorf("status = %v", got)
 	}
 }

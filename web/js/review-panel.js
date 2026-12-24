@@ -98,7 +98,7 @@ export function initReview(api, { startPractice, onSaved }) {
       showStatus(status, 'Enter the text body.', true);
       return;
     }
-    const practised = { title: title.value.trim() || 'Own text', body: body.value };
+    const practised = { ...entry, title: title.value.trim() || 'Own text', body: body.value };
     if (!await save(true)) return;
     const error = startPractice(practised);
     if (error) showStatus(status, error, true);

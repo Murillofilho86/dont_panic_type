@@ -31,9 +31,13 @@ export function upsert(texts, text) {
 }
 
 // Stands in for the saved entry when the library cannot be read after generating.
-export const generatedEntry = ({ id, kind, level, input, text }) => ({
-  id, kind, level, input, body: text, title: preview(input, 60) || kindLabel(kind),
+export const generatedEntry = ({ id, kind, level, input, context, text }) => ({
+  id, kind, level, input, context, body: text, title: preview(input, 60) || kindLabel(kind),
 });
 
-// Kind and level, for example "Topic passage · Beginner".
-export const describe = ({ kind, level }) => [kindLabel(kind), LEVELS[level]].filter(Boolean).join(' · ');
+// The interview question that a text answers, or ''.
+export const questionOf = ({ kind, input }) => (kind === 'answer' && input ? input : '');
+
+// Kind, level and context, for example "Interview answer · Beginner · HR interview".
+export const describe = ({ kind, level, context = '' }) => (
+  [kindLabel(kind), LEVELS[level], preview(context, 60)].filter(Boolean).join(' · '));

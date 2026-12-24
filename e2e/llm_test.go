@@ -187,6 +187,9 @@ func (f *fakeClaude) last(t *testing.T) apiRequest {
 	return all[len(all)-1]
 }
 
+// host is what the app must name as the recipient of the résumé.
+func (f *fakeClaude) host() string { return strings.TrimPrefix(f.url, "http://") }
+
 // signedIn is the environment of a user with an API key.
 func (f *fakeClaude) signedIn() []string {
 	return []string{"ANTHROPIC_BASE_URL=" + f.url, "ANTHROPIC_API_KEY=" + fakeKey}
@@ -257,6 +260,14 @@ func signInWithProfile(t *testing.T, token string) (dir string) {
 	return dir
 }
 
+func TestCleanEnv(t *testing.T) {
+	got := cleanEnv([]string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "LLM_API_KEY=k", "LLM_PROVIDER=openai",
+		"LLM_BASE_URL=https://llm.example", "OPENCODE_API_KEY=k", "https_proxy=http://p", "LANG=C"})
+	if want := []string{"PATH=/bin", "LANG=C"}; !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
 func TestStatusAPI(t *testing.T) {
 	tests := []struct {
 		name      string
@@ -289,7 +300,7 @@ func TestStatusAPI(t *testing.T) {
 			f := newClaude(t)
 			f.models = tt.models
 			a := startEnv(t, t.TempDir(), tt.env(t, f), tt.args...)
-			want := fmt.Sprintf(`{"available":%v,"model":%q}`, tt.available, tt.model) + "\n"
+			want := fmt.Sprintf(`{"available":%v,"model":%q,"recipient":%q}`, tt.available, tt.model, f.host()) + "\n"
 			if got := a.do(t, "GET", "/api/status", "", 200); got != want {
 				t.Errorf("status = %s, want %s", got, want)
 			}

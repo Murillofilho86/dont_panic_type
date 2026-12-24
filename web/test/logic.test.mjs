@@ -53,5 +53,6 @@ test('kindLabel names the kinds and keeps unknown ones', () => {
   assert.equal(kindLabel('level'), 'Free passage');
   assert.equal(kindLabel('topic'), 'Topic passage');
   assert.equal(kindLabel('answer'), 'Interview answer');
+  assert.equal(kindLabel('drill'), 'Drill');
   assert.equal(kindLabel('other'), 'other');
 });

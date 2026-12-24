@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const llmButtons = `['free-generate','topic-generate','questions-generate','answer-generate']`
+const llmButtons = `['free-generate','topic-generate','drill-generate','questions-generate','answer-generate']`
 
 // openEnv starts the app with env and loads it once the LLM status is known.
 func openEnv(t *testing.T, b *browser, xdg string, env []string) *app {
@@ -59,7 +59,7 @@ func TestBrowserWithoutClaude(t *testing.T) {
 
 	b.disabled(true)
 	for _, id := range []string{"level-reason", "interview-reason"} {
-		b.has(id, "Claude is not available")
+		b.has(id, f.host()+" is not available with the model "+defaultModel)
 		b.check(`document.getElementById('`+id+`').checkVisibility()`, "the reason is shown")
 	}
 	b.checkWidth("Texts without Claude")
@@ -76,7 +76,7 @@ func TestBrowserWithoutClaude(t *testing.T) {
 	b.typeText(b.text("#practice-text"))
 	b.saved()
 	b.check(`document.getElementById('feedback-generate').disabled`, "no instructor without Claude")
-	b.has("feedback-reason", "Claude is not available")
+	b.has("feedback-reason", f.host()+" is not available")
 	b.checkWidth("Result without Claude")
 
 	// Own text works.
@@ -100,12 +100,136 @@ func TestBrowserWithoutClaude(t *testing.T) {
 	a.private(t)
 }
 
+func TestBrowserNamesAnotherProvider(t *testing.T) {
+	b := newPracticeBrowser(t)
+	// There is no key, so nothing is sent.
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=opencode"})
+	b.has("cv-note", "is sent to OpenCode during generation")
+	b.has("interview-reason", "OpenCode is not available")
+	openEnv(t, b, t.TempDir(), []string{"LLM_PROVIDER=openai", "LLM_MODEL=m",
+		"LLM_BASE_URL=http://a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example/v1"})
+	b.has("cv-note", "is sent to a-long-host-name-that-does-not-fit-in-one-line.of-the-interview-panel.example during")
+	b.checkWidth("Texts with a long provider address")
+	b.noErrors()
+}
+
+func TestBrowserContext(t *testing.T) {
+	b := newPracticeBrowser(t)
+	f := newClaude(t)
+	a := openEnv(t, b, t.TempDir(), f.signedIn())
+	b.fill("cv", cvMarker+" Go developer.")
+	b.click("#cv-form button[type=submit]")
+	b.status("cv-status", "Résumé saved.")
+	b.check(`['Technical interview', 'HR interview'].every((v) =>
+		[...document.getElementById('interview-context').list.options].some((o) => o.value === v))`, "contexts are suggested")
+
+	// sent checks the context of the last request: data for the model, never an instruction.
+	sent := func(context string) {
+		t.Helper()
+		r := f.last(t)
+		if context == "" {
+			if strings.Contains(r.user(), "<context>") {
+				t.Errorf("a context was sent:\n%s", r.user())
+			}
+			return
+		}
+		if !strings.Contains(r.user(), "<context>\n"+context+"\n</context>") || strings.Contains(r.system(), context) {
+			t.Errorf("context %q is not where it should be:\n%s\n%s", context, r.system(), r.user())
+		}
+	}
+
+	// Questions and answers use the context of the interview.
+	b.fill("interview-context", " HR interview ")
+	b.fill("role", "SRE")
+	f.answer(text("Why us?"))
+	b.click("#questions-generate")
+	b.status("interview-status", "Pick a question below.")
+	sent("HR interview")
+	b.click("#suggestions li button")
+	f.answer(text(answerMarker + " I like your team."))
+	b.click("#answer-generate")
+	b.status("interview-status", "Saved to the library and opened in Review.")
+	sent("HR interview")
+	b.has("review-state", "Interview answer · Intermediate · HR interview. Saved in the library.")
+	b.check(`document.querySelector('#library .kind').textContent === 'Interview answer · Intermediate · HR interview'`,
+		"the library tells the interviews apart")
+	if got := a.do(t, "GET", "/api/data", "", 200); !strings.Contains(got, `"context":"HR interview"`) {
+		t.Errorf("the context is not saved: %s", got)
+	}
+
+	// The other panel has its own, and none is sent when it is empty.
+	f.answer(text("A passage."))
+	b.click("#free-generate")
+	b.libraryCount(2)
+	sent("")
+	long := "<b>" + strings.Repeat("M", 300)
+	b.fill("level-context", long)
+	b.wait(`!document.getElementById('topic-generate').disabled`)
+	b.fill("topic", "Bees")
+	b.click("#topic-generate")
+	b.libraryCount(3)
+	sent(long)
+	b.check(`!document.querySelector('#library b')`, "the context is inert")
+	b.checkWidth("Texts with a long context")
+	b.noErrors()
+	a.private(t)
+}
+
+func TestBrowserDrill(t *testing.T) {
+	b := newPracticeBrowser(t)
+	f := newClaude(t)
+
+	// Without errors there is nothing to train, and nothing is sent.
+	openEnv(t, b, t.TempDir(), f.signedIn())
+	b.click("#drill-generate")
+	b.has("level-status", "Error: no typing errors are saved yet")
+	b.expected(400)
+	if n := len(f.generations()); n != 0 {
+		t.Fatalf("%d generations without errors to train", n)
+	}
+
+	xdg := t.TempDir()
+	seed(t, xdg, []session{{Date: "2026-01-01T12:00:00Z", Title: "Secret title", Layout: "us", WPM: 40, Accuracy: 95,
+		Seconds: 60, Keys: map[string]int{"p": 5, "q": 2}, Words: map[string]int{"people": 3}}})
+	a := openEnv(t, b, xdg, f.signedIn())
+
+	// From the weak keys on the Progress screen to the drill.
+	b.progressPage()
+	b.click(".weak-note a")
+	b.wait(`!document.getElementById('page-texts').hidden`)
+	b.fill("level", "beginner")
+	drill := answerMarker + " Quick people pick purple plums."
+	f.answer(text(drill))
+	b.click("#drill-generate")
+	b.status("level-status", "Saved to the library and opened in Review.")
+	b.has("review-state", "Drill · Beginner. Saved in the library.")
+	if got := a.texts(t); len(got) != 1 || got[0].Title != "Drill: p q" || got[0].Kind != "drill" ||
+		got[0].Level != "beginner" || got[0].Body != drill {
+		t.Errorf("library = %+v", got)
+	}
+	r := f.last(t)
+	for _, want := range []string{`"p": 5`, `"q": 2`, `"people": 3`} {
+		if !strings.Contains(r.user(), want) {
+			t.Errorf("user message lacks %s:\n%s", want, r.user())
+		}
+	}
+	if strings.Contains(r.system()+r.user(), "Secret title") {
+		t.Error("the title of a session was sent")
+	}
+	b.click("#text-practice")
+	b.practising("Drill: p q")
+	b.checkWidth("Drill")
+	b.noErrors()
+	a.private(t)
+}
+
 func TestBrowserInterview(t *testing.T) {
 	b := newPracticeBrowser(t)
 	xdg := t.TempDir()
 	f := newClaude(t)
 	a := openEnv(t, b, xdg, f.signedIn())
 	b.disabled(false)
+	b.has("cv-note", "is sent to "+f.host()+" during generation")
 
 	// Nothing is sent until the résumé is saved.
 	b.click("#answer-generate")
@@ -184,6 +308,7 @@ func TestBrowserInterview(t *testing.T) {
 	b.fill("text-body", edited)
 	b.click("#text-practice")
 	b.practising("Answer: Why Go?")
+	b.question("Question: Why Go?")
 	// A fixed clock: automated keys are faster than the 1,000 WPM the server accepts.
 	b.clock()
 	r := newRun(edited)
@@ -308,6 +433,7 @@ func TestBrowserInterview(t *testing.T) {
 	b.click(`a[data-page="texts"]`)
 	b.click(`button[aria-label="Practice Answer: Why Go?"]`)
 	b.practising("Answer: Why Go?")
+	b.question("Question: Why Go?")
 	b.typeText(edited)
 	b.saved()
 	if n := len(f.requests()); n != calls {

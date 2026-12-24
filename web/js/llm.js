@@ -30,13 +30,17 @@ export function resumeError(current, saved) {
 // Why the LLM actions are off, or ''. status is the answer of /api/status,
 // undefined while it is being asked and null if it could not be asked.
 export function unavailableReason(status) {
-  if (status === undefined) return 'Checking the connection to Claude...';
-  if (status === null) return 'Could not check the connection to Claude. Reload the page to try again.';
+  if (status === undefined) return 'Checking the connection to the LLM provider...';
+  if (status === null) return 'Could not check the connection to the LLM provider. Reload the page to try again.';
   if (status.available) return '';
-  return 'Claude is not available, so generation is off. Check your connection and reload the page. '
-    + 'If you are not signed in, run "ant auth login" or set ANTHROPIC_API_KEY, then restart the app. '
+  return `${recipientName(status)} is not available with the model ${status.model}, so generation is off. `
+    + 'Check your connection and reload the page. '
+    + 'If you are not signed in, set LLM_API_KEY, or run "ant auth login" to use Claude, then restart the app. '
     + 'Built-in and own text still work.';
 }
+
+// Who gets the prompts, résumé included. status is as in unavailableReason.
+export const recipientName = (status) => status?.recipient || 'the configured LLM provider';
 
 // One question per line; list markers are dropped.
 export function parseQuestions(text) {

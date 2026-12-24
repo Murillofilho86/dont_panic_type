@@ -90,6 +90,9 @@ export function initKeyboard() {
       target = next;
       highlight();
     },
+    showCapsLock(on) {
+      board.classList.toggle('caps-on', on); // on the board, so a new layout keeps it
+    },
     showHands(shown) {
       hands.classList.toggle('off', !shown);
     },

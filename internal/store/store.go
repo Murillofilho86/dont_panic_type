@@ -19,12 +19,13 @@ var ErrNotFound = errors.New("text not found")
 
 // Text is a practice text saved in the library.
 type Text struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Kind  string `json:"kind"`
-	Body  string `json:"body"`
-	Level string `json:"level,omitempty"` // set on generated texts
-	Input string `json:"input,omitempty"` // topic or question of a generated text
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Kind    string `json:"kind"`
+	Body    string `json:"body"`
+	Level   string `json:"level,omitempty"`   // set on generated texts
+	Input   string `json:"input,omitempty"`   // topic or question of a generated text
+	Context string `json:"context,omitempty"` // what a generated text is for, if given
 }
 
 // Session is the result of one typing session.

@@ -77,20 +77,28 @@ test('getLayout reads the detected layout', async () => {
   assert.deepEqual(calls, [{ path: '/api/layout', method: 'GET', headers: {} }]);
 });
 
-test('getStatus asks whether Claude is available', async () => {
+test('getStats reads the summary of the sessions', async () => {
+  const { api, calls } = fakeApi(200, { sessions: 2, trend: null });
+  assert.deepEqual(await api.getStats(), { sessions: 2, trend: null });
+  assert.deepEqual(calls, [{ path: '/api/stats', method: 'GET', headers: {} }]);
+});
+
+test('getStatus asks whether the LLM is available', async () => {
   const status = { available: true, model: 'claude-opus-5-5' };
   const { api, calls } = fakeApi(200, status);
   assert.deepEqual(await api.getStatus(), status);
   assert.deepEqual(calls, [{ path: '/api/status', method: 'GET', headers: {} }]);
 });
 
-test('generate posts kind, input, level and an empty model', async () => {
+test('generate posts kind, input, context, level and an empty model', async () => {
   const { api, calls } = fakeApi(200, { text: 'T', id: '1' });
   assert.deepEqual(await api.generate('topic', 'Bees', 'beginner'), { text: 'T', id: '1' });
   assert.equal(calls[0].path, '/api/generate');
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
-  assert.deepEqual(JSON.parse(calls[0].body), { kind: 'topic', input: 'Bees', level: 'beginner', model: '' });
+  assert.deepEqual(JSON.parse(calls[0].body), { kind: 'topic', input: 'Bees', context: '', level: 'beginner', model: '' });
+  await api.generate('topic', 'Bees', 'beginner', 'For children');
+  assert.equal(JSON.parse(calls[1].body).context, 'For children');
 });
 
 test('generate reports the server error', async () => {

@@ -1,4 +1,5 @@
 // DOM code of the Practice screen. The text is only inserted with textContent.
+import { watchCapsLock } from './caps-lock.js';
 import {
   charClass, createEngine, floor1, round1, formatTime, isDone, keyLabel, metrics, sessionResult, typeChar,
 } from './engine.js';
@@ -8,6 +9,7 @@ import { initLayoutPicker } from './layout-picker.js';
 import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
+import { questionOf } from './review.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeText } from './text.js';
 import { showWeak } from './weak-list.js';
@@ -46,6 +48,11 @@ export function initPractice(api, availability, onSessionSaved) {
     // Rewriting the same text would make screen readers repeat it.
     if (byId('dead-hint').textContent !== hint) byId('dead-hint').textContent = hint;
   }
+
+  watchCapsLock(document, (on) => {
+    keyboard.showCapsLock(on);
+    byId('caps-hint').textContent = on ? 'Caps Lock is on' : '';
+  });
 
   const picker = initLayoutPicker(api, (next, nextNoDeadKeys) => {
     if (next === layout && nextNoDeadKeys === noDeadKeys) return;
@@ -227,6 +234,11 @@ export function initPractice(api, availability, onSessionSaved) {
       view.replaceChildren(...spans);
       byId('practice-title').textContent = title;
       byId('practice-title').title = title; // a long one is cut off
+      const question = questionOf(item);
+      byId('practice-question').textContent = question && `Question: ${question}`;
+      byId('practice-question').hidden = !question;
+      byId('practice-title').hidden = Boolean(question); // it is the same question, cut off
+      byId('practice-question').scrollTop = 0;
       byId('practice-empty').hidden = true;
       byId('practice-session').hidden = false;
       restart();

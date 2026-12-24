@@ -13,12 +13,14 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       status: byId('level-status'),
       clock: byId('level-clock'),
       reason: byId('level-reason'),
-      buttons: [byId('free-generate'), byId('topic-generate')],
+      context: byId('level-context'),
+      buttons: [byId('free-generate'), byId('topic-generate'), byId('drill-generate')],
     },
     interview: {
       status: byId('interview-status'),
       clock: byId('interview-clock'),
       reason: byId('interview-reason'),
+      context: byId('interview-context'),
       buttons: [byId('questions-generate'), byId('answer-generate')],
     },
   };
@@ -39,13 +41,14 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
       showStatus(column.status, problem, true);
       return;
     }
+    const context = column.context.value.trim();
     busy = column;
     update();
     for (const other of Object.values(columns)) showStatus(other.status, ''); // old news
     const stop = showRunning(column.status, column.clock, `${message} This can take up to 3 minutes.`);
     try {
-      const result = await api.generate(kind, input.trim(), level);
-      showStatus(column.status, await done(result));
+      const result = await api.generate(kind, input.trim(), level, context);
+      showStatus(column.status, await done({ ...result, context }));
     } catch (error) {
       showStatus(column.status, error.message, true);
     } finally {
@@ -57,11 +60,13 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
     }
   }
 
-  // A free passage, a topic passage or an answer: the server has saved it already.
+  // Any practice text: the server has saved it already.
   function passage(column, button, request) {
     run(column, button, {
       ...request,
-      done: ({ id, text }) => deliver({ id, text, kind: request.kind, level: request.level, input: (request.input ?? '').trim() }),
+      done: ({ id, text, context }) => deliver({
+        id, text, context, kind: request.kind, level: request.level, input: (request.input ?? '').trim(),
+      }),
     });
   }
 
@@ -88,6 +93,13 @@ export function initGenerate(api, availability, { resumeProblem, deliver }) {
     event.preventDefault();
     passage(columns.level, byId('topic-generate'), {
       kind: 'topic', input: byId('topic').value, level: byId('level').value, message: 'Writing a passage...',
+    });
+  });
+
+  // The server picks the weak keys and words from the saved sessions.
+  byId('drill-generate').addEventListener('click', (event) => {
+    passage(columns.level, event.currentTarget, {
+      kind: 'drill', level: byId('level').value, message: 'Writing a drill...',
     });
   });
 

@@ -57,6 +57,7 @@ func New(st *store.Store, static fs.FS, port int, layout func(context.Context) s
 	route("PUT", "/api/texts/{id}", a.putText)
 	route("DELETE", "/api/texts/{id}", a.deleteText)
 	route("POST", "/api/sessions", a.postSession)
+	route("GET", "/api/stats", a.getStats)
 	route("GET", "/api/status", a.getStatus)
 	route("POST", "/api/generate", a.generate)
 	// Any other method: answer in JSON, not with the mux's plain text.

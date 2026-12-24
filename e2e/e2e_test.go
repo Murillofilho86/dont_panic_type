@@ -100,12 +100,14 @@ func isolate(dir string) (func() int64, error) {
 	return func() int64 { srv.Close(); return requests.Load() }, nil
 }
 
-// cleanEnv drops everything that could lead the binary to the real API.
+// cleanEnv drops everything that could lead the binary to a real API: the keys
+// and addresses of every provider, and proxies.
 func cleanEnv(environ []string) []string {
 	var out []string
 	for _, kv := range environ {
 		name, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
+		if strings.HasPrefix(name, "ANTHROPIC_") || strings.HasPrefix(name, "LLM_") ||
+			strings.HasPrefix(name, "OPENCODE_") || strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
 			continue
 		}
 		out = append(out, kv)

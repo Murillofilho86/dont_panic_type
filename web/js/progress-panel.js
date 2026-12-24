@@ -1,7 +1,7 @@
 // DOM code of the Progress screen. Titles and words are only inserted with textContent.
 import { keyLabel, round1 } from './engine.js';
 import {
-  RECENT, byDate, chartModel, formatDate, nearestIndex, sessionRow, stepIndex, totals,
+  RECENT, byDate, chartModel, formatDate, formatDuration, nearestIndex, sessionRow, stepIndex, totals, trendText,
 } from './progress.js';
 import { showStatus } from './status.js';
 import { showWeak } from './weak-list.js';
@@ -90,6 +90,17 @@ export function initProgress(api) {
     hide();
   }
 
+  function renderSummary(stats) {
+    byId('stats-wpm').textContent = stats.avgWpm;
+    byId('stats-best').textContent = stats.bestWpm;
+    byId('stats-accuracy').textContent = `${stats.avgAccuracy}%`;
+    byId('stats-sessions').textContent = stats.sessions.toLocaleString('en-US');
+    byId('stats-time').textContent = formatDuration(stats.seconds);
+    const trend = trendText(stats.trend);
+    byId('stats-trend').textContent = trend;
+    byId('stats-trend').hidden = !trend;
+  }
+
   function render(sessions) {
     const all = byDate(sessions);
     recent = all.slice(-RECENT);
@@ -126,9 +137,10 @@ export function initProgress(api) {
   return async function refresh() {
     const request = ++latest;
     try {
-      const data = await api.getData();
+      const [data, stats] = await Promise.all([api.getData(), api.getStats()]);
       if (request !== latest) return;
       showStatus(status, '');
+      renderSummary(stats);
       render(data.sessions ?? []);
     } catch (error) {
       if (request === latest) showStatus(status, error.message, true); // what was drawn stays

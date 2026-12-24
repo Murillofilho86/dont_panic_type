@@ -23,6 +23,7 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
 
   return {
     getData: () => request('GET', '/api/data'),
+    getStats: () => request('GET', '/api/stats'),
     getLayout: () => request('GET', '/api/layout'),
     getTheme: () => request('GET', '/api/theme'),
     saveCv: (cv) => request('PUT', '/api/cv', { cv }),
@@ -30,7 +31,8 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
     updateText: (id, title, body) => request('PUT', `/api/texts/${encodeURIComponent(id)}`, { title, body }),
     getStatus: () => request('GET', '/api/status'),
     // The server ignores the level for feedback, but always gets a valid one.
-    generate: (kind, input, level = 'intermediate') => request('POST', '/api/generate', { kind, input, level, model: '' }),
+    generate: (kind, input, level = 'intermediate', context = '') => (
+      request('POST', '/api/generate', { kind, input, context, level, model: '' })),
     saveSession: (session) => request('POST', '/api/sessions', session),
     deleteText: (id) => request('DELETE', `/api/texts/${encodeURIComponent(id)}`),
   };

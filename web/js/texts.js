@@ -10,7 +10,8 @@ import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
 
-// startPractice opens the Practice screen with {title, body}; it returns an error message or ''.
+// startPractice opens the Practice screen with a text, of which only title and body
+// are required; it returns an error message or ''.
 export async function initTexts(api, availability, startPractice) {
   const cv = byId('cv');
   const cvFields = byId('cv-fields');
