@@ -106,7 +106,7 @@ func TestScreenshots(t *testing.T) {
 	b.fill("code-context", "LeetCode: two sum")
 	code := []string{"# Find two numbers that add up to the target.", "def two_sum(nums, target):", "    seen = {}",
 		"    for i, num in enumerate(nums):", "        rest = target - num", "        if rest in seen:",
-		"            return [seen[rest], i]", "        seen[num] = i", "    return []"}
+		"            return [seen[rest], i]", "        seen[num] = i", "", "print(two_sum([2, 7, 11, 15], 9))  # [0, 1]"}
 	f.answer(text(strings.Join(code, "\n")))
 	b.click("#code-generate")
 	b.status("code-status", "Saved to the library and opened in Review.")
@@ -124,7 +124,17 @@ func TestScreenshots(t *testing.T) {
 	}
 	shoot("code", "body")
 
+	// Review, with a pasted solution.
 	size(1200, 900)
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.fill("text-title", "NeetCode: contains duplicate")
+	b.fill("text-body", "def has_duplicate(nums):\n    seen = set()\n    for num in nums:\n        if num in seen:\n"+
+		"            return True\n        seen.add(num)\n    return False")
+	b.click("#text-code")
+	b.eval(`(document.querySelector('.columns').style.alignItems = 'start', true)`, nil) // no empty space below
+	shoot("own-code", "#text-form")
+
 	b.click(`a[data-page="progress"]`)
 	b.wait(`document.querySelectorAll('#session-rows tr').length > 0`)
 	shoot("progress", "#page-progress")

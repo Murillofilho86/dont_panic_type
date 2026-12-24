@@ -1,6 +1,6 @@
-// DOM code of the Review panel: title, editable text, practice and save.
+// DOM code of the Review panel: title, editable text, prose or code, practice and save.
 import { textError } from './logic.js';
-import { describe, entryOf, isDirty, newEntry, savePlan } from './review.js';
+import { describe, entryOf, isDirty, isOwn, newEntry, savePlan, tidyBody } from './review.js';
 import { showStatus } from './status.js';
 
 const byId = (id) => document.getElementById(id);
@@ -10,13 +10,18 @@ export function initReview(api, { startPractice, onSaved }) {
   const fields = byId('text-fields');
   const title = byId('text-title');
   const body = byId('text-body');
+  const code = byId('text-code');
   const status = byId('text-status');
   let entry = newEntry();
   let pending = null; // a generated text kept back to protect unsaved edits
 
-  const dirty = () => isDirty(entry, title.value, body.value);
+  const draft = () => ({
+    title: title.value, body: body.value, kind: isOwn(entry) ? (code.checked ? 'code' : 'own') : entry.kind,
+  });
+  const dirty = () => isDirty(entry, draft());
 
   function describeState() {
+    body.classList.toggle('code', draft().kind === 'code');
     let message = dirty() ? 'New text, not in the library yet.' : 'Type or paste your own text, or generate one.';
     if (entry.id) {
       const saved = dirty() ? 'Unsaved changes: saving updates this library entry.' : 'Saved in the library.';
@@ -37,6 +42,8 @@ export function initReview(api, { startPractice, onSaved }) {
     entry = next;
     title.value = next.title;
     body.value = next.body;
+    code.checked = next.kind === 'code';
+    byId('text-code-row').hidden = !isOwn(next);
     if (pending?.id === next.id) setPending(null);
     showStatus(status, '');
     describeState();
@@ -53,7 +60,7 @@ export function initReview(api, { startPractice, onSaved }) {
   // Creates or updates the library entry if needed. Returns false if that failed.
   async function save(practising) {
     const before = entry;
-    const plan = savePlan(before, title.value, body.value, practising);
+    const plan = savePlan(before, draft(), practising);
     if (plan === 'none') return true;
     const error = textError(title.value, body.value);
     if (error) {
@@ -65,8 +72,9 @@ export function initReview(api, { startPractice, onSaved }) {
     fields.disabled = true; // no double submits
     showStatus(status, 'Saving...');
     try {
-      const [name, text] = [title.value.trim(), body.value.trim()];
-      const saved = plan === 'create' ? await api.saveText(name, text) : await api.updateText(before.id, name, text);
+      const { kind } = draft();
+      const [name, text] = [title.value.trim(), tidyBody(draft())];
+      const saved = plan === 'create' ? await api.saveText(name, text, kind) : await api.updateText(before.id, name, text, kind);
       onSaved(saved);
       if (entry === before) show(entryOf(saved)); // unless another text was opened meanwhile
       showStatus(status, plan === 'create' ? 'Saved to the library.' : 'Changes saved.');
@@ -80,7 +88,7 @@ export function initReview(api, { startPractice, onSaved }) {
     }
   }
 
-  for (const field of [title, body]) {
+  for (const field of [title, body, code]) {
     field.addEventListener('input', () => {
       showStatus(status, '');
       describeState();
@@ -89,7 +97,7 @@ export function initReview(api, { startPractice, onSaved }) {
 
   byId('text-form').addEventListener('submit', (event) => {
     event.preventDefault();
-    if (savePlan(entry, title.value, body.value, false) === 'none') showStatus(status, 'No changes to save.');
+    if (savePlan(entry, draft(), false) === 'none') showStatus(status, 'No changes to save.');
     else save(false);
   });
 
@@ -98,7 +106,8 @@ export function initReview(api, { startPractice, onSaved }) {
       showStatus(status, 'Enter the text body.', true);
       return;
     }
-    const practised = { ...entry, title: title.value.trim() || 'Own text', body: body.value };
+    const { kind } = draft();
+    const practised = { ...entry, kind, title: title.value.trim() || (kind === 'code' ? 'Own code' : 'Own text'), body: body.value };
     if (!await save(true)) return;
     const error = startPractice(practised);
     if (error) showStatus(status, error, true);
@@ -135,7 +144,10 @@ export function initReview(api, { startPractice, onSaved }) {
         show(newEntry());
         return;
       }
+      const { kind } = draft();
       entry = newEntry();
+      code.checked = kind === 'code';
+      byId('text-code-row').hidden = false;
       describeState();
       showStatus(status, 'The library entry was deleted. Your unsaved changes are kept as a new text.');
     },

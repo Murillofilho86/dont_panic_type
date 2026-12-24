@@ -31,7 +31,7 @@ test('saveCv sends the header and accepts 204', async () => {
 test('saveText posts an own text and returns the saved object', async () => {
   const saved = { id: '1', title: 'T', kind: 'own', body: 'B' };
   const { api, calls } = fakeApi(201, saved);
-  assert.deepEqual(await api.saveText('T', 'B'), saved);
+  assert.deepEqual(await api.saveText('T', 'B', 'own'), saved);
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
   assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', kind: 'own', body: 'B' });
@@ -106,13 +106,13 @@ test('generate reports the server error', async () => {
   await assert.rejects(api.generate('level', '', 'advanced'), { message: 'generation timed out' });
 });
 
-test('updateText puts title and body on the same entry', async () => {
+test('updateText puts title, body and kind on the same entry', async () => {
   const { api, calls } = fakeApi(200, { id: 'a/b' });
-  await api.updateText('a/b', 'T', 'B');
+  await api.updateText('a/b', 'T', 'B', 'code');
   assert.equal(calls[0].path, '/api/texts/a%2Fb');
   assert.equal(calls[0].method, 'PUT');
   assert.equal(calls[0].headers['X-Dont-Panic-Type'], '1');
-  assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B' });
+  assert.deepEqual(JSON.parse(calls[0].body), { title: 'T', body: 'B', kind: 'code' });
 });
 
 test('getTheme reads the theme colors', async () => {

@@ -12,17 +12,27 @@ const lineFeeds = (text) => text.replace(/\r\n?/g, '\n');
 // textarea keeps only "\n". Without this, opening a text could look like an edit.
 export const entryOf = (text) => ({
   ...text,
+  kind: text.kind || 'own',
   title: lineFeeds(text.title).replaceAll('\n', ''),
   body: lineFeeds(text.body),
 });
 
-export const isDirty = (entry, title, body) => title !== entry.title || body !== entry.body;
+// Only a text of the user can switch between prose and code. Generated ones have a level.
+export const isOwn = (entry) => !entry.level;
+
+// draft is what the fields hold: title, body and kind. The kind alone does not make
+// a new text worth keeping.
+export const isDirty = (entry, { title, body, kind }) => (
+  title !== entry.title || body !== entry.body || Boolean(entry.id && kind !== entry.kind));
+
+// The body as it is saved. The first line of code keeps its indentation.
+export const tidyBody = ({ kind, body }) => (kind === 'code' ? body.replace(/^\s*\n/, '').trimEnd() : body.trim());
 
 // What Save or Practice must do first: 'create', 'update' or 'none'. Practising
 // never adds to the library, and an entry is updated in place, never copied.
-export function savePlan(entry, title, body, practising) {
+export function savePlan(entry, draft, practising) {
   if (!entry.id) return practising ? 'none' : 'create';
-  return isDirty(entry, title, body) ? 'update' : 'none';
+  return isDirty(entry, draft) ? 'update' : 'none';
 }
 
 // Replaces the text with the same id, or appends it.

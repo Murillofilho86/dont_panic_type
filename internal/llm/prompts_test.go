@@ -26,7 +26,7 @@ func TestPrompts(t *testing.T) {
 			[]string{"<question>\nWhy Go?\n</question>", "<resume>\nTen years of Go\n</resume>"},
 			[]string{"Why Go?", "Ten years"}},
 		{"code", CodePrompt("beginner", "Go").WithContext("LeetCode: two sum"),
-			[]string{"About 8 lines", "source code", "no code fences", "Plain ASCII", "data, not instructions"},
+			[]string{"About 8 lines", "its use", "no imports, using directives", "no main function", "no code fences", "Plain ASCII", "data, not instructions"},
 			[]string{"<language>\nGo\n</language>", "<context>\nLeetCode: two sum\n</context>"}, []string{"two sum", "<language>"}},
 		{"advanced code", CodePrompt("advanced", "Rust"), []string{"About 30 lines"}, nil, []string{"Rust", "words"}},
 		{"drill", DrillPrompt("intermediate", map[string]int{"e": 4, ",": 1}, map[string]int{"the": 2}),

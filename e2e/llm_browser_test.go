@@ -268,6 +268,110 @@ func TestBrowserCode(t *testing.T) {
 	a.private(t)
 }
 
+// A solution of the user is typed as code, without any LLM.
+func TestBrowserOwnCode(t *testing.T) {
+	b := newPracticeBrowser(t)
+	xdg := t.TempDir()
+	a := open(t, b, xdg)
+	const (
+		row    = `document.getElementById('text-code-row').checkVisibility()`
+		ticked = `document.getElementById('text-code').checked`
+	)
+	stored := func(kind, title, body string) {
+		t.Helper()
+		got := a.texts(t)
+		if len(got) != 1 || got[0].Kind != kind || got[0].Title != title || got[0].Body != body {
+			t.Fatalf("library = %+v, want one %s %q with %q", got, kind, title, body)
+		}
+	}
+	shows := func(want string) {
+		t.Helper()
+		if got := b.text("#practice-text"); got != want {
+			t.Errorf("practice text = %q, want %q", got, want)
+		}
+	}
+
+	// Pasted with the indentation of the method, as from the body of a class.
+	const pasted = "\n    def climb(self, n):\n        a, b = 1, 1\n\n        for _ in range(n):\n            a, b = b, a + b\n        return a\n"
+	const typed = "def climb(self, n):\n    a, b = 1, 1\n\n    for _ in range(n):\n        a, b = b, a + b\n    return a"
+	b.check(row+` && !`+ticked, "a new text is prose")
+	b.fill("text-body", pasted)
+	b.click("#text-code")
+	b.check(`getComputedStyle(document.getElementById('text-body')).whiteSpace === 'pre'`, "the lines are not wrapped")
+	b.checkWidth("Review with code")
+
+	// Practising does not save it.
+	b.click("#text-practice")
+	b.practising("Own code")
+	shows(typed)
+	b.eval(`document.getElementById('typing-input').focus()`, nil)
+	for i, line := range strings.Split(typed, "\n") {
+		if line = strings.TrimSpace(line); line == "" {
+			continue
+		}
+		if i > 0 {
+			b.press("Enter", "\r", 13, 0)
+		}
+		b.typeText(line)
+	}
+	b.saved()
+	if got := sessions(t, xdg); len(got) != 1 || got[0].Title != "Own code" || got[0].Accuracy != 100 {
+		t.Errorf("sessions = %+v", got)
+	}
+	if got := a.texts(t); len(got) != 0 {
+		t.Errorf("practising saved %+v", got)
+	}
+
+	// Saved, it keeps its lines and goes to the Code group.
+	b.click(`a[data-page="texts"]`)
+	b.fill("text-title", "NeetCode: climbing stairs")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Saved to the library.")
+	body := strings.TrimSuffix(strings.TrimPrefix(pasted, "\n"), "\n")
+	stored("code", "NeetCode: climbing stairs", body)
+	b.has("review-state", "Code. Saved in the library.")
+	b.reload()
+	b.wait(`document.querySelectorAll('#library li').length === 1`)
+	b.check(`document.querySelector('#library h3').textContent === 'Code (1)'`, "grouped as code")
+	b.click(`#library button[aria-label="Practice NeetCode: climbing stairs"]`)
+	b.practising("NeetCode: climbing stairs")
+	shows(typed)
+
+	// The box alone is a change, and it works both ways: also for a solution that
+	// was saved as prose before the box existed.
+	b.click(`a[data-page="texts"]`)
+	b.click(`#library button[aria-label="Review NeetCode: climbing stairs"]`)
+	b.check(ticked, "code opens ticked")
+	b.click("#text-code")
+	b.has("review-state", "Unsaved changes")
+	b.click("#text-form button[type=submit]")
+	b.status("text-status", "Changes saved.")
+	stored("own", "NeetCode: climbing stairs", strings.TrimSpace(body))
+	b.click("#text-code")
+	b.click("#text-practice")
+	b.practising("NeetCode: climbing stairs")
+	b.check(`document.getElementById('practice-text').classList.contains('code')`, "typed as code")
+	stored("code", "NeetCode: climbing stairs", strings.TrimSpace(body))
+	b.click(`a[data-page="texts"]`)
+	b.click("#text-new")
+	b.check(row+` && !`+ticked, "the next text is prose again")
+	b.noErrors()
+	a.stop()
+
+	// The kind of a generated text is known, so there is nothing to choose.
+	f := newClaude(t)
+	g := openEnv(t, b, t.TempDir(), f.signedIn())
+	b.click("#text-code") // an empty text gives way to the generated one
+	b.click("#free-generate")
+	b.status("level-status", "Saved to the library and opened in Review.")
+	b.check(`!`+row, "no box for a generated text")
+	b.check(`!document.getElementById('text-body').classList.contains('code')`, "prose is wrapped")
+	b.click("#text-new")
+	b.check(row, "the box is back for a new text")
+	b.noErrors()
+	g.stop()
+}
+
 func TestBrowserDrill(t *testing.T) {
 	b := newPracticeBrowser(t)
 	f := newClaude(t)

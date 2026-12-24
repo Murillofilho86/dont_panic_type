@@ -216,7 +216,7 @@ func TestUpdateText(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := s.UpdateText(tt.id, "T2", "B2")
+			got, err := s.UpdateText(tt.id, "T2", "B2", "own")
 			if !errors.Is(err, tt.err) || (err == nil && got != want) {
 				t.Fatalf("UpdateText() = %#v, %v", got, err)
 			}
@@ -238,8 +238,22 @@ func TestTextCreated(t *testing.T) {
 	if err != nil || time.Since(at).Abs() > time.Minute {
 		t.Errorf("created = %q, want the present: %v", saved.Created, err)
 	}
-	edited, err := s.UpdateText(saved.ID, "T2", "B2")
+	edited, err := s.UpdateText(saved.ID, "T2", "B2", "")
 	if err != nil || edited.Created != saved.Created {
 		t.Errorf("an edit changed the date from %q to %q: %v", saved.Created, edited.Created, err)
+	}
+}
+
+// An own text can become code and back; TestUpdateText covers a generated one.
+func TestUpdateTextKind(t *testing.T) {
+	s := open(t, t.TempDir())
+	saved, err := s.AddText(Text{Title: "T", Kind: "own", Body: "B"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct{ kind, want string }{{"code", "code"}, {"", "code"}, {"own", "own"}} {
+		if got, err := s.UpdateText(saved.ID, "T", "B", step.kind); err != nil || got.Kind != step.want {
+			t.Errorf("kind %q: got %q, %v; want %q", step.kind, got.Kind, err, step.want)
+		}
 	}
 }

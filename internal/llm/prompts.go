@@ -23,9 +23,9 @@ var levels = map[string]string{
 }
 
 var codeLevels = map[string]string{
-	"beginner":     "About 8 lines. One small function with simple statements.",
-	"intermediate": "About 15 lines. One or two functions with loops, conditions and common data structures.",
-	"advanced":     "About 30 lines. Several functions, or a type with methods, with error handling and varied syntax.",
+	"beginner":     "About 8 lines in all. One small function with simple statements.",
+	"intermediate": "About 15 lines in all. One or two functions with loops, conditions and common data structures.",
+	"advanced":     "About 30 lines in all. A longer algorithm or a data structure, with helper functions and varied syntax.",
 }
 
 // ValidLevel reports whether level is beginner, intermediate or advanced.
@@ -56,10 +56,17 @@ func TopicPrompt(level, topic string) Prompt {
 // CodePrompt asks for a block of source code. The exercise, if any, is the context.
 func CodePrompt(level, language string) Prompt {
 	return Prompt{
-		System: "Write one block of source code for typing practice, in the programming language in the user message.\n" +
+		System: "Write the solution of one coding exercise for typing practice, " +
+			"in the programming language in the user message.\n" +
 			"Rules:\n" +
-			"- Correct and idiomatic code that makes sense on its own.\n" +
-			"- If a context names a problem or a situation, such as a LeetCode exercise or live coding, " +
+			"- Write two parts only. First the implementation: the function or type that solves the exercise. " +
+			"Then, after one blank line, its use: one to three lines that call it with sample data, " +
+			"with the result in a comment. Leave the use out where a call makes no sense, as in a query or a unit test.\n" +
+			"- Leave out the rest of the program and assume that it exists: no imports, using directives or includes, " +
+			"no package or namespace declaration, no main function or class, " +
+			"and no class that only wraps the solution.\n" +
+			"- Correct and idiomatic code.\n" +
+			"- If a context names a problem or a situation, such as a LeetCode or NeetCode exercise or live coding, " +
 			"solve it, and state the problem in a one-line comment at the top.\n" +
 			"- Lines of at most 80 characters, indented with spaces. Never align code or comments with extra spaces.\n" +
 			"- At most three short comments, in English.\n" +

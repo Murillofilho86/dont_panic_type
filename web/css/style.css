@@ -226,6 +226,7 @@ button[type="submit"] { margin-top: 16px; }
 .pending { margin-top: 12px; padding: 12px; border: 1px solid var(--yellow); overflow-wrap: anywhere; }
 .pending p { margin: 0 0 8px; color: var(--yellow-ink); }
 #text-form .actions { margin-top: 16px; }
+#text-body.code { white-space: pre; overflow-x: auto; }
 #text-form button[type="submit"] { margin-top: 0; }
 .feedback { margin-top: 20px; text-align: center; }
 .comment { max-width: 70ch; margin: 12px auto 0; color: var(--bright-foreground); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -248,7 +249,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 .settings { display: flex; align-items: center; gap: 10px; }
 .settings label { margin: 0; }
 .settings select { margin-right: 10px; padding-block: 4px; }
-.settings .check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 32px; margin: 0; text-align: center; }
 .metrics dt { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; }

@@ -154,7 +154,7 @@ func (a *api) putText(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &in) || !hasTitleAndBody(w, in) {
 		return
 	}
-	saved, err := a.store.UpdateText(r.PathValue("id"), in.Title, in.Body)
+	saved, err := a.store.UpdateText(r.PathValue("id"), in.Title, in.Body, in.Kind)
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())

@@ -33,7 +33,7 @@ Improve English typing speed and accuracy while rehearsing material that matters
 | Topic passage | Level + topic | Yes |
 | Code | Level + programming language + context (such as LeetCode or live coding) | Yes |
 | Interview answer | Résumé + question + level | Yes |
-| Own text | Pasted by the user | No |
+| Own text or code | Pasted by the user, who says whether it is code | No |
 
 The LLM can also suggest interview questions from the résumé and a target role.
 
@@ -49,7 +49,7 @@ Everything the LLM writes, except the instructor comment, accepts an optional **
 | Intermediate | ~110 words | Natural sentences, commas and periods |
 | Advanced | ~180 words | Varied vocabulary, numbers, quotes, parentheses, semicolons |
 
-For code the levels are about 8, 15 and 30 lines.
+For code the levels are about 8, 15 and 30 lines. Generated code is only the solution and a short use of it: no imports, namespaces, `Main` or wrapper class.
 
 ### 1.5 Main flow (interview)
 1. The user pastes or loads a résumé (`.txt` or `.md`).
@@ -138,7 +138,7 @@ dont_panic_type/
 | `GET /api/data` | Résumé, library and sessions |
 | `PUT /api/cv` | Save the résumé |
 | `POST /api/texts` | Save a text to the library |
-| `PUT /api/texts/{id}` | Update a text after review |
+| `PUT /api/texts/{id}` | Update a text after review; `kind` switches a text of the user between `own` and `code` |
 | `DELETE /api/texts/{id}` | Delete a text |
 | `POST /api/sessions` | Save a session result |
 | `GET /api/stats` | Totals, daily averages, trend, weak keys and words; `?days=N` limits the period, `?top=N` the lists |
@@ -303,8 +303,8 @@ Navigation: **Texts**, **Practice**, **Progress**. Interface language and practi
 +--- Levels & Topics ---+--- Interview --------+--- Review -----------+
 | level                 | résumé               | title                |
 | built-in / free text  | role, suggestions    | editable text        |
-| topic                 | question, generate   | practice / save      |
-| code: language,       |                      |                      |
+| topic                 | question, generate   | code or prose        |
+| code: language,       |                      | practice / save      |
 |   context, level      |                      |                      |
 +-----------------------+----------------------+----------------------+
 | Library                                                           |

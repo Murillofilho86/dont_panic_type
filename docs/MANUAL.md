@@ -68,6 +68,10 @@ Choose a **Level** first. It sets the length and the difficulty of every text of
 3. Choose the **Code level**: about 8, 15 or 30 lines.
 4. Click **Generate code**.
 
+You get the solution and a line or two that use it, without the rest of the program: no imports and no `Main`.
+
+To type a solution you wrote, for LeetCode or NeetCode for example, see [Type your own code](#type-your-own-code).
+
 ### Interview
 
 1. Paste your résumé, or load a `.txt` or `.md` file, and click **Save résumé**. Take out your phone number, address and ID numbers first: the résumé is sent to the provider named in the panel.
@@ -83,7 +87,17 @@ The answer is written in the first person, from your résumé. Check it in Revie
 - To use your own text, click **New text**, paste it and give it a title. Click **Save** if you want to keep it.
 - If a text is generated while Review has unsaved changes, your changes stay. The new text waits behind **Open it in Review**.
 
-Your own texts are typed as one paragraph, without line breaks. Only generated code keeps its lines.
+Your own texts are typed as one paragraph, without line breaks, unless you mark them as code.
+
+#### Type your own code
+
+1. In Review, click **New text** and paste your solution.
+2. Tick **Code: keep the lines and the indentation**.
+3. Give it a title, such as "NeetCode: contains duplicate", and click **Save** to keep it, or **Practice** to type it at once.
+
+![Review, with a pasted solution marked as code](images/own-code.png)
+
+A solution that you saved before without the mark still has its lines: open it with **Review**, tick **Code** and save. No LLM is needed, and your code never leaves your computer.
 
 ## 4. Find a text again: the library
 

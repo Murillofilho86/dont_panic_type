@@ -90,7 +90,8 @@
               <option value="intermediate">Intermediate (about 15 lines)</option>
               <option value="advanced">Advanced (about 30 lines)</option>
             </select>
-            <p id="code-note" class="note">Press Enter at the end of each line. The indentation is typed for you.</p>
+            <p id="code-note" class="note">Press Enter at the end of each line. The indentation is typed for you.
+              To type a solution of your own, paste it in Review and tick Code.</p>
             <div class="stack">
               <button type="submit" id="code-generate" class="button-llm" aria-describedby="code-note code-reason" disabled>Generate code</button>
             </div>
@@ -160,6 +161,7 @@
             <input id="text-title" type="text" autocomplete="off">
             <label for="text-body">Text</label>
             <textarea id="text-body" rows="10"></textarea>
+            <label id="text-code-row" class="check"><input id="text-code" type="checkbox"> Code: keep the lines and the indentation</label>
             <div class="actions">
               <button type="button" id="text-practice">Practice</button>
               <button type="submit">Save</button>

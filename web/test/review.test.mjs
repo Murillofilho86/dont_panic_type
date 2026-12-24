@@ -1,33 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  describe, details, entryOf, generatedEntry, groupTexts, isDirty, newEntry, questionOf, savePlan, upsert,
+  describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, questionOf, savePlan, tidyBody, upsert,
 } from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
+const draft = (title, body, kind = 'own') => ({ title, body, kind });
 
 test('an opened text is clean until it is edited', () => {
   const entry = entryOf({ ...saved, title: 'Two\r\nlines', body: 'a\r\nb\rc' });
   assert.equal(entry.title, 'Twolines'); // what an input shows
   assert.equal(entry.body, 'a\nb\nc'); // what a textarea holds
   assert.equal(entry.id, '1');
-  assert.equal(isDirty(entry, 'Twolines', 'a\nb\nc'), false);
-  assert.equal(isDirty(entry, 'Twolines', 'a\nb'), true);
-  assert.equal(isDirty(entry, 'Other', 'a\nb\nc'), true);
-  assert.equal(isDirty(newEntry(), '', ''), false);
-  assert.equal(isDirty(newEntry(), '', 'x'), true);
+  assert.equal(isDirty(entry, draft('Twolines', 'a\nb\nc', 'topic')), false);
+  assert.equal(isDirty(entry, draft('Twolines', 'a\nb', 'topic')), true);
+  assert.equal(isDirty(entry, draft('Other', 'a\nb\nc', 'topic')), true);
+  assert.equal(isDirty(newEntry(), draft('', '')), false);
+  assert.equal(isDirty(newEntry(), draft('', 'x')), true);
 });
 
 test('saving creates a new text once and then updates the same entry', () => {
-  assert.equal(savePlan(newEntry(), 'T', 'B', false), 'create');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly high.', false), 'update');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', false), 'none');
+  assert.equal(savePlan(newEntry(), draft('T', 'B'), false), 'create');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly high.', 'topic'), false), 'update');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly.', 'topic'), false), 'none');
 });
 
 test('practising updates an edited entry and never adds one', () => {
-  assert.equal(savePlan(newEntry(), 'T', 'B', true), 'none');
-  assert.equal(savePlan(saved, 'Bees!', 'Bees fly.', true), 'update');
-  assert.equal(savePlan(saved, 'Bees', 'Bees fly.', true), 'none');
+  assert.equal(savePlan(newEntry(), draft('T', 'B'), true), 'none');
+  assert.equal(savePlan(saved, draft('Bees!', 'Bees fly.', 'topic'), true), 'update');
+  assert.equal(savePlan(saved, draft('Bees', 'Bees fly.', 'topic'), true), 'none');
 });
 
 test('upsert replaces by id and never copies', () => {
@@ -74,4 +75,19 @@ test('details show level, context and date, as far as they are known', () => {
     /^Beginner · HR interview · Mar 4, 2026, /);
   assert.equal(details({ level: 'beginner' }), 'Beginner');
   assert.equal(details({}), '');
+});
+
+test('an own text can switch between prose and code, a generated one cannot', () => {
+  const own = entryOf({ id: '1', kind: '', title: 'T', body: 'B' }); // as in old files
+  assert.equal(own.kind, 'own');
+  assert.ok(isOwn(own) && isOwn(newEntry()) && !isOwn(saved));
+  assert.equal(savePlan(own, draft('T', 'B', 'code'), true), 'update');
+  assert.equal(savePlan(own, draft('T', 'B', 'own'), true), 'none');
+  assert.equal(isDirty(newEntry(), draft('', '', 'code')), false, 'an empty text is not worth keeping');
+});
+
+test('code is saved with the indentation of its first line', () => {
+  assert.equal(tidyBody({ kind: 'code', body: '\n  \n    if a:\n        b\n  \n' }), '    if a:\n        b');
+  assert.equal(tidyBody({ kind: 'code', body: '  a' }), '  a');
+  assert.equal(tidyBody({ kind: 'own', body: '\n  Some text. \n' }), 'Some text.');
 });

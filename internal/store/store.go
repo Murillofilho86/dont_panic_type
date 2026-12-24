@@ -118,8 +118,10 @@ func (s *Store) AddText(t Text) (Text, error) {
 	return t, err
 }
 
-// UpdateText replaces the title and body of a text and returns it as stored.
-func (s *Store) UpdateText(id, title, body string) (Text, error) {
+// UpdateText replaces the title and body of a text and returns it as stored. kind
+// says whether a text of the user is prose or code. It is ignored if empty, and on
+// generated texts, which are the ones with a level.
+func (s *Store) UpdateText(id, title, body, kind string) (Text, error) {
 	var saved Text
 	err := s.update(func(d *Data) error {
 		i := slices.IndexFunc(d.Texts, func(t Text) bool { return t.ID == id })
@@ -127,6 +129,9 @@ func (s *Store) UpdateText(id, title, body string) (Text, error) {
 			return ErrNotFound
 		}
 		d.Texts[i].Title, d.Texts[i].Body = title, body
+		if kind != "" && d.Texts[i].Level == "" {
+			d.Texts[i].Kind = kind
+		}
 		saved = d.Texts[i]
 		return nil
 	})
