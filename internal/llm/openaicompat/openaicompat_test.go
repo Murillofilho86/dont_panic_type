@@ -82,6 +82,9 @@ func TestOpenAIGenerate(t *testing.T) {
 			if got[0].body["model"] != tt.wantModel {
 				t.Errorf("model = %v, want %s", got[0].body["model"], tt.wantModel)
 			}
+			if len(got[0].body) != 3 || got[0].body["max_tokens"] == nil { // no tools, and nothing else either
+				t.Errorf("request = %v, want model, messages and max_tokens only", got[0].body)
+			}
 			msgs, _ := got[0].body["messages"].([]any)
 			if len(msgs) != 2 || msgs[0].(map[string]any)["role"] != "system" ||
 				msgs[1].(map[string]any)["role"] != "user" ||

@@ -6,6 +6,7 @@ A local typing trainer for English on Arch-based Linux, shipped as one Go binary
 
 - [User manual](docs/MANUAL.md): how to use each screen, with pictures
 - [SPEC.md](SPEC.md): product, architecture and design
+- [Backlog](docs/BACKLOG.md): what comes next, and why
 
 ## Requirements
 
@@ -29,6 +30,21 @@ Only generated text needs an LLM. The app reads one key when it starts, and the 
 ```sh
 LLM_API_KEY=your-key
 LLM_MODEL=vendor/model      # optional
+```
+
+OpenCode Zen needs only its key. Another compatible API, such as a server on your own computer, also needs its name, address and model:
+
+```sh
+# OpenCode Zen
+LLM_API_KEY=your-opencode-key
+```
+
+```sh
+# A local server with an OpenAI-compatible API
+LLM_PROVIDER=openai
+LLM_BASE_URL=http://localhost:11434/v1
+LLM_MODEL=the-model-it-serves
+LLM_API_KEY=anything        # sent as it is; the app needs one even if the server does not
 ```
 
 | Variable | Meaning |

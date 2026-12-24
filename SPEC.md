@@ -33,13 +33,14 @@ Improve English typing speed and accuracy while rehearsing material that matters
 | Topic passage | Level + topic | Yes |
 | Code | Level + programming language + context (such as LeetCode or live coding) | Yes |
 | Interview answer | Résumé + question + level | Yes |
+| Drill | Level + the keys and words with most errors in the last 20 sessions, never the texts | Yes |
 | Own text or code | Pasted by the user, who says whether it is code | No |
 
 The LLM can also suggest interview questions from the résumé and a target role.
 
 Everything the LLM writes, except the instructor comment, accepts an optional **context**: what the practice is for, such as "HR interview", "Technical interview" or "a meeting with a client". It guides subject, kind of questions, vocabulary and tone.
 
-**Every LLM-generated practice text** (free passage, topic passage, code, interview answer) is saved to the library as soon as it is generated, so it can be practised again without calling the LLM. Suggested questions and instructor comments are not practice texts and are not saved.
+**Every LLM-generated practice text** (free passage, topic passage, code, interview answer, drill) is saved to the library as soon as it is generated, so it can be practised again without calling the LLM. Suggested questions and instructor comments are not practice texts and are not saved.
 
 ### 1.4 Levels
 
@@ -113,7 +114,9 @@ dont_panic_type/
   internal/stats/               totals and weak spots of the saved sessions
   internal/system/              keyboard layout and theme detection
   web/                          index.html, css/, js/, fonts/  (embedded)
-  docs/                         user manual and its pictures
+  e2e/                          end-to-end tests, with a real browser and a fake LLM
+  scripts/                      font download
+  docs/                         user manual, its pictures and the backlog
   Makefile
   README.md
   SPEC.md
@@ -144,7 +147,7 @@ dont_panic_type/
 | `GET /api/stats` | Totals, daily averages, trend, weak keys and words; `?days=N` limits the period, `?top=N` the lists |
 | `POST /api/generate` | `{kind, input, context, level, model}` returns `{text}`, plus `id` for practice texts |
 
-`kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `feedback`. For `code`, `input` is the programming language. Errors return `{"error": "..."}` with a suitable status code.
+`kind` is one of `level`, `topic`, `answer`, `code`, `drill`, `questions`, `feedback`. For `code`, `input` is the programming language. For `drill`, the server fills it with the weakest keys and words. Errors return `{"error": "..."}` with a suitable status code.
 
 ### 2.6 Data model
 
@@ -352,14 +355,16 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 - Manual: a real LLM provider, Hyprland detection, dead keys on ABNT2 and US International.
 
 ### 5.2 Acceptance criteria
-- [ ] `make build` produces one static binary.
-- [ ] Built-in and pasted text work without credentials or internet.
-- [ ] An interview answer can be generated, edited, typed and saved.
-- [ ] Every generated practice text is in the library and can be practised again after a restart, without credentials.
-- [ ] Each of the three layouts highlights the correct key, Shift and finger.
-- [ ] History survives a restart.
-- [ ] Requests with a foreign `Host` are rejected.
-- [ ] Requests to the model define no tools.
+Each one names the test that proves it.
+
+- [x] `make build` produces one static binary. No test: checked by hand with `file bin/dont-panic-type`.
+- [x] Built-in and pasted text work without credentials or internet. (`TestBrowserWithoutClaude`)
+- [x] An interview answer can be generated, edited, typed and saved. (`TestBrowserInterview`)
+- [x] Every generated practice text is in the library and can be practised again after a restart, without credentials. (`TestBrowserInterview`)
+- [x] Each of the three layouts highlights the correct key, Shift and finger. (`TestKeyboardHighlight`)
+- [x] History survives a restart. (`TestAPIAndPersistence`)
+- [x] Requests with a foreign `Host` are rejected. (`TestRequestGuard`)
+- [x] Requests to the model define no tools. (`TestGenerateAPI`, `TestOpenAIGenerate`)
 
 ### 5.3 Milestones
 1. Server, embedded UI, store.
@@ -368,8 +373,10 @@ The result panel appears on completion, with WPM, accuracy, time, weak keys, wea
 4. Claude integration and interview flow.
 5. Progress screen, theme following, polish.
 
+The next milestones are the epics of [docs/BACKLOG.md](docs/BACKLOG.md), in its order.
+
 ### 5.4 Later ideas
-PDF résumé import, native window.
+PDF résumé import, native window. Section 6 of the backlog has more.
 
 ---
 
