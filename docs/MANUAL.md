@@ -80,11 +80,17 @@ To type a solution you wrote, for LeetCode or NeetCode for example, see [Type yo
 ### Interview
 
 1. Paste your résumé, or load a `.txt` or `.md` file, and click **Save résumé**. Take out your phone number, address and ID numbers first: the résumé is sent to the provider named in the panel.
-2. Add a **Context**, such as "Technical interview" or "HR interview".
+2. Add a **Context**, such as "Technical interview" or "HR interview". You can also paste the requirements of the job: **Suggest questions** then asks about the main ones, and includes one that your résumé does not show.
 3. Type a **Question**. Or fill in the **Target role**, click **Suggest questions** and click the one you want.
-4. Choose the **Answer level** and click **Generate answer**.
+4. Choose the **Answer level** and click **Generate answer**. The level is how long you will speak: about 30 seconds, 1 minute or 1.5 minutes.
 
-The answer is written in the first person, from your résumé. Check it in Review before you learn it: a language model can get facts wrong.
+The answer is written in the first person, from your résumé, to be said aloud: short sentences and common words. It keeps to what your résumé shows:
+
+- If the résumé shows the experience, the answer says so plainly.
+- If it shows something similar, the answer says that it is similar and names the difference.
+- If it shows nothing related, the answer says so in one sentence, relates your closest experience and says how you would learn the rest.
+
+It says "I" for what you did, and "we" or "the team" for what your résumé gives to a team. Check it in Review before you learn it: a language model can get facts wrong, and a fact that your résumé lacks belongs in the résumé, not in the answer.
 
 ### Review: edit, or bring your own text
 

@@ -430,6 +430,18 @@ func TestBrowserInterview(t *testing.T) {
 	b.disabled(false)
 	b.has("cv-note", "is sent to "+f.host()+" during generation")
 
+	// The level of an answer is a length to speak, and the values stay those of the levels.
+	var options []string
+	b.eval(`[...document.getElementById('answer-level').options].map((o) => o.value + ': ' + o.textContent)`, &options)
+	if want := []string{
+		"beginner: Beginner (about 60 words, 30 s aloud)",
+		"intermediate: Intermediate (about 110 words, 1 min aloud)",
+		"advanced: Advanced (about 180 words, 1.5 min aloud)",
+	}; !reflect.DeepEqual(options, want) {
+		t.Errorf("answer levels = %q, want %q", options, want)
+	}
+	b.check(`document.getElementById('answer-level').value === 'intermediate'`, "Intermediate stays the default")
+
 	// Nothing is sent until the résumé is saved.
 	b.click("#answer-generate")
 	b.has("interview-status", "Error: Type a question or pick a suggested one.")
