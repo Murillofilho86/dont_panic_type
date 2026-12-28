@@ -106,6 +106,7 @@ flowchart LR
 | Window | Default browser, opened with `xdg-open` | No WebKitGTK dependency |
 | Persistence | One JSON file, atomic writes | Small, single-user data |
 | LLM | A `Generator` interface with two adapters: the Anthropic Go SDK, and the OpenAI chat completions protocol over `net/http` | The user picks the provider; no external program |
+| Speech | The browser's speech synthesis (`speechSynthesis`), in Google Chrome only | No server and no dependency. Chrome has good English voices; Chromium and Firefox on Linux have none without speech-dispatcher |
 
 Generation needs a key for an LLM provider and, unless the provider is a local server, internet. The app must work without them for built-in and pasted text.
 
@@ -245,6 +246,7 @@ The `feedback` prompt receives metrics only (never the résumé or text) and rep
 - Send `Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'`.
 - Escape all user and LLM text before inserting it in the page.
 - The résumé is stored locally but **is sent to the model provider** during generation. The UI must say so and advise removing phone, address and ID numbers.
+- Listen (4.5) uses the browser's voice. A voice that is not local, such as Chrome's Google voices, sends the text to its provider to be read. The UI says so next to the button.
 
 ---
 
@@ -425,6 +427,8 @@ The library has a tab for each kind of text that it holds, newest first, each te
 The toolbar also has the stage of the text (3.5). Changing it starts the text again.
 
 While Caps Lock is on, a short notice appears below the text and the Caps key of the virtual keyboard is lit.
+
+A **Listen** button reads the whole text aloud once, in English, with the browser's voice. It works only in Google Chrome, told apart by `navigator.userAgentData.brands`; in any other browser it stays visible but disabled, and says that Listen is only available in Google Chrome. The voice is Google US English if there is one, else another US English voice, else any English voice. While it reads it says **Stop**. The first key, Restart, a change of stage or another text stops it, and the time still starts at the first key. In Full text it is offered before typing and in the result; in a recall stage and in the weekly check only in the result, so that the text is not given away and the check stays comparable; never in code. In Chrome without an English voice the button is off and says why.
 
 Before a full text the app sets one goal, shown below the text, from the last five counted sessions of the same level (code is compared with code): while their average accuracy is below 96%, that average plus one point; otherwise their average WPM plus two, reached only with an accuracy of 96% or more. There is no goal until there are three such sessions, nor in a drill, a weekly check or prose without a level. The result says whether the goal was reached, and by how much.
 

@@ -133,6 +133,7 @@ Start typing: the clock starts with your first key.
 - **Dead keys:** on a layout with accents, characters such as `'` may need the key and then Space. A hint appears when that is so.
 - **Caps Lock:** a notice appears below the text while it is on.
 - **Restart** goes back to the beginning.
+- **Listen** reads the whole text aloud once, so that you hear how it is pronounced. Click it again to stop; your first key stops it too, and the clock still starts with that key. In a recall stage and in the weekly check it waits for the result, so that it does not give the text away. Code is never read.
 - If the text goes dim and a warning appears, click on it to go on typing.
 
 | Number | Meaning |
@@ -287,5 +288,7 @@ Text leaves your computer only when you click a button with a purple outline. [G
 | "the account has no credits" (402) | Add credits on the site of the provider, or choose a free model with `LLM_MODEL`. |
 | "timed out" | The model took more than 3 minutes. Try again, or choose a faster model. |
 | "No supported layout detected" | Choose your keyboard in **Layout**. |
+| "Listen is only available in Google Chrome" | Open the app in Google Chrome. Other browsers on Linux have no English voice that reads well. |
+| "Chrome has no English voice" or "The text could not be read" | Chrome's voice is online: check your connection and reload the page. |
 | The session was not saved | Check that the app is still running in the terminal, then click **Retry saving**. |
 | The app stops and says that the data file is corrupt | The file was left as it was. Restore your backup, or move the file away to start over. |

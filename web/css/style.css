@@ -273,7 +273,7 @@ body[data-page="practice"] main { padding-block: 8px; }
 .recall .typing-only, #practice-session:not(.recall) .recall-only { display: none; }
 /* A stage typed freely has a clock instead of the typing numbers and the keyboard. */
 #practice-session:not(.free) .free-only, .free .toolbar .metrics > div:not(.free-only),
-.free .keys-only, .free .below-text { display: none; }
+.free .keys-only, .free .below-text > :not(.listen) { display: none; }
 #free label { display: block; margin-top: 12px; }
 #free textarea { width: 100%; }
 #free-points { margin: 0; color: var(--gold-ink); }
@@ -381,6 +381,11 @@ body[data-page="practice"] main { padding-block: 8px; }
 .layout-status.warning, .hint { color: var(--yellow-ink); }
 .hint:not(:empty) { padding: 2px 12px; border: 1px solid var(--yellow); }
 .below-text button { padding-block: 5px; }
+/* Listen reads the text aloud (SPEC 4.5); Restart stays at the end of the row. */
+.listen { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.listen p { font-size: 0.9rem; }
+.listen p:empty { display: none; }
+.listen .reason.error { color: var(--red-ink); }
 
 /* Keyboard: a 60 column grid, four columns per key unit. The bottom padding is for the wrists. */
 .keyboard {

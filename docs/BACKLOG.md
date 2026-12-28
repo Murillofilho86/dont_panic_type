@@ -1,11 +1,11 @@
 # Don't panic type!: Backlog
 
-What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 11 epics. Written against commit `0111c19`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
+What to build after milestone 5 of [SPEC.md](../SPEC.md): 8 decisions and 12 epics. Written against commit `0111c19`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
 
 ## TL;DR
 
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
-- **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7).
+- **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
 - Every new feature works without an LLM. No epic adds a dependency.
 
@@ -54,8 +54,11 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 7 decisions and 11 epi
 | E8. Progress of one text | Show how the user got better at one answer | E1 | S | Done |
 | E9. Keep your own version | Save what was typed in one's own words as the answer | E5 | S | To do |
 | E10. Several interviews | Prepare more than one interview, each with its date and answers | E4 | L | To do |
+| E11. Listen to the text | Hear how a text is pronounced, read once by the browser's voice | ADR-8 | S | Done |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
+
+E11 was added on 28 December 2026 and comes before E9 and E10, at the user's request.
 
 E2 comes before recall because its statistics need about 20 sessions of data before they are useful. The weekly check (E1.4) comes early for the same reason: it needs a baseline from before the new features.
 
@@ -181,6 +184,28 @@ Days on which a text is reviewed when every review is passed. Day 0 is the first
 **Decision:** One saved date, `interviewDate`. Every text in the plan works towards it.
 
 **Consequences:** With two interviews close together, the user sets the nearest one. Several interviews, each with its own answers, wait in section 6.
+
+### ADR-8. Read the text with the browser's voice
+
+**Status:** Accepted on 28 December 2026
+
+**Context:** The user learns English and wants to hear how a text is pronounced. Four ways were compared:
+
+| Voice | Sound | Where the text goes | Cost to build |
+|---|---|---|---|
+| The browser's speech synthesis (Web Speech API) | Depends on the browser | To Google, with Chrome's Google voices | Page only |
+| Kokoro, a local model behind an OpenAI-compatible `/v1/audio/speech` | Natural | Stays on the machine | A server the user runs, and a route in Go |
+| A cloud voice, such as OpenRouter's `/api/v1/audio/speech` | Natural | To the provider, résumé-based answers included | The same route, and a cost per character |
+| A voice model inside the binary | Natural | Stays on the machine | Breaks the static binary |
+
+Checked on 28 December 2026 on the user's machine: Chrome 159 lists 19 voices, among them Google US English, and the user heard a sentence read with it and found it good. Chromium has no voice and fails with `synthesis-failed`. Firefox 162 has none, because on Linux it needs speech-dispatcher, which is not installed.
+
+**Decision:** The page reads the text with `speechSynthesis`, in Google Chrome only. It checks the browser first, with `navigator.userAgentData.brands`, which names Google Chrome there and not in Chromium, Brave, Edge or Firefox. The voice is Google US English if it is there, else another US English voice, else any English voice. No server, no Go code, no dependency. The text is read once, whole. Saying each word as it is typed was considered and dropped: the sound would have to be ready before the word ends, and a word alone can be ambiguous ("read", "live").
+
+**Consequences:**
+- Chrome's Google voices are online: the text is sent to Google to be read. The screen says so when the voice is not local.
+- In any other browser the button stays visible but disabled, and says that Listen is only available in Google Chrome. In Chrome without an English voice it is off too, and says why.
+- If Chrome's voice goes away, or the user moves to Firefox, a local Kokoro server can take its place behind the same button (section 6).
 
 ---
 
@@ -479,6 +504,38 @@ E9 and E10 get their criteria when they start.
 
 ---
 
+### E11. Listen to the text
+
+**Objective:** Hear how a text is pronounced before or after typing it.
+
+**Description:** The app trains typing and memory, but an interview answer is spoken, and the user is learning English. This epic adds one button that reads the text aloud once, with the browser's voice (ADR-8).
+
+#### E11.1 Listen `frontend`
+- [x] Practice has a **Listen** button that reads the whole text once, in English. While it reads, the button says **Stop** and stops it.
+- [x] The first key typed, Restart, a change of stage and another text all stop the reading.
+- [x] Reading changes no metric: the clock still starts at the first key.
+
+#### E11.2 When it is offered `frontend`
+- [x] Full text: before typing and in the result.
+- [x] A recall stage and the weekly check: only in the result, so that the text is not given away and the check stays comparable. The repeated part follows its stage.
+- [x] Code: never.
+
+#### E11.3 Browser, voice and privacy `frontend`
+- [x] The browser is checked first. In any browser but Google Chrome the button stays visible but disabled, with "Listen is only available in Google Chrome."
+- [x] The voice is Google US English, else another US English voice, else any English voice. Voices that load after the page are picked up.
+- [x] In Chrome without an English voice the button is disabled and the reason is shown next to it.
+- [x] When the voice is not local, a note next to the button says that the text is sent to the voice's provider to be read.
+
+**Touches:** `web/js/listen.js` (new), `web/js/listen-panel.js` (new), `e2e/listen_test.go` (new), `web/js/practice.js`, `web/index.html`, `web/css/style.css`, `docs/MANUAL.md`.
+
+**SPEC:** 2.2, 2.9, 4.5.
+
+**Not in this epic:** saying each word as it is typed, a slower speed, choosing the voice, a local voice server, Firefox.
+
+**It worked if:** the user keeps listening to new texts after two weeks. If the voice sounds wrong or stops working, reopen ADR-8 and add Kokoro.
+
+---
+
 ## 5. Not doing
 
 | Idea | Why not |
@@ -501,6 +558,7 @@ E9 and E10 get their criteria when they start.
 | Progress of one kind of text (one text is E8) | E1 has some weeks of data |
 | Other versions of an answer, written by the LLM | Answers still sound recited after E5 |
 | Export answers as Anki cloze cards | Someone asks for it |
+| A local voice (Kokoro) for Listen | Chrome's voice goes away, or the user moves to Firefox (ADR-8) |
 | PDF résumé import, native window | From SPEC 5.4 |
 
 ## 7. Open questions

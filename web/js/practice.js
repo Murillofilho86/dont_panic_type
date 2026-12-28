@@ -12,6 +12,7 @@ import { hide, partWith } from './hide.js';
 import { captureTyping } from './input.js';
 import { initKeyboard } from './keyboard.js';
 import { initLayoutPicker } from './layout-picker.js';
+import { initListen } from './listen-panel.js';
 import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
 import { preferenceCookie, readPreference } from './prefs.js';
@@ -63,6 +64,10 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   let run = 0; // counts runs, so that a late goal is not given to another
   const free = initFree(finishFree);
   const speak = initSpeak(api);
+  // While the text is still to be typed, the first key then stops the reading.
+  const listen = initListen(() => {
+    if (state && !isDone(state)) focus();
+  });
 
   // Shows on the keyboard and hands how to type the character at the cursor.
   function showNextKey() {
@@ -172,6 +177,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     if (!state || isDone(state)) return;
     if (char === '\n' && !code) return; // Enter is only part of code
     if (!predictForm.hidden) endPrediction(); // typing skips the question
+    listen.stop();
     const previous = state.pos;
     state = typeChar(state, char, performance.now());
     paint(previous);
@@ -240,6 +246,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     typing.reset();
     free.close();
     speak.close();
+    listen.stop();
     byId('practice-session').classList.toggle('recall', stage.value !== 'full');
     byId('practice-session').classList.toggle('free', isFree(stage.value));
     session = null;
@@ -265,6 +272,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     spans.forEach((_, i) => paint(i));
     view.scrollTop = 0;
     updateMetrics();
+    listen.set(text, { code, stage: stage.value, check: practised.kind === 'check' });
     const { asked } = recallOf(state);
     if (stage.value === 'full') loadGoal(run);
     else if (asked > 0) askPrediction(asked, 'hidden word', 'hidden words', 'remember');
@@ -279,6 +287,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     byId('keyboard').hidden = true;
     const points = pointLines(item.points);
     free.start(points, item.body.trim(), stage.value === 'points');
+    listen.set(whole, { stage: stage.value });
     askPrediction(points.length, 'key point', 'key points', 'cover');
   }
 
@@ -346,6 +355,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       ...(predicted !== null && { predicted }),
     };
     showPrediction(asked);
+    listen.finished();
     nameRecall(true);
     byId('result-recall').textContent = `${recalled} of ${asked}`;
     showLines(byId('result-missed'), missed);
@@ -358,6 +368,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
 
   function finish() {
     stopTimer();
+    listen.finished();
     nameRecall(false);
     const { asked, recalled, missed } = recallOf(state);
     session = {
@@ -411,6 +422,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   });
   byId('free-input').addEventListener('input', () => {
     if (!predictForm.hidden) endPrediction();
+    listen.stop();
   });
   stage.addEventListener('change', restart);
   repeat.addEventListener('click', () => {
