@@ -22,7 +22,7 @@ In the project directory:
 make run
 ```
 
-This builds the app, starts it and opens your browser. The address is also printed in the terminal, usually `http://127.0.0.1:7777`. If that port is busy, the app picks another one.
+This builds the app, starts it and opens your browser. Use Google Chrome if you want to hear texts read aloud: **Listen** works only there. The address is also printed in the terminal, usually `http://127.0.0.1:7777`. If that port is busy, the app picks another one.
 
 Press Ctrl+C in the terminal to stop the app. Everything you saved is there the next time.
 
@@ -277,7 +277,7 @@ Your résumé, library, interview date and sessions are in one file on your comp
 - **Start over:** stop the app and move the file somewhere else.
 - **Go back to an older version of the app:** copy the file first. A new version opens old files, but an old version drops what it does not know, such as the level of each session, the interview plan or the key points.
 
-Text leaves your computer only when you click a button with a purple outline. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
+Text leaves your computer only when you click a button with a purple outline, or **Listen**, which sends the practice text to Google to read it aloud. [Generated text and privacy](../README.md#generated-text-and-privacy) lists what each one sends.
 
 ## 9. When something goes wrong
 

@@ -13,6 +13,7 @@ A local typing trainer for English on Arch-based Linux, shipped as one Go binary
 - Go 1.25 or newer (required by the Anthropic Go SDK)
 - Node.js, only to run the JavaScript tests
 - A key for an LLM, only to generate text: see [Choosing the LLM](#choosing-the-llm). Built-in and pasted text work without it.
+- Google Chrome, only to hear a text with **Listen**. Everything else works in any browser.
 
 ## Choosing the LLM
 
@@ -85,6 +86,7 @@ Each generation is one request to the LLM provider, without tools, and is stoppe
 - **Suggest key points sends the text** in Review, which may be an answer made from your résumé, to the LLM provider. It sends nothing else, and only when you click it. You can also write the points yourself.
 - Every other request, except the instructor comment, also sends the context, if you write one.
 - Free and topic passages send the level and the topic. Code practice sends the level and the programming language. A generated drill sends the level, the keys you miss most with a percentage, and the words with most errors, never the text. The instructor comment sends typing metrics, including the keys and words with most errors, never the résumé or the text.
+- **Listen sends the practice text to Google**, which may be an answer made from your résumé: Chrome's English voices are online. It sends nothing else, and only when you click it. The screen says so next to the button.
 - What you type in your own words, in the Key points and Question only stages, is not saved or sent anywhere. Nothing is recorded when you say an answer aloud.
 - The app does not write the résumé or generated text to any log.
 - If `LLM_BASE_URL` or, for Claude, `ANTHROPIC_BASE_URL` is set, requests and credentials go to that address instead.

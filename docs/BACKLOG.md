@@ -1,12 +1,13 @@
 # Don't panic type!: Backlog
 
-What to build after milestone 5 of [SPEC.md](../SPEC.md): 8 decisions and 12 epics. Written against commit `0111c19`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
+What to build after milestone 5 of [SPEC.md](../SPEC.md): 8 decisions and 12 epics. Written against commit `0111c19`; status last updated on 28 December 2026, at `v1.1.0`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
 
 ## TL;DR
 
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
 - **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
+- **Status:** E0 to E8 and E11 are done. E9 and E10 are still to do.
 - Every new feature works without an LLM. No epic adds a dependency.
 
 ---
@@ -546,6 +547,7 @@ E9 and E10 get their criteria when they start.
 | Speech recognition, video or posture feedback | Heavy for a local app, and Yoodli and Big Interview already do it |
 | Made-up words, as in keybr | The goal is real English and the user's own answers |
 | Pronunciation in IPA for difficult words | Needs a dictionary inside the binary |
+| Saying each word aloud as it is typed | ADR-8: the sound would have to be ready before the word ends, and a word alone can be ambiguous |
 | Accounts, rankings, cloud sync | SPEC 1.2 |
 
 ## 6. Later
