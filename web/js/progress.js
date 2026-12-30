@@ -13,9 +13,14 @@ export const byDate = (sessions) => [...sessions].sort((a, b) => (Date.parse(a.d
 // internal/stats has the same rule.
 const isCounted = ({ kind, stage }) => kind !== 'drill' && (!stage || stage === 'full');
 
-// The counted sessions of a scope: a level of prose, 'code', or '' for all prose.
-export const counted = (sessions, scope) => sessions.filter((session) => isCounted(session)
-  && (session.kind === 'code' ? scope === 'code' : scope === '' || session.level === scope));
+// The help the on-screen keyboard gave while a session was typed. Older sessions have none saved.
+export const helpOf = ({ keyboard }) => keyboard || 'always';
+
+// The counted sessions of a scope: a level of prose, 'code', or '' for all prose. With help,
+// only those typed with that keyboard help; without it, every one (see keyboardNote).
+export const counted = (sessions, scope, help = '') => sessions.filter((session) => isCounted(session)
+  && (session.kind === 'code' ? scope === 'code' : scope === '' || session.level === scope)
+  && (!help || helpOf(session) === help));
 
 export const isFull = ({ stage }) => !stage || stage === 'full';
 
@@ -38,6 +43,19 @@ export function nextCheck(sessions, level, now) {
   next.setDate(next.getDate() + 7);
   next.setHours(0, 0, 0, 0);
   return next > now ? next : null;
+}
+
+// What Progress says when sessions of another keyboard help are left out of the numbers, or ''.
+// sessions: all of them. help: the current one. The weekly checks follow the same rule.
+export function keyboardNote(sessions, scope, help, helps) {
+  const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const others = counted(sessions, scope).length - counted(sessions, scope, help).length;
+  const checks = checksOf(sessions).filter((session) => helpOf(session) !== help).length;
+  if (others === 0 && checks === 0) return '';
+  const parts = [];
+  if (others > 0) parts.push(`${plural(others, 'counted session')} typed with other keyboard help ${others === 1 ? 'is' : 'are'} left out, so the averages, the chart and the trend start again`);
+  if (checks > 0) parts.push(`${plural(checks, 'weekly check')} typed with other keyboard help ${checks === 1 ? 'is' : 'are'} not listed`);
+  return `Keyboard: ${helps[help]}. ${parts.join('; ')}.`;
 }
 
 export const errorsText = (name, count) => `${name}: ${count} ${count === 1 ? 'error' : 'errors'}`;

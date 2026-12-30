@@ -59,9 +59,39 @@ func TestGetStats(t *testing.T) {
 	}
 }
 
+func TestGetStatsByKeyboard(t *testing.T) {
+	h, st, _ := newHandler(t)
+	today := time.Now().Format(time.RFC3339)
+	of := func(keyboard string, wpm float64, key string) store.Session {
+		return store.Session{Date: today, WPM: wpm, Accuracy: 90, Seconds: 10, Keyboard: keyboard,
+			KeyStats: map[string]store.KeyStat{key: {Typed: 10, Missed: 5}}}
+	}
+	addSessions(t, st, of("", 40, "a"), of("mistake", 30, "b"), of("off", 20, "c"), of("off", 22, "d"))
+	tests := []struct {
+		query   string
+		counted int
+		avg     float64
+	}{
+		{"", 4, 28},
+		{"?keyboard=always", 1, 40},
+		{"?keyboard=mistake", 1, 30},
+		{"?keyboard=off", 2, 21},
+	}
+	for _, tt := range tests {
+		var r stats.Report
+		w := do(h, "GET", "/api/stats"+tt.query, "")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &r) != nil {
+			t.Fatalf("%q: %d %s", tt.query, w.Code, w.Body)
+		}
+		if r.Counted != tt.counted || r.AvgWPM != tt.avg || r.Sessions != 4 || len(r.WeakKeys) != 4 {
+			t.Errorf("%q: counted %d, average %v, %d sessions, %d weak keys", tt.query, r.Counted, r.AvgWPM, r.Sessions, len(r.WeakKeys))
+		}
+	}
+}
+
 func TestGetStatsBadParams(t *testing.T) {
 	h, _, _ := newHandler(t)
-	for _, q := range []string{"days=x", "days=-1", "days=99999", "top=0", "top=51", "top=1.5", "level=expert"} {
+	for _, q := range []string{"days=x", "days=-1", "days=99999", "top=0", "top=51", "top=1.5", "level=expert", "keyboard=sometimes", "keyboard=Off"} {
 		w := do(h, "GET", "/api/stats?"+q, "")
 		if w.Code != 400 {
 			t.Errorf("%s: %d %s", q, w.Code, w.Body)

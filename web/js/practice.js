@@ -15,8 +15,8 @@ import { initLayoutPicker } from './layout-picker.js';
 import { initListen } from './listen-panel.js';
 import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
-import { preferenceCookie, readPreference } from './prefs.js';
-import { questionOf } from './review.js';
+import { KEYBOARD_PREFERENCE, keyboardHelp, preferenceCookie, readPreference } from './prefs.js';
+import { lastStage, questionOf } from './review.js';
 import { initSpeak } from './speak-panel.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
@@ -55,6 +55,8 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   let timer = null;
   let layout = null;
   let noDeadKeys = false;
+  let help = keyboardHelp(document.cookie); // how much the keyboard helps now
+  let runHelp = help; // and the help this run was typed with
   const keyboard = initKeyboard();
   const predictForm = byId('predict');
   const predictInput = byId('predict-count');
@@ -98,6 +100,29 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   handsToggle.addEventListener('change', () => {
     document.cookie = preferenceCookie(HANDS_PREFERENCE, handsToggle.checked ? 'on' : 'off');
     keyboard.showHands(handsToggle.checked);
+  });
+
+  // The keyboard help (SPEC 4.5). Without a keyboard there are no hands to turn off.
+  const helpSelect = byId('keyboard-help');
+  function applyHelp() {
+    keyboard.setHelp(help);
+    helpSelect.value = help;
+    handsToggle.disabled = help === 'off';
+  }
+  applyHelp();
+  helpSelect.addEventListener('change', () => {
+    help = helpSelect.value;
+    document.cookie = preferenceCookie(KEYBOARD_PREFERENCE, help);
+    applyHelp();
+    if (!state || isDone(state)) return; // the next run takes it
+    // A session has one help: a text that was started begins again.
+    if (state.correct + state.errors > 0) {
+      restart();
+      focus();
+    } else {
+      runHelp = help;
+      if (stage.value === 'full') loadGoal(run);
+    }
   });
 
   function updateMetrics() {
@@ -153,7 +178,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   async function loadGoal(current) {
     let next;
     try {
-      next = goalFor((await api.getData()).sessions ?? [], practised);
+      next = goalFor((await api.getData()).sessions ?? [], practised, runHelp);
     } catch {
       return; // the text is typed without a goal
     }
@@ -180,6 +205,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     listen.stop();
     const previous = state.pos;
     state = typeChar(state, char, performance.now());
+    keyboard.reveal(state.wrong); // after a mistake, until the next right key
     paint(previous);
     paint(state.pos);
     state.hiddenAt.get(state.pos)?.positions.forEach(paint); // it may have to be shown now
@@ -259,6 +285,8 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   // Shows a text from its beginning. hidden: the words to recall.
   function begin(nextText, hidden) {
     clear();
+    runHelp = help;
+    keyboard.reveal(false);
     text = nextText;
     state = createEngine(text, code, hidden);
     spans = [...text].map(() => document.createElement('span'));
@@ -289,6 +317,24 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     free.start(points, item.body.trim(), stage.value === 'points');
     listen.set(whole, { stage: stage.value });
     askPrediction(points.length, 'key point', 'key points', 'cover');
+  }
+
+  // A text that is not in the plan opens at the stage of its last session (SPEC 4.5), unless
+  // it is already being typed or that stage is not possible for it.
+  async function reopenAtLastStage(current) {
+    let sessions;
+    try {
+      sessions = (await api.getData()).sessions ?? [];
+    } catch {
+      return; // it stays in Full text
+    }
+    const wanted = lastStage(sessions, current);
+    const option = [...stage.options].find(({ value }) => value === wanted);
+    const untouched = item === current && stage.value === 'full' && state && state.correct + state.errors === 0;
+    if (!untouched || !option || option.disabled || wanted === 'full') return;
+    stage.value = wanted;
+    restart();
+    focus();
   }
 
   // The whole text again, with other gaps.
@@ -375,6 +421,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       ...sessionResult({ ...practised, targets: targetsOf(practised) }, state, new Date(), layout, stage.value),
       ...goal,
       ...(predicted !== null && { predicted }),
+      ...(runHelp !== 'always' && { keyboard: runHelp }),
     };
     showPrediction(asked);
     byId('result-goal').textContent = goal ? goalResult(goal, session) : '';
@@ -468,6 +515,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       byId('practice-empty').hidden = true;
       byId('practice-session').hidden = false;
       restart();
+      if (!item.stage && item.id && !item.plan?.on && item.kind !== 'check') reopenAtLastStage(item);
       picker.detect(); // the system layout may have changed since the last text
       return '';
     },

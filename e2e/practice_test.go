@@ -34,6 +34,7 @@ type session struct {
 	KeyStats  map[string]keyStat `json:"keyStats,omitempty"`
 	Targets   string             `json:"targets,omitempty"`
 	Predicted *int               `json:"predicted,omitempty"`
+	Keyboard  string             `json:"keyboard,omitempty"`
 }
 
 type keyStat struct {
@@ -735,7 +736,7 @@ func TestPractice(t *testing.T) {
 	b.practising("Abandoned")
 	b.typeText("alx")
 	b.press("Tab", "", 9, 0)
-	b.check(`document.activeElement.id === 'restart'`, "Tab moves on")
+	b.check(`document.activeElement.id === 'keyboard-help'`, "Tab moves on, to the first control under the text")
 	b.check(`document.getElementById('typing-area').classList.contains('blurred')`, "the lost focus is shown")
 	b.press("Tab", "", 9, 8)
 	b.check(`document.activeElement.id === 'typing-input'`, "Shift+Tab comes back")

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHOICES, classifyLayoutMap, detectLayout, layoutMessage } from '../js/detect.js';
-import { preferenceCookie, readPreference } from '../js/prefs.js';
+import { keyboardHelp, preferenceCookie, readPreference } from '../js/prefs.js';
 
 const US = { KeyQ: 'q', Semicolon: ';', BracketLeft: '[', Backslash: '\\', Quote: "'" };
 const map = (entries) => new Map(Object.entries(entries));
@@ -51,6 +51,14 @@ test('preferences are kept in cookies that outlive the port', () => {
   const cookie = preferenceCookie('dpt-hands', 'off');
   assert.match(cookie, /^dpt-hands=off; /);
   assert.match(cookie, /Max-Age=\d{7,}/); // survives closing the browser
+});
+
+test('the keyboard help is one of three, and Always without a valid choice', () => {
+  assert.equal(keyboardHelp(''), 'always');
+  assert.equal(keyboardHelp('dpt-keyboard=mistake'), 'mistake');
+  assert.equal(keyboardHelp('a=1; dpt-keyboard=off'), 'off');
+  assert.equal(keyboardHelp('dpt-keyboard=toString'), 'always');
+  assert.equal(keyboardHelp('dpt-keyboard=sometimes'), 'always');
 });
 
 test('a server layout without dead keys keeps that flag', async () => {

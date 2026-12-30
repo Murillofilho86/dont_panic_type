@@ -17,6 +17,17 @@ test('the goal comes from the last five counted sessions of the level', () => {
   assert.deepEqual(goalFor([session(1, 40, 96), session(2, 41, 97), session(3, 43, 98)], text), { goalWpm: 43 });
 });
 
+test('the goal compares sessions typed with the same keyboard help', () => {
+  const always = [1, 2, 3].map((day) => session(day, 40, 90));
+  const less = [4, 5, 6].map((day) => session(day, 30, 80, { keyboard: 'mistake' }));
+  const sessions = [...always, ...less];
+  assert.deepEqual(goalFor(sessions, text), { goalAccuracy: 91 }, 'always is the default');
+  assert.deepEqual(goalFor(sessions, text, 'always'), { goalAccuracy: 91 });
+  assert.deepEqual(goalFor(sessions, text, 'mistake'), { goalAccuracy: 81 });
+  assert.equal(goalFor(sessions, text, 'off'), null, 'no session typed with this help');
+  assert.equal(goalFor([...always, ...less.slice(1)], text, 'mistake'), null, 'fewer than three');
+});
+
 test('there is no goal without three sessions, in drills or in weekly checks', () => {
   const sessions = [1, 2, 3].map((day) => session(day, 40, 90));
   assert.equal(goalFor(sessions.slice(1), text), null);

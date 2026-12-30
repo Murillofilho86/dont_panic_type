@@ -8,3 +8,13 @@ export function readPreference(cookies, name) {
 }
 
 export const preferenceCookie = (name, value) => `${name}=${value}; Max-Age=31536000; Path=/; SameSite=Strict`;
+
+// How much the on-screen keyboard helps while typing (SPEC 4.5): shown always, only after a
+// wrong key, or never. It is the same word as `keyboard` of /api/stats.
+export const KEYBOARD_PREFERENCE = 'dpt-keyboard';
+export const KEYBOARD_HELPS = { always: 'Always', mistake: 'After a mistake', off: 'Off' };
+
+export function keyboardHelp(cookies) {
+  const saved = readPreference(cookies, KEYBOARD_PREFERENCE);
+  return Object.hasOwn(KEYBOARD_HELPS, saved) ? saved : 'always';
+}

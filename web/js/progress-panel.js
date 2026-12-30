@@ -2,9 +2,10 @@
 import { round1 } from './engine.js';
 import { predictionText } from './goal.js';
 import { initPager } from './pager.js';
+import { KEYBOARD_HELPS, keyboardHelp } from './prefs.js';
 import {
-  RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, isFull,
-  latestScope, nearestIndex, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
+  RECENT, byDate, chartModel, checkRow, checksOf, counted, drilledText, errorsText, formatDate, formatDuration, helpOf, isFull,
+  keyboardNote, latestScope, nearestIndex, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
 } from './progress.js';
 import { practisedTexts } from './review.js';
 import { showStatus } from './status.js';
@@ -143,11 +144,14 @@ export function initProgress(api) {
   }
 
   // all: every session, oldest first. text: the one chosen, of practisedTexts, if any.
-  // stats: of the level, or summaryOf the text.
-  function render(all, stats, text) {
+  // stats: of the level, or summaryOf the text. help: the keyboard help the numbers are of.
+  function render(all, stats, text, help) {
     const shown = text ? text.sessions : all;
-    recent = (text ? shown.filter(isFull) : counted(all, scope)).slice(-RECENT);
-    const checks = checksOf(all);
+    recent = (text ? shown.filter(isFull) : counted(all, scope, help)).slice(-RECENT);
+    const checks = checksOf(all).filter((session) => helpOf(session) === help);
+    const note = text ? '' : keyboardNote(all, scope, help, KEYBOARD_HELPS);
+    byId('progress-keyboard').textContent = note;
+    byId('progress-keyboard').hidden = !note;
     const predictions = predictionText(all);
     byId('progress-empty').hidden = all.length > 0;
     byId('progress-content').hidden = all.length === 0;
@@ -206,13 +210,14 @@ export function initProgress(api) {
       let next = chosen ?? latestScope(all);
       const text = texts.find(({ id }) => next === `text:${id}`);
       if (next.startsWith('text:') && !text) next = latestScope(all); // it was deleted
-      const stats = text ? summaryOf(text.sessions) : await api.getStats(next);
+      const help = keyboardHelp(document.cookie);
+      const stats = text ? summaryOf(text.sessions) : await api.getStats(next, help);
       if (request !== latest) return;
       scope = next;
       showStatus(status, '');
       listTexts(texts);
       renderSummary(stats);
-      render(all, stats, text);
+      render(all, stats, text, help);
     } catch (error) {
       if (request !== latest) return;
       showStatus(status, error.message, true); // what was drawn stays

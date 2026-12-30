@@ -268,7 +268,6 @@
               <option value="us-intl">US International</option>
               <option value="abnt2">ABNT2</option>
             </select>
-            <label class="check keys-only"><input id="hands-toggle" type="checkbox"> Hands</label>
           </div>
         </div>
 
@@ -305,6 +304,15 @@
           <p id="caps-hint" class="hint" role="status"></p>
           <p id="dead-hint" class="hint" role="status"></p>
           <p id="goal" class="goal"></p>
+          <div class="keyboard-help keys-only">
+            <label for="keyboard-help">Keyboard</label>
+            <select id="keyboard-help">
+              <option value="always">Always</option>
+              <option value="mistake">After a mistake</option>
+              <option value="off">Off</option>
+            </select>
+            <label class="check"><input id="hands-toggle" type="checkbox"> Hands</label>
+          </div>
           <div id="listen-row" class="listen" hidden>
             <button type="button" id="listen" aria-describedby="listen-reason listen-note" aria-pressed="false" disabled>Listen</button>
             <p id="listen-reason" class="reason" role="status"></p>
@@ -396,6 +404,7 @@
           </select>
           <span id="progress-level-note">“All levels” does not include code. Drills never count.</span>
         </p>
+        <p id="progress-keyboard" class="note" hidden></p>
         <dl class="metrics summary">
           <div class="primary"><dt>Average WPM</dt><dd id="stats-wpm"></dd></div>
           <div><dt>Best WPM</dt><dd id="stats-best"></dd></div>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, latestScope, nearestIndex,
+  axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, helpOf, keyboardNote, latestScope, nearestIndex,
   nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
 } from '../js/progress.js';
 
@@ -168,4 +168,34 @@ test('the numbers of one text come from its full sessions', () => {
     sessions: 3, seconds: 150, counted: 2, avgWpm: 35.5, bestWpm: 41, avgAccuracy: 92.5, trend: null,
   });
   assert.equal(summaryOf([sessions[2]]).counted, 0);
+});
+
+test('counted sessions can be told apart by the keyboard help they were typed with', () => {
+  const list = [
+    session({ title: 'a', kind: 'topic', level: 'beginner' }),
+    session({ title: 'b', kind: 'topic', level: 'beginner', keyboard: 'mistake' }),
+    session({ title: 'c', kind: 'topic', level: 'beginner', keyboard: 'off' }),
+    session({ title: 'd', kind: 'code', keyboard: 'off' }),
+  ];
+  const titles = (scope, help) => counted(list, scope, help).map((s) => s.title);
+  assert.deepEqual(titles('beginner'), ['a', 'b', 'c'], 'without a help, every one');
+  assert.deepEqual(titles('beginner', 'always'), ['a'], 'a session without it was typed with the keyboard always shown');
+  assert.deepEqual(titles('beginner', 'mistake'), ['b']);
+  assert.deepEqual(titles('code', 'off'), ['d']);
+  assert.equal(helpOf(list[0]), 'always');
+  assert.equal(helpOf(list[1]), 'mistake');
+});
+
+test('Progress says when sessions of another help are left out', () => {
+  const helps = { always: 'Always', mistake: 'After a mistake', off: 'Off' };
+  const typed = (keyboard, kind = 'topic') => session({ kind, level: 'beginner', ...(keyboard && { keyboard }) });
+  const list = [typed(), typed(), typed('mistake'), typed('off', 'check'), typed('', 'check')];
+  assert.equal(keyboardNote([typed(), typed()], 'beginner', 'always', helps), '');
+  assert.equal(keyboardNote(list, 'beginner', 'always', helps),
+    'Keyboard: Always. 2 counted sessions typed with other keyboard help are left out, so the averages, the chart and the trend start again; 1 weekly check typed with other keyboard help is not listed.');
+  assert.equal(keyboardNote([typed(), typed('off')], 'beginner', 'always', helps),
+    'Keyboard: Always. 1 counted session typed with other keyboard help is left out, so the averages, the chart and the trend start again.');
+  assert.equal(keyboardNote(list, 'beginner', 'mistake', helps),
+    'Keyboard: After a mistake. 4 counted sessions typed with other keyboard help are left out, so the averages, the chart and the trend start again; 2 weekly checks typed with other keyboard help are not listed.');
+  assert.equal(keyboardNote(list, 'intermediate', 'always', helps), 'Keyboard: Always. 1 weekly check typed with other keyboard help is not listed.');
 });

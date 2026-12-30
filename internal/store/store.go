@@ -47,7 +47,7 @@ type Plan struct {
 }
 
 // Session is the result of one typing session. Sessions of older versions have
-// none of TextID, Kind, Level, Stage and KeyStats.
+// none of TextID, Kind, Level, Stage, Keyboard and KeyStats.
 type Session struct {
 	Date     string `json:"date"`
 	Title    string `json:"title"`
@@ -59,6 +59,7 @@ type Session struct {
 	Recalled int    `json:"recalled,omitempty"` // those recalled
 	Spoken   int    `json:"spoken,omitempty"`   // seconds the answer was then said aloud
 	Natural  int    `json:"natural,omitempty"`  // how natural that sounded, 1 to 5
+	Keyboard string `json:"keyboard,omitempty"` // the help of the on-screen keyboard: "mistake" or "off"; empty means always shown
 	Targets  string `json:"targets,omitempty"`  // the keys a drill trained, separated by spaces
 	// The goal set before a full text, one or the other, and the number the user
 	// expected to recall; a pointer, because 0 is an answer.

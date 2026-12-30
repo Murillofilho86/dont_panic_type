@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -280,5 +281,27 @@ func TestSessionsOfOlderVersions(t *testing.T) {
 	}
 	if raw, err := json.Marshal(got[0]); err != nil || string(raw) != old {
 		t.Errorf("old session = %s, want %s", raw, old)
+	}
+}
+
+// ADR-1: a session without the keyboard help is accepted, and one with it is read back.
+func TestSessionKeyboard(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	without, err := s.AddSession(Session{Title: "always"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	with, err := s.AddSession(Session{Title: "less help", Keyboard: "mistake"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := data(t, open(t, dir)).Sessions
+	if len(got) != 2 || got[0].Keyboard != "" || got[1].Keyboard != "mistake" ||
+		!reflect.DeepEqual(got[0], without) || !reflect.DeepEqual(got[1], with) {
+		t.Fatalf("sessions = %+v", got)
+	}
+	if raw, err := json.Marshal(got[0]); err != nil || strings.Contains(string(raw), "keyboard") {
+		t.Errorf("a session without help saved %s", raw)
 	}
 }

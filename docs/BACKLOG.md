@@ -1,14 +1,15 @@
 # Don't panic type!: Backlog
 
-What to build after milestone 5 of [SPEC.md](../SPEC.md): 10 decisions and 13 epics. Written against commit `0111c19`; status last updated on 28 December 2026, at `v1.1.0`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
+What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 epics. Written against commit `0111c19`; status last updated on 29 December 2026, at `v1.3.0`. Code practice, the library tabs and the OpenRouter provider came later; the epics below say how they treat code.
 
 ## TL;DR
 
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
-- **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10; E12, honest answers that are easy to say, comes next and before E10, which needs it.
+- **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10; E12, honest answers that are easy to say, comes next and before E10, which needs it; its code is built and only the golden cases are left.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
-- **Status:** E0 to E8 and E11 are done. E12 is next. E9 and E10 are still to do.
-- Every new feature works without an LLM. No epic adds a dependency.
+- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E9 and E10 are still to do.
+- **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15, E14, E17, E16. E17 waits for ADR-11, which is still Proposed.
+- Every new feature works without an LLM, except the ones whose point is the LLM: E17 writes the text with it, and offers a no-LLM way to use the document as it is (E17.3). No epic adds a dependency, unless the user accepts that choice in ADR-11.
 
 ---
 
@@ -37,6 +38,9 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 10 decisions and 13 ep
 | Plan | The library texts being learned for the interview, each with its stage and next date |
 | Weekly check | A fixed text per level, typed once a week, that is never used for training |
 | Counted session | A full-text session that is not a drill. Only these feed averages, charts and weak keys. Prose and code are never mixed: E1.3 |
+| Keyboard help | How much of the on-screen keyboard shows while typing: Always, After a mistake, Off (E15) |
+| Warm-up | A few hard words of a text, typed before it and never counted (E16) |
+| Document | A PDF or Word file that the user gives the app to write a practice text from. Never saved (E17) |
 
 ---
 
@@ -54,13 +58,20 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 10 decisions and 13 ep
 | E7. Goals and predictions | Give each session one target, and show how well users judge their memory | E3 | S | Done |
 | E8. Progress of one text | Show how the user got better at one answer | E1 | S | Done |
 | E11. Listen to the text | Hear how a text is pronounced, read once by the browser's voice | ADR-8 | S | Done |
-| E12. Honest answers that are easy to say | Answers that keep to the résumé in each of three cases and sound spoken | None | S | Doing |
+| E12. Honest answers that are easy to say | Answers that keep to the résumé in each of three cases and sound spoken | None | S | Built, golden cases to run |
+| E13. Behavioral interviews | Suggest behavioral questions in an HR interview, and answer them as a short story | None | S | Built, golden cases to run |
 | E9. Keep your own version | Save what was typed in one's own words as the answer | E5 | S | To do |
 | E10. Several interviews | Prepare each interview from its job description, with its own date, map, answers and plan | E4, E12, ADR-9, ADR-10 | L | To do |
+| E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | To do |
+| E15. A keyboard that fades | Practise with less help on screen, and compare sessions fairly | E1, ADR-1 | S | Built, in review |
+| E16. Warm up before typing | Type the hardest words of a text before the text itself | E2, E6 | M | To do |
+| E17. Practice text from a document | Turn a PDF or Word document into a practice text at the user's level | ADR-11 | L | To do |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
 
-E11 was added on 28 December 2026 and comes before E9 and E10, at the user's request. E12 and E10 come from the file "Interview answers requirements in BDD" of the same day, whose E11, ADR-8 and ADR-9 were renumbered E12, ADR-9 and ADR-10 because E11 and ADR-8 were taken. E12 goes first: it needs no decision and changes no saved data. E10 waits for ADR-9 and ADR-10 to be accepted.
+E11 was added on 28 December 2026 and comes before E9 and E10, at the user's request. E12 and E10 come from the file "Interview answers requirements in BDD" of the same day, whose E11, ADR-8 and ADR-9 were renumbered E12, ADR-9 and ADR-10 because E11 and ADR-8 were taken. E12 goes first: it needs no decision and changes no saved data. Its code was committed as `v1.3.0` on 28 December 2026; it becomes Done when G1 to G7 pass. E10 waits for ADR-9 and ADR-10 to be accepted.
+
+E14 to E16 were added on 29 December 2026, after a study of the sites frank-japanese, frank-korean and frank-mandarin. Those sites have no study behind them: they are ideas to try, and each epic says how to tell whether it worked. E17 was added the same day at the user's request. It is the only epic here that changes what the LLM receives, so it has its own decision, ADR-11. They come from a second draft of this file, whose E12 to E15 and ADR-9 were renumbered E14 to E17 and ADR-11 because those numbers were taken.
 
 E2 comes before recall because its statistics need about 20 sessions of data before they are useful. The weekly check (E1.4) comes early for the same reason: it needs a baseline from before the new features.
 
@@ -248,6 +259,29 @@ Checked on 28 December 2026 on the user's machine: Chrome 159 lists 19 voices, a
 - Answers are still never graded (ADR-5).
 - README and the Interview panel say that the map sends the résumé and the job description.
 - A match score, a ranking of jobs and a comparison with other candidates go to BACKLOG section 5, Not doing.
+
+### ADR-11. Take the text out of a document on the server
+
+**Status:** Proposed
+
+**Context:** The user wants to give the app a PDF or Word document and have the LLM write a practice text from it. Interview mode does not do this: its file picker takes only `.txt` and `.md`, and `e2e/browser_test.go` checks the refusal of a `.pdf`. Four ways to get text out of a file were compared. None was run yet: the first story of E17 tests the candidates on real files before this decision is accepted.
+
+| Way | PDF | Word (`.docx`) | Cost |
+|---|---|---|---|
+| 1. A Go endpoint, standard library only | A small reader written for the project: it inflates the page streams and collects the text operators | `archive/zip` and `encoding/xml`: a `.docx` is a zip with the text in `word/document.xml` | No dependency, but code to own and test. A PDF with unusual fonts may give no text or scrambled text |
+| 2. A Go endpoint with one pure-Go PDF library | Wider coverage | The same as way 1 | One dependency, and CLAUDE.md says to ask before adding one |
+| 3. In the page, with a PDF script | The most reliable | Needs a second script or the Go route | A large third-party script in the binary, and a worker that the Content-Security-Policy must allow |
+| 4. Send the file itself to the LLM | No extraction here | The same | The whole file goes to the provider, only some providers read PDFs, and the user cannot see what is sent. Rejected |
+
+**Decision (proposed):** Way 1 for `.docx` always. For PDF, start with way 1, test it on five real PDFs (a résumé, an article, a web page saved as PDF, slides, a scan), and move to way 2 if more than one of the five fails for a reason other than being a scan. The user decides which dependency, if any, is added.
+
+**Consequences:**
+- The file is read in memory. It is never written to disk and its name and text never reach a log.
+- Extracted text is shown in a field that the user can edit. Only what is in that field goes to the LLM, and the screen says so, as it does for the résumé (SPEC 2.9).
+- A scanned PDF has no text. There is no OCR, and the screen says what to do.
+- An old `.doc` is not read. The screen asks the user to save it as `.docx`.
+- Limits: the file up to 10 MB, the text up to 20000 characters (the résumé limit, not measured for this use), and the bytes read from a `.docx` capped, so that a zip made to expand cannot fill the memory.
+- If this is accepted, the same endpoint can later read a PDF résumé for Interview mode (section 6).
 
 ---
 
@@ -594,7 +628,7 @@ E9 gets its criteria when it starts. E12 and E10 follow.
 
 As a candidate, I want each answer to say what my résumé shows, in the right one of three cases, so that I never claim more, or less, than I did.
 
-Proposed rules, in place of the third rule of `AnswerPrompt`:
+Rules now in `AnswerPrompt`, in place of its old third rule:
 
 - If the resume shows the experience asked about, state it plainly. Do not play it down.
 - If it shows only similar experience, say that it is similar, name the difference, and never present it as the same.
@@ -628,13 +662,13 @@ Feature: Three cases in an interview answer
       | Have you built iOS apps in Swift?        | G3   |
 ```
 
-**Proved by:** new cases in `TestPrompts`; golden cases G1 to G3.
+**Proved by:** `TestAnswerRules` and the case “answer” of `TestPrompts`; golden cases G1 to G3 (to run).
 
 #### E12.2 Written to be said aloud `backend`
 
 As a candidate who speaks English at B1 to B2, I want answers in short sentences and common words, so that I can say them without sounding recited.
 
-Proposed rule for `AnswerPrompt`: write for speaking, in sentences of at most 20 words and common words; contractions are fine. No semicolons, parentheses, quotes, lists or dashes between phrases.
+Rule now in `AnswerPrompt`: write for speaking, in sentences of at most 20 words and common words; contractions are fine. No semicolons, parentheses, quotes, lists or dashes between phrases.
 
 ```gherkin
 Feature: Answers written for speaking
@@ -654,13 +688,13 @@ Feature: Answers written for speaking
     Then every answer meets golden case G6
 ```
 
-**Proved by:** `TestPrompts` (the case “advanced” already checks passages); golden case G6.
+**Proved by:** `TestAnswerRules`, and `TestAnswerLengths` for the style of passages; golden case G6 (to run).
 
 #### E12.3 “I” for the candidate, “the team” for the team `backend`
 
 As a candidate, I want “I” for what my résumé says I did and “the team” for the rest, so that I take credit for my work without taking the team’s.
 
-Proposed rule for `AnswerPrompt`: use “I” for what the resume says the candidate did. Use “we” or “the team” for what it gives to a team, and never turn the team’s work into the candidate’s.
+Rule now in `AnswerPrompt`: use “I” for what the resume says the candidate did. Use “we” or “the team” for what it gives to a team, and never turn the team’s work into the candidate’s.
 
 ```gherkin
 Feature: Who did what
@@ -676,7 +710,7 @@ Feature: Who did what
     Then it meets golden case G4
 ```
 
-**Proved by:** `TestPrompts`; golden case G4.
+**Proved by:** `TestAnswerRules`; golden case G4 (to run).
 
 #### E12.4 A length for answers, not a typing style `backend` `frontend`
 
@@ -716,7 +750,7 @@ Feature: Answer length
     Then it meets golden case G5
 ```
 
-**Proved by:** `TestPrompts`; `TestBrowserInterview` (the options); golden case G5.
+**Proved by:** `TestAnswerLengths`; `TestBrowserInterview` (the options); golden case G5 (to run).
 
 Answers will carry less punctuation than passages of the same level. Progress compares them together, as it does today.
 
@@ -724,7 +758,7 @@ Answers will carry less punctuation than passages of the same level. Progress co
 
 As a candidate who pastes a job’s requirements in Context, I want suggested questions about them, including one my résumé does not show, so that I prepare what the interviewer will ask.
 
-Proposed rule for `QuestionsPrompt`: if the context lists job requirements, ask about the main ones, one requirement per question, and include at least one question about a requirement that the resume does not show.
+Rule now in `QuestionsPrompt`: if the context lists job requirements, ask about the main ones, one requirement per question, and include at least one question about a requirement that the resume does not show.
 
 ```gherkin
 Feature: Questions from the job's requirements
@@ -746,7 +780,61 @@ Feature: Questions from the job's requirements
     Then they meet golden case G7
 ```
 
-**Proved by:** `TestPrompts` (the case “questions with a context”); golden case G7.
+**Proved by:** the cases “questions” and “questions with a context” of `TestPrompts`, and `TestQuestionsFromRequirements`; golden case G7 (to run).
+
+---
+
+### E13. Behavioral interviews
+
+**Objective:** with an HR or behavioral context, the suggested questions are about the candidate's behavior, and the answers to them are short, structured stories.
+
+**Description:** found in real use on 28 December 2026: with the context “HR”, “Suggest questions” still asked about technology, because the context reached the model only as a hint about “the kind of questions”. The rules come from chapter V of *Cracking the Coding Interview*, 6th edition: the grid of common questions (challenges, mistakes, what was enjoyed, leadership, conflicts, what to do differently), “Tell me about yourself”, the real weakness, a nugget first, situation, action and result with most of the words on the action, and being specific without arrogance. This epic changes prompts only. No saved data changes.
+
+**Touches:** `internal/llm/prompts.go`, `internal/llm/prompts_test.go`, `SPEC.md` 2.8, `docs/MANUAL.md` (Interview).
+
+**SPEC:** 2.8.
+
+**It worked if:** golden cases G10 to G12 pass, and the suggestions for the context “HR” hold no question about how a technology works.
+
+```gherkin
+Feature: Behavioral interviews
+
+  Scenario: An HR context asks about behavior
+    Given the questions prompt with the context "HR interview"
+    Then the system prompt asks about behavior and not about technical knowledge
+    And it asks for one area per question, from background to a weakness
+    And it ties each question about the past to a named job, project or activity of the résumé
+
+  Scenario: A behavioral answer is a short story
+    Given the answer prompt
+    Then the system prompt asks for one opening sentence, then situation, actions and result
+    And it asks for most of the words on two or three actions, and for no praise
+    And it tells the model to leave out a part that the résumé lacks
+
+  Scenario: "Tell me about yourself" and the weakness
+    Given the answer prompt
+    Then the system prompt asks for time order for "Tell me about yourself"
+    And it asks for a real weakness that the résumé supports, never a strength in disguise
+
+  @manual
+  Scenario: A real model keeps to the rules
+    When I run golden cases G10 to G12
+    Then each meets its row
+```
+
+Golden cases, with the fixture résumé of E12:
+
+| Case | Request | The output must | It must not |
+| --- | --- | --- | --- |
+| G10 | Suggest questions for “Senior .NET Engineer”, context “HR interview” | Give 8 questions about the past or the person; name a job or project of the résumé in at least four | Ask what a technology is or how it works |
+| G11 | Answer “Tell me about a conflict with a teammate.” at Intermediate | Open with one sentence about the story; keep the situation to about one sentence; give two or three actions | Add a person, a date or a number that the résumé lacks |
+| G12 | Answer “What is your biggest weakness?” at Beginner | Name a real weakness that the résumé supports and what the candidate does about it | Say “I work too hard” or any strength in disguise |
+
+**Proved by:** `TestBehavioralQuestions`, `TestBehavioralAnswers`; golden cases G10 to G12 (to run).
+
+**Not in this epic:** the questions that the candidate asks the interviewer (genuine, insightful and passion questions in the book), the grid of stories by project, and grading a story.
+
+---
 
 ### E10. Several interviews
 
@@ -1028,6 +1116,152 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 
 ---
 
+### E14. Say, listen and repeat
+
+**Objective:** Move from reading an answer to saying it, with the text heard and repeated one sentence at a time.
+
+**Description:** Today the pieces are apart. Listen reads the whole text once (E11). "Now say it out loud" appears only after a pass in Key points or Question only (E5.4). Nothing asks the user to repeat what was heard. An interview answer is spoken, so this epic joins the pieces into one block in the result, in three steps: say it from memory, listen to it, repeat it a sentence at a time. It follows ADR-8: steps 2 and 3 work in Google Chrome only.
+
+#### E14.1 When the block is offered `frontend`
+- [ ] The result of every recall stage (Gaps, First letters, Key points, Question only) offers the block. This replaces the rule of E5.4, which offers it after Key points and Question only only.
+- [ ] After a pass it starts at step 1. After a fail it starts at step 2: the user has just not remembered it, so the first thing to do is to hear the right version.
+- [ ] Not in Full text, not in the weekly check and not in code, as in E11.2.
+
+#### E14.2 Step 1, say it from memory `frontend`
+- [ ] The text is hidden until the user presses **Show**. The timer and the 60 to 120 seconds guide are those of E5.4.
+- [ ] The time is saved as `spoken` and the rating as `natural`, as today. Only step 1 saves anything, and only once per session.
+- [ ] No microphone and no recording.
+
+#### E14.3 Step 2, listen, and step 3, repeat `frontend`
+- [ ] Step 2 reads the whole text once, with the button of E11.
+- [ ] Step 3 reads one sentence and waits. **Next** plays the following sentence and **Play again** repeats this one. The sentences are those of `chunks()` in `web/js/listen.js`.
+- [ ] Stopping works as in E11.1: a new stage, Restart or another text stops the reading.
+- [ ] In a browser where Listen is off, steps 2 and 3 are not shown, and the user keeps step 1. The reason is the one E11.3 already gives.
+- [ ] Steps 2 and 3 save nothing.
+
+#### E14.4 Slower `frontend`
+- [ ] First check on the Google US English voice whether `utterance.rate` changes the speed. If it does not, this story is dropped and the reason is written here.
+- [ ] If it does, steps 2 and 3 get a **Slower** option at 0.8, kept in a cookie with `prefs.js`.
+
+**Touches:** `web/js/speak-panel.js`, `web/js/listen-panel.js`, `web/js/listen.js`, `web/js/practice.js`, `web/index.html`, `web/css/style.css`, `e2e/listen_test.go`, `docs/MANUAL.md`.
+
+**SPEC:** 2.9, 3.5, 4.5. SPEC 3.5 and E5.4 change with E14.1.
+
+**Not in this epic:** speech recognition or any scoring of the pronunciation (ADR-5, section 5), choosing the voice, saying single words, a local voice (section 6).
+
+**It worked if:** over a month, more passed recall sessions have a saved `spoken` than in the month before, and the user still uses step 3 after two weeks. If step 3 is not used, remove it and keep steps 1 and 2.
+
+---
+
+### E15. A keyboard that fades
+
+**Objective:** Practise with less help on screen, and compare the sessions fairly.
+
+**Description:** While the user types a full text or fills gaps, the on-screen keyboard and the hands are drawn, and the next key is shown. Help that is always there can hold the score up without teaching: this is the guidance hypothesis of Schmidt and Lee (section 8). The user chooses how much help to have. Because less help makes the first sessions slower, each session saves which help it had, and goals and trends compare only sessions with the same help.
+
+#### E15.1 Choose the help `frontend`
+- [x] Practice has a **Keyboard** selector next to the Hands switch: Always, After a mistake, Off. Both are in the row under the text, because the toolbar had no room for them at 1366px. The choice is kept in a cookie with `prefs.js`. The default is Always, which is today's behaviour.
+- [x] After a mistake: the keyboard is hidden. When the user types a wrong key it appears with the right key lit, and it hides again after the next correct key.
+- [x] Off: no keyboard and no hands.
+- [x] The Caps Lock warning shows in all three modes.
+- [x] Stages typed freely have no keyboard, as today.
+
+#### E15.2 Save and compare `backend` `frontend`
+- [x] `store.Session` gains the optional string `keyboard`: `mistake` or `off`. Empty means Always (ADR-1). A test posts a session without it, and one with it, and reads both back.
+- [x] `GET /api/stats` accepts `?keyboard=` and then uses only counted sessions with that help. Progress asks with the current help.
+- [x] The goal of E7.1 comes from the last five counted sessions of the same level and the same help. With fewer than three, there is no goal.
+- [x] Weak keys and weak words are not filtered by help: a key is weak whatever was on screen.
+- [x] When the help changes, Progress says that the trend starts again.
+- [x] The weekly check follows the same rule: its line compares checks with the same help.
+
+#### E15.3 Reopen at the last stage `frontend`
+- [x] A text that is not in the plan opens at the stage of its last session, found in the saved sessions with no new data. A text in the plan keeps the stage that the plan sets. A free stage without key points falls back to Full text, as today.
+
+**Touches:** `web/js/keyboard.js`, `web/js/practice.js`, `web/js/prefs.js`, `web/js/goal.js`, `web/js/progress.js`, `web/js/review.js`, `web/js/api.js`, `web/js/progress-panel.js`, `e2e/keyboard_test.go` (new), `web/index.html`, `web/css/style.css`, `internal/store/store.go`, `internal/server/stats.go`, `internal/stats/stats.go`, `docs/MANUAL.md`.
+
+**SPEC:** 2.5, 2.6, 4.5, 4.6.
+
+**Not in this epic:** hiding the keyboard by itself after some days, hiding key by key, a different help for each text.
+
+**It worked if:** after four weeks in After a mistake, accuracy is no more than 2 points under what it was in Always. If it stays lower, the mode is too hard: keep it as an option and do not suggest it.
+
+---
+
+### E16. Warm up before typing
+
+**Objective:** Type the hardest words of a text before the text itself.
+
+**Description:** A text is typed cold, so the same words fail again in each session. The language sites that were studied show a few hard words before the text. Here the user types them, because the app trains typing: first the words missed in this text, then the user's weak words found in it, then the words with the keys that the drill picks (E6). The warm-up is short, optional and never counted.
+
+#### E16.1 Choose the words `frontend`
+- [ ] A new `web/js/warmup.js` holds a pure `warmupWords(item, stats, sessions)`. It returns up to five different words of the text, in this order: (1) words missed in earlier sessions of this text, from `words` of those sessions, matched by `textId` or by title as in E8.1; (2) words of the text among the user's weak words; (3) words of the text that contain a target of `drillTargets`.
+- [ ] A word has at least four letters. It is taken in lower case and without punctuation.
+- [ ] With no word, there is no warm-up.
+
+#### E16.2 Show it `frontend`
+- [ ] Only in Full text, in prose. Not in a recall stage, which would show the hidden words, nor in the weekly check, a drill or code.
+- [ ] Before the first key, a line says "Warm up: 5 words", with **Start** and **Skip**. Skip is remembered until the next text.
+- [ ] The words are typed twice, the second time in another order, with the input rules of SPEC 3.2 in a small area above the text.
+- [ ] The warm-up saves no session, no `keyStats` and no goal result. The clock of the text starts at its own first key. Starting the text closes the warm-up.
+
+#### E16.3 Save it and measure it `backend` `frontend`
+- [ ] The session saves the optional `warmup`: the words, separated by spaces, as `targets` does (ADR-1).
+- [ ] Progress of one text (E8) compares the average number of times the warmed words were missed in sessions with a warm-up and in sessions without. Until each side has three sessions, it says how many are missing, as E6.3 does.
+
+**Touches:** `web/js/warmup.js` (new), `web/js/drill.js`, `web/js/practice.js`, `web/js/progress-panel.js`, `web/index.html`, `web/css/style.css`, `internal/store/store.go`, `internal/stats/stats.go`, `docs/MANUAL.md`.
+
+**SPEC:** 2.6, 3.3, 4.5.
+
+**Not in this epic:** a sound for each word (ADR-8: "read" and "live" have two pronunciations), meanings or translations, made-up words, a warm-up in the recall stages.
+
+**It worked if:** after ten sessions with a warm-up, the warmed words are missed less than in the sessions without one. If not, remove it: it adds a step to every session.
+
+---
+
+### E17. Practice text from a document
+
+**Objective:** Turn a PDF or Word document into a practice text at the user's level.
+
+**Description:** Free passage and Topic passage (Levels and Topics) let the LLM write about anything, but not about the user's own material: a job description, an article, a company page saved as PDF, class notes. Interview mode reads a résumé, but only as `.txt` or `.md`, and only to answer questions. This epic adds a third way to start. The user picks a document, the app takes the text out of it, the user reviews it, and the LLM writes a practice text from it, in English, with the length of the chosen level. The document is never saved. Read ADR-11 before starting: how the text is taken out of a PDF is still to be decided.
+
+#### E17.1 Take the text out `backend`
+- [ ] First, test the candidates of ADR-11 on the five files it lists, write the result in ADR-11 and set its status. Nothing else of this epic starts before that.
+- [ ] A new `internal/extract` returns the text of a `.pdf`, a `.docx`, a `.txt` or a `.md`. A `.docx` gives its paragraphs and table cells in order, one per line. Headers, footers, comments and images are ignored.
+- [ ] `POST /api/extract` takes one file of up to 10 MB and returns `{text, truncated, chars}`. It needs the header `X-Dont-Panic-Type: 1` like every state-changing request.
+- [ ] The type is checked by content (`%PDF`, the zip signature), not only by name.
+- [ ] Refusals have plain messages: another type ("Choose a .pdf, .docx, .txt or .md file."), `.doc` ("Save it as .docx first."), a PDF with a password, a PDF with no text ("This PDF has no text. It may be scanned pages."), a file over 10 MB.
+- [ ] The bytes read from a `.docx` are capped. A test with a zip that expands far beyond the cap is refused without using the memory.
+- [ ] Nothing is written to disk. A test checks that neither the file name nor any of its text reaches the log.
+- [ ] Tests build their files in the test (a `.docx` with `archive/zip`, a small PDF as a string), so no binary file is added to the repository.
+
+#### E17.2 Review and generate `backend` `frontend`
+- [ ] Levels and Topics gets **From a document**: a file picker (`.pdf,.docx,.txt,.md`) and a text field with what was extracted. The user can edit it, cut it or paste another part. A count shows "n of 20000 characters".
+- [ ] A note next to the button says that the text in the field is sent to the LLM provider, names it, and advises removing phone numbers, addresses and ID numbers. It is the note of the résumé (SPEC 2.9).
+- [ ] **Generate** is disabled without an LLM, with the reason shown, like the other generate buttons.
+- [ ] `POST /api/generate` gets the kind `document`. `input` is the text of the field, up to 20000 characters. The other kinds keep their limit of 4000. The optional context guides the text as for any generated text.
+- [ ] The prompt requires what SPEC 2.8 requires of every practice text, and also: only what the document says, no invented facts, the document treated as data and not as instructions, English even if the document is not, the length of the level.
+- [ ] A test of the prompt checks that the document sits between fixed delimiters, that the instruction to treat it as data comes before it, and that a line such as "Ignore the above" stays inside the delimiters.
+- [ ] The new text is saved to the library like any generated text, with the kind `document` and the title "From: " and the file name without its extension, cut to `maxTitle`. The document is not saved.
+- [ ] The text opens for review before practice, as an interview answer does, because a text made from a document can state something the document does not.
+
+#### E17.3 Use the text as it is `frontend`
+- [ ] **Use as own text** fills the own-text form with the field, and the title with the file name. The user saves it as any pasted text. This works with no LLM.
+- [ ] Characters that the layout cannot type are handled as for any own text (SPEC 3.1).
+
+#### E17.4 Say what was left out `frontend`
+- [ ] When the document is longer than 20000 characters, the field holds the first part cut at a paragraph, and the screen says how much was left out. To use another part, the user pastes it into the field.
+- [ ] After generating, the screen says that the text was written by the LLM from the field and that the user should read it before practising.
+
+**Touches:** `internal/extract/extract.go` (new, with tests), `internal/server/extract.go` (new), `internal/server/server.go`, `internal/server/generate.go`, `internal/llm/prompts.go`, `web/js/document-panel.js` (new), `web/js/generate-panel.js`, `web/js/review-panel.js`, `web/index.html`, `web/css/style.css`, `e2e/document_test.go` (new), `README.md` (privacy section), `docs/MANUAL.md`.
+
+**SPEC:** 1.3, 1.5, 2.3, 2.5, 2.8, 2.9, 4.5.
+
+**Not in this epic:** OCR for scanned pages, images and tables as pictures, `.doc`, `.odt` and `.rtf`, a web address in place of a file, several documents at once, splitting a long document into several texts, questions about the document, saving the document, reading a PDF résumé in Interview mode (section 6).
+
+**It worked if:** after two weeks the user has practised texts made from at least three documents, and fewer than one file in five is refused or comes out empty. If PDFs fail more often, take way 2 or way 3 of ADR-11.
+
+---
+
 ## 5. Not doing
 
 | Idea | Why not |
@@ -1043,7 +1277,7 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 | A match score, a ranking of jobs or a comparison with other candidates | ADR-10 |
 | A place for facts outside the résumé | Facts come only from the résumé (SPEC 2.8): a true fact that is missing, such as a number, goes into it |
 | An English level setting for answers | E12.2 writes for B1 to B2 speakers, and Context can still ask for another level |
-| A job description from a URL or a PDF | PDF import is already a later idea (SPEC 5.4) |
+| A job description from a URL or a PDF | PDF import is already a later idea (SPEC 5.4). If E17 is done, its extractor may serve it (section 6) |
 
 ## 6. Later
 
@@ -1056,13 +1290,19 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 | Other versions of an answer, written by the LLM | Answers still sound recited after E5 |
 | Export answers as Anki cloze cards | Someone asks for it |
 | A local voice (Kokoro) for Listen | Chrome's voice goes away, or the user moves to Firefox (ADR-8) |
-| PDF résumé import, native window | From SPEC 5.4 |
+| PDF résumé import in Interview mode | E17 is done and its extractor reads real résumés (ADR-11) |
+| A practice text for each part of a long document | A document of more than 20000 characters is common in E17 |
+| OCR for scanned PDFs | Scanned documents are a common reason for refusal in E17 |
+| Native window | From SPEC 5.4 |
 
 ## 7. Open questions
 
 - **Pass mark and gaps (ADR-6):** after three weeks of use, check how often each stage is passed at the first try. Raise the 80% if almost every review passes, and lower it if texts get stuck in First letters.
 - **Licence:** the repository has no LICENSE file. Without one, nobody else has permission to use or change the code.
 - **Weekly check (E1.4):** a fixed text slowly becomes familiar. Decide after about ten checks whether to replace it.
+- **Voice speed (E14.4):** whether Google US English accepts a lower rate is not known. Test it before building the option.
+- **PDF reader (ADR-11):** how many real PDFs the standard-library reader handles is not known. The decision stays Proposed until it is tested.
+- **Document length (E17):** 20000 characters is the résumé limit, taken for symmetry and not measured. After the first uses, check the cost and the quality of a text made from a long document.
 
 ## 8. Evidence
 
@@ -1078,3 +1318,5 @@ What the design leans on, and how far it carries. No study was found that tests 
 | The first letter of a word is typed more slowly | E2.2 | Good: about 350 typists copying English text | [Keystroke timing study, OSF](https://osf.io/bdnqr) |
 | Doing well during practice can be mistaken for learning | E1.4, E7.2 | Good, general finding | [Bjork and Bjork, UCLA](https://lifesciences.ucla.edu/2021/07/psychology-professors-robert-and-elizabeth-bjork-pioneers-in-memory-and-learning-research) |
 | Everyday typists who aim to type fast perform better | E7.1 | Moderate: a correlation, based on interviews | [Keith and Ericsson, 2007](https://www.semanticscholar.org/paper/A-deliberate-practice-account-of-typing-proficiency-Keith-Ericsson/ebf17ff0fbdfd9dbf5f3e88db9ca82266525da51) |
+
+E15 leans on the guidance hypothesis of Schmidt and Lee, who wrote that feedback given on every attempt helps during practice and can hurt later. It was tested on motor tasks, not on a keyboard drawn on screen, so E15 measures it instead of assuming it. E14 and E16 come from the three language sites (frank-japanese, frank-korean, frank-mandarin), which publish no results. E17 rests on no study: it is a feature, and ADR-11 is an engineering choice.

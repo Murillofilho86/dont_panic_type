@@ -7,11 +7,12 @@ const NEEDED = 3; // a level has no goal before it has these
 const ACCURATE = 96; // below this, accuracy comes before speed
 
 // The goal of a full text, from the sessions saved so far: {goalAccuracy}, {goalWpm}
-// or null. item: what is about to be typed.
-export function goalFor(sessions, { kind, level }) {
+// or null. item: what is about to be typed. help: the keyboard help it will be typed with;
+// only sessions typed with the same help compare (SPEC 4.5).
+export function goalFor(sessions, { kind, level }, help = 'always') {
   const scope = kind === 'code' ? 'code' : level;
   if (!scope || kind === 'drill' || kind === 'check') return null;
-  const last = byDate(counted(sessions, scope)).slice(-LAST);
+  const last = byDate(counted(sessions, scope, help)).slice(-LAST);
   if (last.length < NEEDED) return null;
   const mean = (key) => last.reduce((sum, session) => sum + session[key], 0) / last.length;
   const accuracy = mean('accuracy');

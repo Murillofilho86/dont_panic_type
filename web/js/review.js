@@ -65,6 +65,13 @@ export const details = ({ level, context = '', created }) => (
 export const sessionOf = ({ id, title, created }) => (session) => session.textId === id
   || (!session.stage && session.title === title && !(Date.parse(session.date) < Date.parse(created)));
 
+// The stage of the latest session of a library text, or '' if it has none. sessions: in any order.
+export function lastStage(sessions, text) {
+  const own = sessions.filter(sessionOf(text));
+  const last = own.reduce((best, session) => ((Date.parse(session.date) || 0) >= (Date.parse(best.date) || 0) ? session : best), own[0]);
+  return last ? last.stage || 'full' : '';
+}
+
 // Says whether a library text was ever practised to the end.
 export const practisedBy = (sessions) => (text) => sessions.some(sessionOf(text));
 

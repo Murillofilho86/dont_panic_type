@@ -23,7 +23,11 @@ export function createApi(fetchFn = (...args) => fetch(...args)) {
 
   return {
     getData: () => request('GET', '/api/data'),
-    getStats: (level = '') => request('GET', `/api/stats${level && `?level=${level}`}`),
+    // level: a level, 'code' or '' for all prose. keyboard: the help of the sessions compared, or ''.
+    getStats: (level = '', keyboard = '') => {
+      const query = new URLSearchParams(Object.entries({ level, keyboard }).filter(([, value]) => value)).toString();
+      return request('GET', `/api/stats${query && `?${query}`}`);
+    },
     getLayout: () => request('GET', '/api/layout'),
     getTheme: () => request('GET', '/api/theme'),
     saveCv: (cv) => request('PUT', '/api/cv', { cv }),

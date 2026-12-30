@@ -83,6 +83,10 @@ test('getStats reads the summary of the sessions', async () => {
   assert.deepEqual(calls, [{ path: '/api/stats', method: 'GET', headers: {} }]);
   await api.getStats('code');
   assert.equal(calls[1].path, '/api/stats?level=code');
+  await api.getStats('beginner', 'mistake');
+  assert.equal(calls[2].path, '/api/stats?level=beginner&keyboard=mistake');
+  await api.getStats('', 'off');
+  assert.equal(calls[3].path, '/api/stats?keyboard=off');
 });
 
 test('key points and the time said aloud are sent', async () => {

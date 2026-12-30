@@ -366,8 +366,11 @@ body[data-page="practice"] main { padding-block: 8px; }
   .practice-text { max-height: calc(5 * 1.9em + 16px); }
   .practice-text.code { max-height: calc(12 * 1.5em + 16px); }
 }
-.below-text { display: flex; align-items: center; gap: 16px; min-height: 40px; margin: 6px 0; }
+.below-text { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 40px; margin: 6px 0; }
 .below-text p { margin: 0; }
+.keyboard-help { display: flex; align-items: center; gap: 10px; }
+.keyboard-help label { margin: 0; }
+.keyboard-help select { padding-block: 4px; }
 .goal { color: var(--gold-ink); }
 .goal:empty { display: none; }
 .result .goal { margin: 14px 0 12px; text-align: center; }
@@ -396,6 +399,9 @@ body[data-page="practice"] main { padding-block: 8px; }
   border: 1px solid var(--gold);
   background: var(--dark-background);
 }
+/* Less help (SPEC 4.5). Concealed keeps its place, so that the text does not jump when it appears. */
+.keyboard.help-off { display: none; }
+.keyboard.concealed { visibility: hidden; }
 .keys { display: grid; grid-template-columns: repeat(60, minmax(0, 1fr)); row-gap: 4px; }
 .key {
   display: flex;

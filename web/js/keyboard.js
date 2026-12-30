@@ -19,6 +19,8 @@ export function initKeyboard() {
   const hands = byId('hands');
   let elements = new Map(); // by key code
   let target = null; // as returned by keysFor
+  let help = 'always'; // see setHelp
+  let revealed = false; // after a mistake, the keyboard is shown
 
   const centre = (element) => ({
     x: element.offsetLeft + element.offsetWidth / 2,
@@ -60,6 +62,11 @@ export function initKeyboard() {
     drawHands();
   }
 
+  function applyHelp() {
+    board.classList.toggle('help-off', help === 'off');
+    board.classList.toggle('concealed', help === 'mistake' && !revealed);
+  }
+
   new ResizeObserver(drawHands).observe(board);
 
   return {
@@ -96,6 +103,16 @@ export function initKeyboard() {
     },
     showHands(shown) {
       hands.classList.toggle('off', !shown);
+    },
+    // How much of the keyboard shows (SPEC 4.5): 'always', 'mistake' (only while revealed) or 'off'.
+    setHelp(next) {
+      help = next;
+      revealed = false;
+      applyHelp();
+    },
+    reveal(shown) {
+      revealed = shown;
+      applyHelp();
     },
   };
 }

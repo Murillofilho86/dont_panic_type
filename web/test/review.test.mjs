@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   describe, details, entryOf, generatedEntry, groupTexts, isDirty, isOwn, newEntry, pageOf, pageWith, questionOf, savePlan, tidyBody,
-  upsert, practisedBy, practisedTexts,
+  upsert, lastStage, practisedBy, practisedTexts,
 } from '../js/review.js';
 
 const saved = { id: '1', kind: 'topic', level: 'beginner', input: 'Bees', title: 'Bees', body: 'Bees fly.' };
@@ -129,4 +129,18 @@ test('the texts with sessions come with them, the last practised first', () => {
   const got = practisedTexts(texts, sessions);
   assert.deepEqual(got.map(({ id, label }) => [id, label]), [['a', 'Why? (Mar 1)'], ['b', 'Why? (Mar 2)'], ['c', 'Bees']]);
   assert.deepEqual(got[0].sessions, [sessions[0], sessions[3]]);
+});
+
+test('a text reopens at the stage of its last session', () => {
+  const text = { id: 't1', title: 'Why here?', created: '2026-03-02T10:00:00-03:00' };
+  const of = (date, more) => ({ date, title: 'Why here?', ...more });
+  assert.equal(lastStage([], text), '');
+  assert.equal(lastStage([of('2026-03-03T10:00:00Z', { textId: 't2', stage: 'gaps' })], text), '', 'another text');
+  const sessions = [
+    of('2026-03-05T10:00:00Z', { textId: 't1', stage: 'letters' }),
+    of('2026-03-04T10:00:00Z', { textId: 't1', stage: 'gaps' }), // not the last, though it comes later in the list
+    of('2026-03-06T10:00:00Z', { title: 'Why here? (part)', stage: 'points' }), // a repeated part is no text of the library
+  ];
+  assert.equal(lastStage(sessions, text), 'letters');
+  assert.equal(lastStage([of('2026-03-03T10:00:00Z')], text), 'full', 'an older version saved no stage');
 });

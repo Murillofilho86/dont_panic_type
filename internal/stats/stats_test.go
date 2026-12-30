@@ -213,6 +213,43 @@ func TestBuildComparesLikeWithLike(t *testing.T) {
 	}
 }
 
+func TestBuildComparesTheKeyboardHelp(t *testing.T) {
+	of := func(daysAgo int, keyboard string, wpm float64, key string) store.Session {
+		s := session(daysAgo, wpm, 90, nil, nil)
+		s.Level, s.Keyboard = "beginner", keyboard
+		s.KeyStats = map[string]store.KeyStat{key: {Typed: 10, Missed: 1}}
+		return s
+	}
+	sessions := []store.Session{
+		of(10, "", 40, "a"), of(9, "", 44, "b"), // always, the week before
+		of(1, "mistake", 30, "c"), of(2, "mistake", 34, "d"), of(3, "off", 20, "e"),
+	}
+	tests := []struct {
+		keyboard string
+		counted  int
+		avg      float64
+		trend    *Trend
+	}{
+		{"", 5, 33.6, &Trend{WPM: -14, Accuracy: 0}},
+		{"always", 2, 42, nil},
+		{"mistake", 2, 32, nil},
+		{"off", 1, 20, nil},
+	}
+	for _, tt := range tests {
+		r := Build(sessions, Options{Level: "beginner", Keyboard: tt.keyboard, Now: now})
+		if r.Counted != tt.counted || r.AvgWPM != tt.avg || !reflect.DeepEqual(r.Trend, tt.trend) {
+			t.Errorf("%q: counted %d, average %v, trend %+v", tt.keyboard, r.Counted, r.AvgWPM, r.Trend)
+		}
+		if len(r.Daily) == 0 && tt.counted > 0 || r.Sessions != 5 {
+			t.Errorf("%q: daily %+v, %d sessions", tt.keyboard, r.Daily, r.Sessions)
+		}
+		// A key is weak whatever was on screen.
+		if len(r.WeakKeys) != 5 {
+			t.Errorf("%q: %d weak keys, want 5", tt.keyboard, len(r.WeakKeys))
+		}
+	}
+}
+
 // typed is a counted session, some days ago, that typed x ten times.
 func typed(daysAgo, missed int) store.Session {
 	s := session(daysAgo, 40, 90, nil, nil)

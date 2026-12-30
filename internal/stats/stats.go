@@ -91,14 +91,35 @@ type Report struct {
 
 // Options chooses what a report covers.
 type Options struct {
-	Days  int       // only the last Days days; 0 means every session
-	Top   int       // weak keys and words to list; 0 means DefaultTop
-	Level string    // a level of prose, Code, or "" for all prose
-	Now   time.Time // the present; the zero value means time.Now()
+	Days  int    // only the last Days days; 0 means every session
+	Top   int    // weak keys and words to list; 0 means DefaultTop
+	Level string // a level of prose, Code, or "" for all prose
+	// Keyboard is the help the sessions of the averages, the chart and the trend were typed
+	// with: one of Helps, or "" for any. Weak keys and words ignore it.
+	Keyboard string
+	Now      time.Time // the present; the zero value means time.Now()
 }
 
 // Code is the kind of a session on source code, and the Level that selects them.
 const Code = "code"
+
+// Helps are the values of Options.Keyboard. Always is the help of a session that has none
+// saved. The others are those of Session.Keyboard.
+var Helps = []string{"always", "mistake", "off"}
+
+// withHelp returns the sessions typed with a help of the keyboard; all of them if help is "".
+func withHelp(sessions []store.Session, help string) []store.Session {
+	if help == "" {
+		return sessions
+	}
+	var out []store.Session
+	for _, s := range sessions {
+		if s.Keyboard == help || help == "always" && s.Keyboard == "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
 
 // counted returns the full-text sessions of a level that are not drills. Those
 // are the ones that can be compared. web/js/progress.js has the same rule.
@@ -125,7 +146,7 @@ func Build(sessions []store.Session, o Options) Report {
 	}
 	r := Report{Daily: []Day{}}
 	if o.Level != "" { // different levels do not compare
-		r.Trend = trend(counted(sessions, o.Level), o.Now)
+		r.Trend = trend(withHelp(counted(sessions, o.Level), o.Keyboard), o.Now)
 	}
 
 	selected := inWindow(sessions, o.Days, o.Now)
@@ -134,10 +155,11 @@ func Build(sessions []store.Session, o Options) Report {
 		r.Seconds += s.Seconds
 	}
 	selected = counted(selected, o.Level)
-	r.Counted = len(selected)
+	compared := withHelp(selected, o.Keyboard)
+	r.Counted = len(compared)
 	var wpm, acc float64
 	days := map[string]*Day{}
-	for _, s := range selected {
+	for _, s := range compared {
 		wpm += s.WPM
 		acc += s.Accuracy
 		r.BestWPM = max(r.BestWPM, s.WPM)
