@@ -29,13 +29,14 @@ func (b *browser) fakeVoice() {
 		];
 		window.spoken = [];
 		window.reading = [];
+		window.rates = [];
 		window.canceled = 0;
 		window.SpeechSynthesisUtterance = class extends EventTarget {
 			constructor(text) { super(); this.text = text; }
 		};
 		const synth = Object.assign(new EventTarget(), {
 			getVoices: () => voices,
-			speak(u) { window.spoken.push({ text: u.text, voice: u.voice.name, lang: u.lang }); window.reading.push(u); },
+			speak(u) { window.spoken.push({ text: u.text, voice: u.voice.name, lang: u.lang }); window.reading.push(u); window.rates.push(u.rate); },
 			cancel() { window.canceled += 1; window.reading = []; },
 		});
 		Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: synth });

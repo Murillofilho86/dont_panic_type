@@ -210,7 +210,7 @@ After any recall stage (Gaps, First letters, Key points or Question only), the r
 2. **Listen to it.** Plays the whole text once.
 3. **Repeat it a sentence at a time.** **Start** plays the first sentence and waits. Say it, then click **Next sentence**, or **Play again** to hear the same one.
 
-If you did not pass, the steps start at 2, so that you hear the right version first, and step 1 comes last. Steps 2 and 3 work only in Google Chrome, like **Listen**, and save nothing. The block is not offered in Full text, in the weekly check or in code.
+If you did not pass, the steps start at 2, so that you hear the right version first, and step 1 comes last. Steps 2 and 3 work only in Google Chrome, like **Listen**, and save nothing. Tick **Slower** to hear them at a lower speed, which the app remembers; if you hear no difference, your voice ignores the setting. The block is not offered in Full text, in the weekly check or in code.
 
 ### The result
 

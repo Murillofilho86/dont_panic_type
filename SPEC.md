@@ -325,7 +325,7 @@ A text has **key points** if the user wrote them in Review, one per line; code h
 - What was typed stays in the page: it is not saved, sent or logged.
 - The result of every recall stage offers three steps to move from reading the text to saying it: **1. Say it from memory**, **2. Listen to it** and **3. Repeat it a sentence at a time**. After a pass they come in this order. After a fail the block starts at step 2, so that the user first hears the right version, and step 1 comes last. It is not offered in Full text, in the weekly check, in code, nor after the repeat of a part of a text.
 - Step 1 has a timer, with 60 to 120 seconds as a guide, and then a rating of how natural it sounded, from 1 to 5. The text is hidden until the user presses **Show**: the typed text and the words or points that were missed. Only this step saves anything, the time and the rating (`spoken`, `natural`). No microphone and no recording.
-- Step 2 reads the whole text once, as Listen does (4.5). Step 3 reads one sentence and waits: **Next** reads the following one and **Play again** this one. Steps 2 and 3 work as Listen does, in Google Chrome with an English voice only; elsewhere they are not shown, and step 1 stays. They save nothing.
+- Step 2 reads the whole text once, as Listen does (4.5). Step 3 reads one sentence and waits: **Next** reads the following one and **Play again** this one. Steps 2 and 3 work as Listen does, in Google Chrome with an English voice only; elsewhere they are not shown, and step 1 stays. They save nothing. A **Slower** option, kept in a cookie, reads them at 0.8 of the normal speed.
 
 ### 3.6 Interview plan
 

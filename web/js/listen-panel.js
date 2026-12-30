@@ -41,14 +41,15 @@ export function initListen(onRead, win = window) {
     render();
   }
 
-  // pieces: what to read, the whole text by default.
-  function read(pieces = chunks(text)) {
+  // pieces: what to read, the whole text by default. rate: 1 is the normal speed.
+  function read(pieces = chunks(text), rate = 1) {
     synth.cancel();
     failure = '';
     const current = pieces.map((piece) => {
       const utterance = new win.SpeechSynthesisUtterance(piece);
       utterance.voice = voice;
       utterance.lang = voice.lang;
+      utterance.rate = rate;
       return utterance;
     });
     const finished = () => {
@@ -117,8 +118,8 @@ export function initListen(onRead, win = window) {
     stop,
     // The steps of saying a text aloud (SPEC 3.5) read from the result, where the text
     // is no secret: whole text, or the pieces given.
-    read(pieces) {
-      if (chrome && voice) read(pieces);
+    read(pieces, rate) {
+      if (chrome && voice) read(pieces, rate);
     },
     state: () => ({
       usable: chrome && Boolean(voice),

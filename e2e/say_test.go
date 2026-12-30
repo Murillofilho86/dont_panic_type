@@ -85,6 +85,21 @@ func TestSaySteps(t *testing.T) {
 	b.has("speak-count", "Sentence 2 of 2")
 	spoken(`["Hello there.","Hello there.","Bye now!"]`)
 	b.check(`document.getElementById('speak-next').disabled && !document.getElementById('speak-again').disabled`, "the last sentence")
+	b.check(`window.rates.every((rate) => rate === 1)`, "the normal speed")
+
+	// Slower is for steps 2 and 3, and it is kept in a cookie.
+	b.click("#speak-slower")
+	b.check(`document.cookie.includes('dpt-slower=on')`, "Slower is kept")
+	b.click("#speak-again")
+	b.check(`window.rates.at(-1) === 0.8`, "step 3 is slower")
+	b.click("#speak-listen") // it stops the sentence
+	b.click("#speak-listen")
+	b.check(`window.rates.at(-1) === 0.8 && window.spoken.at(-1).text === 'Bye now!'`, "step 2 is slower")
+	b.click("#speak-slower")
+	b.check(`document.cookie.includes('dpt-slower=off')`, "back to the normal speed")
+	b.click("#speak-listen")
+	b.click("#speak-listen")
+	b.check(`window.rates.at(-1) === 1`, "the normal speed again")
 	b.eval(`window.endReading()`, nil)
 	b.check(`!/Stop/.test(document.getElementById('speak-listen').textContent)`, "the reading ended")
 

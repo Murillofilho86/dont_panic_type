@@ -3,6 +3,7 @@
 // recorded: only step 1 saves anything, the time and the rating.
 import { formatTime } from './engine.js';
 import { speakGuide } from './free.js';
+import { SLOWER_PREFERENCE, preferenceCookie, speechRate } from './prefs.js';
 import { sentences } from './say.js';
 import { showStatus } from './status.js';
 
@@ -91,13 +92,19 @@ export function initSpeak(api, listen) {
 
   byId('speak-listen').addEventListener('click', () => {
     if (listen.state().speaking) listen.stop();
-    else listen.read();
+    else listen.read(undefined, speechRate(document.cookie));
   });
   byId('speak-next').addEventListener('click', () => {
-    listen.read([steps.next()]);
+    listen.read([steps.next()], speechRate(document.cookie));
     render();
   });
-  byId('speak-again').addEventListener('click', () => listen.read([steps.again()]));
+  byId('speak-again').addEventListener('click', () => listen.read([steps.again()], speechRate(document.cookie)));
+  // Slower is a speed of the voice, kept in a cookie.
+  const slower = byId('speak-slower');
+  slower.checked = speechRate(document.cookie) !== 1;
+  slower.addEventListener('change', () => {
+    document.cookie = preferenceCookie(SLOWER_PREFERENCE, slower.checked ? 'on' : 'off');
+  });
   listen.watch(render);
 
   function close() {

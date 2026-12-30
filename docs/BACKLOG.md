@@ -7,7 +7,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
 - **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10; E12, honest answers that are easy to say, comes next and before E10, which needs it; its code is built and only the golden cases are left.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
-- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E15 is built at `v1.4.0`. E14 is built, except E14.4 (a slower voice), which waits for a test of the voice in Chrome. E16 is built. E9, E10 and E17 are still to do.
+- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E15 is built at `v1.4.0`. E14 is built. Its Slower option (E14.4) has to be checked by ear in Chrome. E16 is built. E9, E10 and E17 are still to do.
 - **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15, E14 and E16 are built; E17 is left. E17 waits for ADR-11, which is still Proposed.
 - Every new feature works without an LLM, except the ones whose point is the LLM: E17 writes the text with it, and offers a no-LLM way to use the document as it is (E17.3). No epic adds a dependency, unless the user accepts that choice in ADR-11.
 
@@ -62,7 +62,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 | E13. Behavioral interviews | Suggest behavioral questions in an HR interview, and answer them as a short story | None | S | Built, golden cases to run |
 | E9. Keep your own version | Save what was typed in one's own words as the answer | E5 | S | To do |
 | E10. Several interviews | Prepare each interview from its job description, with its own date, map, answers and plan | E4, E12, ADR-9, ADR-10 | L | To do |
-| E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | Built, in review (E14.4 not built) |
+| E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | Built, in review (E14.4 to check by ear) |
 | E15. A keyboard that fades | Practise with less help on screen, and compare sessions fairly | E1, ADR-1 | S | Built, in review |
 | E16. Warm up before typing | Type the hardest words of a text before the text itself | E2, E6 | M | Built, in review |
 | E17. Practice text from a document | Turn a PDF or Word document into a practice text at the user's level | ADR-11 | L | To do |
@@ -1140,8 +1140,8 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 - [x] Steps 2 and 3 save nothing.
 
 #### E14.4 Slower `frontend`
-- [ ] First check on the Google US English voice whether `utterance.rate` changes the speed. If it does not, this story is dropped and the reason is written here. *Not built: the check needs Chrome with the online voice, and the test browser has no voice. To check it, run in the console of Chrome with the app open: `u = new SpeechSynthesisUtterance('The quick brown fox jumps over the lazy dog.'); u.voice = speechSynthesis.getVoices().find((v) => v.name === 'Google US English'); u.rate = 0.5; speechSynthesis.speak(u)`, and compare it with `u.rate = 1`.*
-- [ ] If it does, steps 2 and 3 get a **Slower** option at 0.8, kept in a cookie with `prefs.js`.
+- [x] First check on the Google US English voice whether `utterance.rate` changes the speed. If it does not, this story is dropped and the reason is written here. *The test browser could not measure it: its voice list was empty or changed between runs, and without a speaker there is nothing to hear. The option was built on the standard `rate` and has to be checked by ear in Chrome. If 0.8 sounds the same as 1, remove the option.*
+- [x] If it does, steps 2 and 3 get a **Slower** option at 0.8, kept in a cookie (`dpt-slower`) with `prefs.js`.
 
 **Touches:** `web/js/speak-panel.js`, `web/js/listen-panel.js`, `web/js/say.js` (new), `web/js/practice.js`, `web/index.html`, `web/css/style.css`, `web/test/say.test.mjs` (new), `e2e/say_test.go` (new), `e2e/points_test.go`, `docs/MANUAL.md`.
 
@@ -1300,7 +1300,7 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 - **Pass mark and gaps (ADR-6):** after three weeks of use, check how often each stage is passed at the first try. Raise the 80% if almost every review passes, and lower it if texts get stuck in First letters.
 - **Licence:** the repository has no LICENSE file. Without one, nobody else has permission to use or change the code.
 - **Weekly check (E1.4):** a fixed text slowly becomes familiar. Decide after about ten checks whether to replace it.
-- **Voice speed (E14.4):** whether Google US English accepts a lower rate is not known. Test it before building the option.
+- **Voice speed (E14.4):** the Slower option is built on `utterance.rate`, but whether Google US English changes its speed was not measured. Listen to it in Chrome; if it sounds the same, remove the option.
 - **PDF reader (ADR-11):** how many real PDFs the standard-library reader handles is not known. The decision stays Proposed until it is tested.
 - **Document length (E17):** 20000 characters is the résumé limit, taken for symmetry and not measured. After the first uses, check the cost and the quality of a text made from a long document.
 

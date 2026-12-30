@@ -11,6 +11,11 @@ export const preferenceCookie = (name, value) => `${name}=${value}; Max-Age=3153
 
 // How much the on-screen keyboard helps while typing (SPEC 4.5): shown always, only after a
 // wrong key, or never. It is the same word as `keyboard` of /api/stats.
+// Steps 2 and 3 of saying a text aloud can be heard slower (SPEC 4.5).
+export const SLOWER_PREFERENCE = 'dpt-slower';
+export const SLOWER_RATE = 0.8;
+export const speechRate = (cookies) => (readPreference(cookies, SLOWER_PREFERENCE) === 'on' ? SLOWER_RATE : 1);
+
 export const KEYBOARD_PREFERENCE = 'dpt-keyboard';
 export const KEYBOARD_HELPS = { always: 'Always', mistake: 'After a mistake', off: 'Off' };
 

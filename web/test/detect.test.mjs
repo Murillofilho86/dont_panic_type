@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHOICES, classifyLayoutMap, detectLayout, layoutMessage } from '../js/detect.js';
-import { keyboardHelp, preferenceCookie, readPreference } from '../js/prefs.js';
+import {
+  keyboardHelp, preferenceCookie, readPreference, speechRate,
+} from '../js/prefs.js';
 
 const US = { KeyQ: 'q', Semicolon: ';', BracketLeft: '[', Backslash: '\\', Quote: "'" };
 const map = (entries) => new Map(Object.entries(entries));
@@ -59,6 +61,13 @@ test('the keyboard help is one of three, and Always without a valid choice', () 
   assert.equal(keyboardHelp('a=1; dpt-keyboard=off'), 'off');
   assert.equal(keyboardHelp('dpt-keyboard=toString'), 'always');
   assert.equal(keyboardHelp('dpt-keyboard=sometimes'), 'always');
+});
+
+test('the voice is slower only when the user chose it', () => {
+  assert.equal(speechRate(''), 1);
+  assert.equal(speechRate('dpt-slower=on'), 0.8);
+  assert.equal(speechRate('a=1; dpt-slower=off'), 1);
+  assert.equal(speechRate('dpt-slower=fast'), 1);
 });
 
 test('a server layout without dead keys keeps that flag', async () => {
