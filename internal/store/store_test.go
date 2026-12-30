@@ -305,3 +305,21 @@ func TestSessionKeyboard(t *testing.T) {
 		t.Errorf("a session without help saved %s", raw)
 	}
 }
+
+func TestSessionWarmup(t *testing.T) {
+	dir := t.TempDir()
+	s := open(t, dir)
+	if _, err := s.AddSession(Session{Title: "cold"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AddSession(Session{Title: "warm", Warmup: "plan serve"}); err != nil {
+		t.Fatal(err)
+	}
+	got := data(t, open(t, dir)).Sessions
+	if len(got) != 2 || got[0].Warmup != "" || got[1].Warmup != "plan serve" {
+		t.Fatalf("sessions = %+v", got)
+	}
+	if raw, err := json.Marshal(got[0]); err != nil || strings.Contains(string(raw), "warmup") {
+		t.Errorf("a session without a warm-up saved %s", raw)
+	}
+}

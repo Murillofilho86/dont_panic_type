@@ -22,6 +22,8 @@ import { initSpeak } from './speak-panel.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
 import { reviewText } from './today.js';
+import { warmable } from './warmup.js';
+import { initWarmup } from './warmup-panel.js';
 import { showLines, showWeak } from './weak-list.js';
 
 const byId = (id) => document.getElementById(id);
@@ -71,13 +73,19 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     if (state && !isDone(state)) focus();
   });
   const speak = initSpeak(api, listen);
+  // The warm-up takes the keys of the text until it is done: the keyboard follows it.
+  const warmup = initWarmup(api, () => {
+    showNextKey();
+    focusTyping();
+  });
 
   // Shows on the keyboard and hands how to type the character at the cursor.
   function showNextKey() {
     // A key that lights up would give a hidden character away.
-    const next = state && !isDone(state) && !isSecret(state, state.pos) ? keysFor(layout, text[state.pos]) : null;
+    const on = warmup.target() ?? { state, text };
+    const next = on.state && !isDone(on.state) && !isSecret(on.state, on.state.pos) ? keysFor(layout, on.text[on.state.pos]) : null;
     keyboard.setTarget(next);
-    const hint = next?.dead && !noDeadKeys ? `${text[state.pos]} is a dead key: press the key, then Space.` : '';
+    const hint = next?.dead && !noDeadKeys ? `${on.text[on.state.pos]} is a dead key: press the key, then Space.` : '';
     // Rewriting the same text would make screen readers repeat it.
     if (byId('dead-hint').textContent !== hint) byId('dead-hint').textContent = hint;
   }
@@ -204,6 +212,13 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     if (char === '\n' && !code) return; // Enter is only part of code
     if (!predictForm.hidden) endPrediction(); // typing skips the question
     listen.stop();
+    if (warmup.typing()) {
+      warmup.type(char);
+      keyboard.reveal(Boolean(warmup.target()?.state.wrong));
+      showNextKey();
+      return;
+    }
+    warmup.leave(); // the text has begun
     const previous = state.pos;
     state = typeChar(state, char, performance.now());
     keyboard.reveal(state.wrong); // after a mistake, until the next right key
@@ -273,6 +288,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     typing.reset();
     free.close();
     speak.close();
+    warmup.hide();
     listen.stop();
     byId('practice-session').classList.toggle('recall', stage.value !== 'full');
     byId('practice-session').classList.toggle('free', isFree(stage.value));
@@ -303,6 +319,10 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
     updateMetrics();
     listen.set(text, { code, stage: stage.value, check: practised.kind === 'check' });
     const { asked } = recallOf(state);
+    const current = run;
+    if (warmable({ stage: stage.value, code, kind: practised.kind, whole: practised === item })) {
+      warmup.offer(item, text, () => current === run);
+    }
     if (stage.value === 'full') loadGoal(run);
     else if (asked > 0) askPrediction(asked, 'hidden word', 'hidden words', 'remember');
   }
@@ -425,6 +445,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       ...goal,
       ...(predicted !== null && { predicted }),
       ...(runHelp !== 'always' && { keyboard: runHelp }),
+      ...(stage.value === 'full' && warmup.words() && { warmup: warmup.words() }),
     };
     showPrediction(asked);
     byId('result-goal').textContent = goal ? goalResult(goal, session) : '';
@@ -497,6 +518,7 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       const normalized = isCode ? normalizeCode(next.body) : normalizeText(next.body);
       if (!normalized) return 'There is nothing to type in this text once unsupported characters are removed.';
       item = next;
+      warmup.open();
       whole = normalized;
       code = isCode;
       view.classList.toggle('code', code);

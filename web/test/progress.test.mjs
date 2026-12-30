@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   axis, byDate, chartModel, checkRow, checksOf, counted, errorsText, formatDate, formatDuration, helpOf, keyboardNote, latestScope, nearestIndex,
-  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, weakKeyText,
+  nextCheck, niceStep, sessionRow, slowKeyText, stepIndex, summaryOf, textLines, trendText, warmupLine, weakKeyText,
 } from '../js/progress.js';
 
 const session = (over = {}) => ({
@@ -198,4 +198,21 @@ test('Progress says when sessions of another help are left out', () => {
   assert.equal(keyboardNote(list, 'beginner', 'mistake', helps),
     'Keyboard: After a mistake. 4 counted sessions typed with other keyboard help are left out, so the averages, the chart and the trend start again; 2 weekly checks typed with other keyboard help are not listed.');
   assert.equal(keyboardNote(list, 'intermediate', 'always', helps), 'Keyboard: Always. 1 weekly check typed with other keyboard help is not listed.');
+});
+
+test('a warm-up is compared once three sessions have it and three do not', () => {
+  const run = (words, warmup) => ({ stage: 'full', wpm: 40, accuracy: 95, seconds: 60, words, ...(warmup && { warmup }) });
+  const cold = (words) => run(words);
+  const warm = (words) => run(words, 'plan serve');
+  assert.equal(warmupLine([cold({}), cold({})]), '', 'no warm-up was used');
+  assert.equal(warmupLine([]), '');
+  assert.equal(warmupLine([warm({}), cold({})]), 'Warm-up: 2 more sessions with a warm-up and 2 more sessions without one to compare.');
+  assert.equal(warmupLine([warm({}), warm({}), warm({}), cold({}), cold({}), cold({})].slice(0, 5)),
+    'Warm-up: 1 more session without one to compare.');
+  const sessions = [
+    warm({ plan: 1 }), warm({}), warm({ serve: 1, other: 7 }),
+    cold({ plan: 3, serve: 1 }), cold({ plan: 2 }), cold({ serve: 1, other: 9 }),
+  ];
+  assert.equal(warmupLine(sessions), 'Warm-up (plan, serve): missed 0.7 times a session with a warm-up, 2.3 without.');
+  assert.equal(textLines([...sessions, { stage: 'gaps', asked: 4, recalled: 2, seconds: 5 }]).at(-1).startsWith('Warm-up (plan, serve)'), true);
 });

@@ -7,8 +7,8 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
 - **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10; E12, honest answers that are easy to say, comes next and before E10, which needs it; its code is built and only the golden cases are left.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
-- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E15 is built at `v1.4.0`. E14 is built, except E14.4 (a slower voice), which waits for a test of the voice in Chrome. E9 and E10 are still to do.
-- **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15 and E14 are built, then E17 and E16. E17 waits for ADR-11, which is still Proposed.
+- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E15 is built at `v1.4.0`. E14 is built, except E14.4 (a slower voice), which waits for a test of the voice in Chrome. E16 is built. E9, E10 and E17 are still to do.
+- **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15, E14 and E16 are built; E17 is left. E17 waits for ADR-11, which is still Proposed.
 - Every new feature works without an LLM, except the ones whose point is the LLM: E17 writes the text with it, and offers a no-LLM way to use the document as it is (E17.3). No epic adds a dependency, unless the user accepts that choice in ADR-11.
 
 ---
@@ -64,7 +64,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 | E10. Several interviews | Prepare each interview from its job description, with its own date, map, answers and plan | E4, E12, ADR-9, ADR-10 | L | To do |
 | E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | Built, in review (E14.4 not built) |
 | E15. A keyboard that fades | Practise with less help on screen, and compare sessions fairly | E1, ADR-1 | S | Built, in review |
-| E16. Warm up before typing | Type the hardest words of a text before the text itself | E2, E6 | M | To do |
+| E16. Warm up before typing | Type the hardest words of a text before the text itself | E2, E6 | M | Built, in review |
 | E17. Practice text from a document | Turn a PDF or Word document into a practice text at the user's level | ADR-11 | L | To do |
 
 Size compares epics with each other: S touches a few files, M changes both sides, L also adds new behaviour to the engine or new screens.
@@ -1194,21 +1194,21 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 **Description:** A text is typed cold, so the same words fail again in each session. The language sites that were studied show a few hard words before the text. Here the user types them, because the app trains typing: first the words missed in this text, then the user's weak words found in it, then the words with the keys that the drill picks (E6). The warm-up is short, optional and never counted.
 
 #### E16.1 Choose the words `frontend`
-- [ ] A new `web/js/warmup.js` holds a pure `warmupWords(item, stats, sessions)`. It returns up to five different words of the text, in this order: (1) words missed in earlier sessions of this text, from `words` of those sessions, matched by `textId` or by title as in E8.1; (2) words of the text among the user's weak words; (3) words of the text that contain a target of `drillTargets`.
-- [ ] A word has at least four letters. It is taken in lower case and without punctuation.
-- [ ] With no word, there is no warm-up.
+- [x] A new `web/js/warmup.js` holds a pure `warmupWords(item, body, stats, sessions, targets)`. It returns up to five different words of the text, in this order: (1) words missed in earlier sessions of this text, from `words` of those sessions, matched by `textId` or by title as in E8.1, for a library text only, because the title of a passage is shared; (2) words of the text among the user's weak words; (3) words of the text that contain a target of `drillTargets`.
+- [x] A word has at least four letters. It is taken in lower case and without punctuation.
+- [x] With no word, there is no warm-up.
 
 #### E16.2 Show it `frontend`
-- [ ] Only in Full text, in prose. Not in a recall stage, which would show the hidden words, nor in the weekly check, a drill or code.
-- [ ] Before the first key, a line says "Warm up: 5 words", with **Start** and **Skip**. Skip is remembered until the next text.
-- [ ] The words are typed twice, the second time in another order, with the input rules of SPEC 3.2 in a small area above the text.
-- [ ] The warm-up saves no session, no `keyStats` and no goal result. The clock of the text starts at its own first key. Starting the text closes the warm-up.
+- [x] Only in Full text, in prose. Not in a recall stage, which would show the hidden words, nor in the weekly check, a drill or code.
+- [x] Before the first key, a line says "Warm up: 5 words", with **Start** and **Skip**. Skip is remembered until the next text.
+- [x] The words are typed twice, the second time in another order, with the input rules of SPEC 3.2 in a small area above the text. The keys come from the field of the text, and the keyboard points at the warm-up while it is typed.
+- [x] The warm-up saves no session, no `keyStats` and no goal result. The clock of the text starts at its own first key. Starting the text closes the warm-up.
 
 #### E16.3 Save it and measure it `backend` `frontend`
-- [ ] The session saves the optional `warmup`: the words, separated by spaces, as `targets` does (ADR-1).
-- [ ] Progress of one text (E8) compares the average number of times the warmed words were missed in sessions with a warm-up and in sessions without. Until each side has three sessions, it says how many are missing, as E6.3 does.
+- [x] The session saves the optional `warmup`: the words, separated by spaces, as `targets` does (ADR-1). A session saves it after a finished warm-up, also after a Restart, until another text is opened.
+- [x] Progress of one text (E8) compares the average number of times the warmed words were missed in sessions with a warm-up and in sessions without. Until each side has three sessions, it says how many are missing, as E6.3 does. It says nothing while no session had a warm-up. The comparison is made on the page, from the sessions that it already has.
 
-**Touches:** `web/js/warmup.js` (new), `web/js/drill.js`, `web/js/practice.js`, `web/js/progress-panel.js`, `web/index.html`, `web/css/style.css`, `internal/store/store.go`, `internal/stats/stats.go`, `docs/MANUAL.md`.
+**Touches:** `web/js/warmup.js` (new), `web/js/warmup-panel.js` (new), `web/js/practice.js`, `web/js/progress.js`, `web/index.html`, `web/css/style.css`, `internal/store/store.go`, `web/test/warmup.test.mjs` (new), `web/test/progress.test.mjs`, `e2e/warmup_test.go` (new), `docs/MANUAL.md`.
 
 **SPEC:** 2.6, 3.3, 4.5.
 

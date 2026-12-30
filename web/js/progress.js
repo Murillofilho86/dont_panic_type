@@ -115,7 +115,29 @@ export function textLines(sessions) {
     .filter(([, list]) => list.length > 0)
     .map(([name, list]) => line(name, list, result, 'session'));
   const said = sessions.filter((session) => session.spoken);
-  return said.length > 0 ? [...lines, line('Said aloud', said, aloud, 'time')] : lines;
+  const warm = warmupLine(sessions);
+  return [...lines, ...(said.length > 0 ? [line('Said aloud', said, aloud, 'time')] : []), ...(warm ? [warm] : [])];
+}
+
+// Sessions of each kind needed before the warm-up is compared.
+const WARMUP_SESSIONS = 3;
+
+// How often the words of the warm-up were missed in a full session of this text, with a
+// warm-up and without one. '' while no session had a warm-up. sessions: of one text.
+export function warmupLine(sessions) {
+  const full = sessions.filter(isFull);
+  const warmed = full.filter(({ warmup }) => warmup);
+  const cold = full.filter(({ warmup }) => !warmup);
+  if (warmed.length === 0) return '';
+  const lack = (list) => Math.max(0, WARMUP_SESSIONS - list.length);
+  if (lack(warmed) > 0 || lack(cold) > 0) {
+    const need = (n, kind) => (n > 0 ? `${n} more ${n === 1 ? 'session' : 'sessions'} ${kind}` : '');
+    return `Warm-up: ${[need(lack(warmed), 'with a warm-up'), need(lack(cold), 'without one')].filter(Boolean).join(' and ')} to compare.`;
+  }
+  const words = [...new Set(warmed.flatMap(({ warmup }) => warmup.split(' ')))];
+  const missed = (list) => round1(list.reduce(
+    (sum, { words: seen = {} }) => sum + words.reduce((count, word) => count + (seen[word] ?? 0), 0), 0) / list.length);
+  return `Warm-up (${words.join(', ')}): missed ${missed(warmed)} times a session with a warm-up, ${missed(cold)} without.`;
 }
 
 // The numbers at the top for one text, in the shape of /api/stats. Every full session of

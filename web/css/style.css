@@ -321,6 +321,10 @@ body[data-page="practice"] main { padding-block: 8px; }
   scrollbar-color: var(--muted) transparent;
 }
 
+.warmup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.warmup[hidden] { display: none; }
+.warmup p { margin: 0; }
+.warmup .warmup-text { flex: 1 0 100%; max-height: none; font-size: 18px; line-height: 1.6; }
 .typing-area { position: relative; border: 1px solid var(--muted); background: var(--darker-background); cursor: text; }
 .typing-area:focus-within { border-color: var(--accent-ink); outline: 2px solid var(--accent-ink); }
 /* Focusable but invisible: display or visibility would stop it receiving keys. */

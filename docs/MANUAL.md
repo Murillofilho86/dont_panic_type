@@ -143,6 +143,7 @@ Start typing: the clock starts with your first key.
 - **Layout** is detected from your system. If it is wrong, choose US, US International or ABNT2.
 - **Dead keys:** on a layout with accents, characters such as `'` may need the key and then Space. A hint appears when that is so.
 - **Caps Lock:** a notice appears below the text while it is on.
+- **Warm-up:** before a full text, **Warm up: 5 words** can appear above it. They are the hardest words of that text for you: the ones you missed in earlier sessions of it, then your weak words that it has, then words with the keys that the drill trains. Click **Start** and type them twice, the second time in the opposite order, or click **Skip**, which lasts until you open another text. You can also just start the text. A warm-up is never counted: it saves no speed or goal. It is offered only in Full text, for prose, and not in the weekly check or in a drill. Once three sessions with a warm-up and three without are saved, **Progress** of that text says how often the warmed words were missed with it and without it.
 - **Restart** goes back to the beginning.
 - **Listen** reads the whole text aloud once, so that you hear how it is pronounced. Click it again to stop; your first key stops it too, and the clock still starts with that key. In a recall stage and in the weekly check it waits for the result, so that it does not give the text away. Code is never read.
 - If the text goes dim and a warning appears, click on it to go on typing.
