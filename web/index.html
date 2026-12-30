@@ -361,20 +361,35 @@
           <button type="button" id="result-next" hidden></button>
           <button type="button" id="result-retry" hidden>Retry saving</button>
           <div id="speak" class="speak" hidden>
-            <h3>Now say it out loud</h3>
-            <p id="speak-guide"></p>
-            <p id="speak-clock" class="speak-clock"></p>
-            <button type="button" id="speak-start">Start speaking</button>
-            <p class="note">Nothing is recorded. Only the time and your rating are saved.</p>
-            <fieldset id="speak-rating" hidden>
-              <legend>How natural did it sound? 1 is recited, 5 is natural.</legend>
-              <label class="check"><input type="radio" name="natural" value="1"> 1</label>
-              <label class="check"><input type="radio" name="natural" value="2"> 2</label>
-              <label class="check"><input type="radio" name="natural" value="3"> 3</label>
-              <label class="check"><input type="radio" name="natural" value="4"> 4</label>
-              <label class="check"><input type="radio" name="natural" value="5"> 5</label>
-            </fieldset>
-            <p id="speak-status" class="status" role="status"></p>
+            <h3>Say it out loud</h3>
+            <section id="speak-say" class="step-say" aria-labelledby="speak-say-heading">
+              <h4 id="speak-say-heading">1. Say it from memory</h4>
+              <p id="speak-guide"></p>
+              <p id="speak-clock" class="speak-clock"></p>
+              <button type="button" id="speak-start">Start speaking</button>
+              <button type="button" id="speak-show" aria-pressed="false">Show the text</button>
+              <p class="note">Nothing is recorded. Only the time and your rating are saved.</p>
+              <fieldset id="speak-rating" hidden>
+                <legend>How natural did it sound? 1 is recited, 5 is natural.</legend>
+                <label class="check"><input type="radio" name="natural" value="1"> 1</label>
+                <label class="check"><input type="radio" name="natural" value="2"> 2</label>
+                <label class="check"><input type="radio" name="natural" value="3"> 3</label>
+                <label class="check"><input type="radio" name="natural" value="4"> 4</label>
+                <label class="check"><input type="radio" name="natural" value="5"> 5</label>
+              </fieldset>
+              <p id="speak-status" class="status" role="status"></p>
+            </section>
+            <section id="speak-hear" aria-labelledby="speak-hear-heading" hidden>
+              <h4 id="speak-hear-heading">2. Listen to it</h4>
+              <button type="button" id="speak-listen">Listen to the whole text</button>
+              <p id="speak-hear-note" class="note"></p>
+            </section>
+            <section id="speak-repeat" aria-labelledby="speak-repeat-heading" hidden>
+              <h4 id="speak-repeat-heading">3. Repeat it a sentence at a time</h4>
+              <p id="speak-count"></p>
+              <button type="button" id="speak-next">Start</button>
+              <button type="button" id="speak-again" disabled>Play again</button>
+            </section>
           </div>
           <div class="feedback typing-only">
             <button type="button" id="feedback-generate" class="button-llm" aria-describedby="feedback-reason" disabled>Instructor comment</button>

@@ -17,6 +17,7 @@ export function initListen(onRead, win = window) {
   let rules = { code: false, stage: 'full', check: false, done: false };
   let utterances = []; // kept, or Chrome may drop them before their events
   let failure = '';
+  let watcher = () => {}; // told when the button changes
 
   const speaking = () => utterances.length > 0;
 
@@ -30,6 +31,7 @@ export function initListen(onRead, win = window) {
     reasonLine.classList.toggle('error', Boolean(failure));
     // Where the text goes matters only when it can be read; one line at a time fits.
     noteLine.textContent = chrome && !reason && !failure ? voiceNote(voice) : '';
+    watcher();
   }
 
   function stop() {
@@ -39,10 +41,11 @@ export function initListen(onRead, win = window) {
     render();
   }
 
-  function read() {
+  // pieces: what to read, the whole text by default.
+  function read(pieces = chunks(text)) {
     synth.cancel();
     failure = '';
-    const current = chunks(text).map((piece) => {
+    const current = pieces.map((piece) => {
       const utterance = new win.SpeechSynthesisUtterance(piece);
       utterance.voice = voice;
       utterance.lang = voice.lang;
@@ -112,5 +115,19 @@ export function initListen(onRead, win = window) {
       render();
     },
     stop,
+    // The steps of saying a text aloud (SPEC 3.5) read from the result, where the text
+    // is no secret: whole text, or the pieces given.
+    read(pieces) {
+      if (chrome && voice) read(pieces);
+    },
+    state: () => ({
+      usable: chrome && Boolean(voice),
+      speaking: speaking(),
+      note: chrome && voice ? voiceNote(voice) : '',
+      failure,
+    }),
+    watch(fn) {
+      watcher = fn;
+    },
   };
 }

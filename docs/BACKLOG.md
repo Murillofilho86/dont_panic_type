@@ -7,8 +7,8 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 - **Goal:** today the app trains copying. These epics turn it into a trainer that takes an interview answer from copied to remembered, in time for the interview.
 - **Order:** make the data trustworthy (E0 to E2), add recall and the interview plan (E3 to E5), then drills and goals (E6, E7). E11, hearing the text, comes before E9 and E10; E12, honest answers that are easy to say, comes next and before E10, which needs it; its code is built and only the golden cases are left.
 - **Decide first:** accept or change the decisions in section 3. ADR-3 and ADR-5 change rules that SPEC.md sets today.
-- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E9 and E10 are still to do.
-- **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15, E14, E17, E16. E17 waits for ADR-11, which is still Proposed.
+- **Status:** E0 to E8 and E11 are done. E12 is built at `v1.3.0` and waits for golden cases G1 to G7 to pass with a real model. E15 is built at `v1.4.0`. E14 is built, except E14.4 (a slower voice), which waits for a test of the voice in Chrome. E9 and E10 are still to do.
+- **Next:** E14 to E16 come from a study of three language-teaching sites (say, listen and repeat; a keyboard that fades; a warm-up). E17 lets the user make a practice text from a PDF or Word document. Planned order: E15 and E14 are built, then E17 and E16. E17 waits for ADR-11, which is still Proposed.
 - Every new feature works without an LLM, except the ones whose point is the LLM: E17 writes the text with it, and offers a no-LLM way to use the document as it is (E17.3). No epic adds a dependency, unless the user accepts that choice in ADR-11.
 
 ---
@@ -62,7 +62,7 @@ What to build after milestone 5 of [SPEC.md](../SPEC.md): 11 decisions and 18 ep
 | E13. Behavioral interviews | Suggest behavioral questions in an HR interview, and answer them as a short story | None | S | Built, golden cases to run |
 | E9. Keep your own version | Save what was typed in one's own words as the answer | E5 | S | To do |
 | E10. Several interviews | Prepare each interview from its job description, with its own date, map, answers and plan | E4, E12, ADR-9, ADR-10 | L | To do |
-| E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | To do |
+| E14. Say, listen and repeat | Move from reading an answer to saying it, with the text heard and repeated one sentence at a time | E5, E11, ADR-8 | M | Built, in review (E14.4 not built) |
 | E15. A keyboard that fades | Practise with less help on screen, and compare sessions fairly | E1, ADR-1 | S | Built, in review |
 | E16. Warm up before typing | Type the hardest words of a text before the text itself | E2, E6 | M | To do |
 | E17. Practice text from a document | Turn a PDF or Word document into a practice text at the user's level | ADR-11 | L | To do |
@@ -1123,27 +1123,27 @@ Skills: C#, .NET, SQL Server, RabbitMQ, Docker, Azure
 **Description:** Today the pieces are apart. Listen reads the whole text once (E11). "Now say it out loud" appears only after a pass in Key points or Question only (E5.4). Nothing asks the user to repeat what was heard. An interview answer is spoken, so this epic joins the pieces into one block in the result, in three steps: say it from memory, listen to it, repeat it a sentence at a time. It follows ADR-8: steps 2 and 3 work in Google Chrome only.
 
 #### E14.1 When the block is offered `frontend`
-- [ ] The result of every recall stage (Gaps, First letters, Key points, Question only) offers the block. This replaces the rule of E5.4, which offers it after Key points and Question only only.
-- [ ] After a pass it starts at step 1. After a fail it starts at step 2: the user has just not remembered it, so the first thing to do is to hear the right version.
-- [ ] Not in Full text, not in the weekly check and not in code, as in E11.2.
+- [x] The result of every recall stage (Gaps, First letters, Key points, Question only) offers the block. This replaces the rule of E5.4, which offers it after Key points and Question only only. It is for the whole text: not after the repeat of a part of it.
+- [x] After a pass it starts at step 1. After a fail it starts at step 2: the user has just not remembered it, so the first thing to do is to hear the right version. Step 1 then comes last, so that it can still be done and saved.
+- [x] Not in Full text, not in the weekly check and not in code, as in E11.2.
 
 #### E14.2 Step 1, say it from memory `frontend`
-- [ ] The text is hidden until the user presses **Show**. The timer and the 60 to 120 seconds guide are those of E5.4.
-- [ ] The time is saved as `spoken` and the rating as `natural`, as today. Only step 1 saves anything, and only once per session.
-- [ ] No microphone and no recording.
+- [x] The text is hidden until the user presses **Show**: the typed text of Gaps and First letters, and the words or points that were missed. The timer and the 60 to 120 seconds guide are those of E5.4.
+- [x] The time is saved as `spoken` and the rating as `natural`, as today. Only step 1 saves anything, and one value per session: saying it again replaces it.
+- [x] No microphone and no recording.
 
 #### E14.3 Step 2, listen, and step 3, repeat `frontend`
-- [ ] Step 2 reads the whole text once, with the button of E11.
-- [ ] Step 3 reads one sentence and waits. **Next** plays the following sentence and **Play again** repeats this one. The sentences are those of `chunks()` in `web/js/listen.js`.
-- [ ] Stopping works as in E11.1: a new stage, Restart or another text stops the reading.
-- [ ] In a browser where Listen is off, steps 2 and 3 are not shown, and the user keeps step 1. The reason is the one E11.3 already gives.
-- [ ] Steps 2 and 3 save nothing.
+- [x] Step 2 reads the whole text once, with the button of E11.
+- [x] Step 3 reads one sentence and waits. **Next** plays the following sentence and **Play again** repeats this one. The sentences are those of `chunks()` in `web/js/listen.js`.
+- [x] Stopping works as in E11.1: a new stage, Restart or another text stops the reading.
+- [x] In a browser where Listen is off, steps 2 and 3 are not shown, and the user keeps step 1. The reason is the one E11.3 already gives.
+- [x] Steps 2 and 3 save nothing.
 
 #### E14.4 Slower `frontend`
-- [ ] First check on the Google US English voice whether `utterance.rate` changes the speed. If it does not, this story is dropped and the reason is written here.
+- [ ] First check on the Google US English voice whether `utterance.rate` changes the speed. If it does not, this story is dropped and the reason is written here. *Not built: the check needs Chrome with the online voice, and the test browser has no voice. To check it, run in the console of Chrome with the app open: `u = new SpeechSynthesisUtterance('The quick brown fox jumps over the lazy dog.'); u.voice = speechSynthesis.getVoices().find((v) => v.name === 'Google US English'); u.rate = 0.5; speechSynthesis.speak(u)`, and compare it with `u.rate = 1`.*
 - [ ] If it does, steps 2 and 3 get a **Slower** option at 0.8, kept in a cookie with `prefs.js`.
 
-**Touches:** `web/js/speak-panel.js`, `web/js/listen-panel.js`, `web/js/listen.js`, `web/js/practice.js`, `web/index.html`, `web/css/style.css`, `e2e/listen_test.go`, `docs/MANUAL.md`.
+**Touches:** `web/js/speak-panel.js`, `web/js/listen-panel.js`, `web/js/say.js` (new), `web/js/practice.js`, `web/index.html`, `web/css/style.css`, `web/test/say.test.mjs` (new), `e2e/say_test.go` (new), `e2e/points_test.go`, `docs/MANUAL.md`.
 
 **SPEC:** 2.9, 3.5, 4.5. SPEC 3.5 and E5.4 change with E14.1.
 

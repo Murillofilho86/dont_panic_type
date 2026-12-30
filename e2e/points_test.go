@@ -123,7 +123,8 @@ func TestKeyPoints(t *testing.T) {
 	b.has("result-missed", "Learned to delegate")
 	b.status("result-plan", "Not passed: a review needs 80% of the key points. It returns on "+
 		time.Now().AddDate(0, 0, 1).Format("Jan 2")+".")
-	shown("speak repeat feedback-generate", false)
+	shown("repeat feedback-generate speak-hear speak-repeat", false)
+	shown("speak-say", true) // a fail offers the steps too; not Chrome, so step 1 only
 	b.has("result-time", "0:42")
 	saved(`"seconds":42,`)
 	saved(`"stage":"points","asked":3,"recalled":2,"predicted":3`)
@@ -145,17 +146,20 @@ func TestKeyPoints(t *testing.T) {
 	b.click("#compare-save")
 	b.saved()
 	b.wait(`!document.getElementById('speak').hidden`)
-	shown("speak-rating compare", false)
+	shown("speak-say", true)
+	shown("speak-rating compare result-recall-lists speak-hear speak-repeat", false) // not Chrome: step 1 only
 	b.has("speak-guide", "Aim for 60 to 120 seconds.")
 	b.click("#speak-start")
 	b.has("speak-start", "Stop")
-	shown("result-recall-lists", false)
 	advance(75)
 	b.wait(`document.getElementById('speak-clock').textContent === '1:15'`)
 	b.has("speak-guide", "A good length.")
 	b.click("#speak-start")
 	b.status("speak-status", "Speaking time saved.")
-	shown("result-recall-lists speak-rating", true)
+	shown("speak-rating", true)
+	shown("result-recall-lists", false) // hidden until the user asks
+	b.click("#speak-show")
+	shown("result-recall-lists", true)
 	b.click(`#speak-rating input[value="4"]`)
 	b.status("speak-status", "Rating saved.")
 	saved(`"spoken":75,"natural":4`)

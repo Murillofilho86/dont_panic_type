@@ -35,6 +35,7 @@ type session struct {
 	Targets   string             `json:"targets,omitempty"`
 	Predicted *int               `json:"predicted,omitempty"`
 	Keyboard  string             `json:"keyboard,omitempty"`
+	Spoken    int                `json:"spoken,omitempty"`
 }
 
 type keyStat struct {

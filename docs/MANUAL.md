@@ -201,7 +201,15 @@ First you say how many of the points you will cover, or skip the question. You t
 
 What you type here is not saved or sent anywhere.
 
-After you pass, **Now say it out loud** appears. Click **Start speaking**, answer the question aloud, and click **Stop**. Aim for 60 to 120 seconds. Then rate how natural it sounded, from 1 (recited) to 5. Nothing is recorded: only the time and the rating are saved, and **Progress** shows them.
+### Say it out loud
+
+After any recall stage (Gaps, First letters, Key points or Question only), the result offers **Say it out loud**, in three steps. The text stays hidden until you click **Show the text**.
+
+1. **Say it from memory.** Click **Start speaking**, say the text or the answer, and click **Stop**. Aim for 60 to 120 seconds. Then rate how natural it sounded, from 1 (recited) to 5. Nothing is recorded: only the time and the rating are saved, and **Progress** shows them.
+2. **Listen to it.** Plays the whole text once.
+3. **Repeat it a sentence at a time.** **Start** plays the first sentence and waits. Say it, then click **Next sentence**, or **Play again** to hear the same one.
+
+If you did not pass, the steps start at 2, so that you hear the right version first, and step 1 comes last. Steps 2 and 3 work only in Google Chrome, like **Listen**, and save nothing. The block is not offered in Full text, in the weekly check or in code.
 
 ### The result
 

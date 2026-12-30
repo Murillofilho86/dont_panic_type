@@ -17,6 +17,7 @@ import { keysFor } from './layouts.js';
 import { feedbackInput, unavailableReason } from './llm.js';
 import { KEYBOARD_PREFERENCE, keyboardHelp, preferenceCookie, readPreference } from './prefs.js';
 import { lastStage, questionOf } from './review.js';
+import { offersSteps } from './say.js';
 import { initSpeak } from './speak-panel.js';
 import { showRunning, showStatus } from './status.js';
 import { normalizeCode, normalizeText } from './text.js';
@@ -65,11 +66,11 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
   let predicted = null; // what the user expects to recall in this run
   let run = 0; // counts runs, so that a late goal is not given to another
   const free = initFree(finishFree);
-  const speak = initSpeak(api);
   // While the text is still to be typed, the first key then stops the reading.
   const listen = initListen(() => {
     if (state && !isDone(state)) focus();
   });
+  const speak = initSpeak(api, listen);
 
   // Shows on the keyboard and hands how to type the character at the cursor.
   function showNextKey() {
@@ -388,7 +389,9 @@ export function initPractice(api, availability, onSessionSaved, startReview) {
       if (session === current) {
         showSaveStatus('Session saved.');
         showPlan(current, saved.review);
-        if (isFree(current.stage) && passes(current.recalled, current.asked)) speak.offer(saved);
+        if (offersSteps({ stage: current.stage, code, whole: practised === item })) {
+          speak.offer(saved, { text: whole, passed: passes(current.recalled, current.asked) });
+        }
       }
     } catch (error) {
       if (session === current) showSaveStatus(`Error: the session was not saved. ${error.message}`, true);

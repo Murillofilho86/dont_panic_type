@@ -286,10 +286,14 @@ body[data-page="practice"] main { padding-block: 8px; }
 .compare h3, .compare legend { margin: 0; color: var(--bright-foreground); font-size: 1rem; font-weight: 700; }
 .compare .check { margin-top: 12px; overflow-wrap: anywhere; }
 .compare .check input { flex: none; }
-.speak { margin-top: 20px; text-align: center; }
+.speak { display: flex; flex-direction: column; margin-top: 20px; text-align: center; }
+.speak[hidden] { display: none; }
+.speak section { margin-top: 16px; }
+.speak.heard-first .step-say { order: 3; }
+.speak h4 { margin: 0; }
 .speak p { margin: 8px 0 0; }
 .speak-clock { color: var(--gold-ink); font: 1.7rem/1.25 var(--font-display); }
-.speak button { margin-top: 8px; }
+.speak button { margin: 8px 4px 0; }
 .speak fieldset { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 12px; }
 .speak legend { margin: 0 auto 8px; }
 .concealed { visibility: hidden; }
