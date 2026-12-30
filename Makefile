@@ -1,9 +1,21 @@
 BIN := bin/dont-panic-type
 
-.PHONY: build run test e2e screenshots
+.PHONY: build install uninstall run test e2e screenshots
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o $(BIN) ./cmd/dont-panic-type
+
+# Installs for your user only; PREFIX=/usr/local (as root) installs for everyone.
+PREFIX ?= $(HOME)/.local
+
+install: build
+	install -Dm755 $(BIN) $(PREFIX)/bin/dont-panic-type
+	install -Dm644 web/css/icon.svg $(PREFIX)/share/icons/hicolor/scalable/apps/dont-panic-type.svg
+	mkdir -p $(PREFIX)/share/applications
+	sed 's|@BIN@|$(PREFIX)/bin/dont-panic-type|' packaging/dont-panic-type.desktop > $(PREFIX)/share/applications/dont-panic-type.desktop
+
+uninstall:
+	rm -f $(PREFIX)/bin/dont-panic-type $(PREFIX)/share/icons/hicolor/scalable/apps/dont-panic-type.svg $(PREFIX)/share/applications/dont-panic-type.desktop
 
 # .env, if there is one, holds the LLM_* variables. It is never committed.
 run: build

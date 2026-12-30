@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Don't panic type!
+Comment=A local typing trainer for English
+Exec=@BIN@
+Icon=dont-panic-type
+Terminal=false
+Categories=Education;
+Keywords=typing;keyboard;practice;

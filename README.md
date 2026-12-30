@@ -59,10 +59,19 @@ Without `LLM_API_KEY`, the first of `ANTHROPIC_API_KEY`, `OPENCODE_API_KEY` and 
 
 The app never asks for, stores or prints a key. Restart it after changing one. `.env` is ignored by git: never commit a key, and keep the file private with `chmod 600 .env`.
 
+## Build and install
+
+`make build` needs only Go 1.25 or newer, and internet the first time to download the SDK. No C compiler and no Node.js: the build is `CGO_ENABLED=0`, and the web UI and fonts are embedded. The result, `bin/dont-panic-type`, is one static binary. Copy that file alone to another Linux machine of the same architecture (`GOARCH=arm64 make build` for ARM); it needs no libraries. `xdg-open` opens the browser at start-up; without it, or with `-no-open`, open the address the app prints.
+
+`make install` puts the binary in `~/.local/bin`, an icon and a launcher entry for the app menu in `~/.local/share`. `make uninstall` removes them. `PREFIX=/usr/local` (as root) installs for every user.
+
+The launcher does not read `.env`: set `LLM_API_KEY` (or another key variable) in the environment of your session, for example in `~/.config/uwsm/env` on Omarchy, and log in again. Without a key the app opens, but cannot generate text.
+
 ## Usage
 
 ```sh
 make build   # static binary in bin/dont-panic-type
+make install # build and install for your user: ~/.local/bin, launcher entry and icon (PREFIX=... to change; make uninstall removes them)
 make run     # build, start and open the browser; reads LLM_* variables from .env, if there is one
 make test    # Go tests, go vet and JavaScript tests
 make e2e     # end-to-end tests
